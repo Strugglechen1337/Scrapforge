@@ -30,6 +30,7 @@ var last_position := Vector3.ZERO
 var motion := 0.0
 var recoil := 0.0
 var body_recoil := 0.0
+var dash_lean := 0.0
 var body_recoil_vel := 0.0
 var last_facing_y := 0.0
 var aim_yaw := 0.0
@@ -363,6 +364,10 @@ func _process(delta: float) -> void:
 			if game.fire_clock > previous_fire_clock + 0.04 and state and not state.levels.is_empty():
 				recoil = 1.0
 			previous_fire_clock = game.fire_clock
+	var dashing := false
+	if get_parent() is ScrapWorld3D and get_parent().game:
+		dashing = get_parent().game.mode == "playing" and get_parent().game.dash.active()
+	dash_lean = move_toward(dash_lean, 1.0 if dashing else 0.0, delta * (14.0 if dashing else 5.0))
 	recoil = move_toward(recoil, 0.0, delta * 6.0)
 	var desired_aim := 0.0
 	if get_parent() is ScrapWorld3D:
@@ -403,7 +408,7 @@ func _process(delta: float) -> void:
 	body_recoil = clampf(body_recoil + body_recoil_vel * delta, -0.2, 1.0)
 	if animation.is_playing():
 		var stride := sin(clock * 7.0) * motion
-		var lean := motion * 0.05 - body_recoil * 0.09
+		var lean := motion * 0.05 - body_recoil * 0.09 + dash_lean * 0.30
 		var sway := sin(clock * 3.5) * motion * 0.035
 		if get_parent() is ScrapWorld3D and motion > 0.25:
 			var game = get_parent().game

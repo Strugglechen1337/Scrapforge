@@ -55,6 +55,7 @@ var boss_panel: PanelContainer
 var boss_bar: ProgressBar
 var boss_label: Label
 var module_bar: HBoxContainer
+var dash_bar: ProgressBar
 var hud_module_sig := ""
 
 var updater: ReleaseUpdater
@@ -75,6 +76,11 @@ var camera_feedback := CameraFeedback.new()
 var hitstop_until_msec := 0
 var hit_flash := 0.0
 var move_dir := Vector2.ZERO
+var facing := Vector2.DOWN
+var dash := PlayerDash.new()
+var swarm_physics := SwarmPhysics.new()
+var pickup_combo := 0
+var pickup_combo_until := 0.0
 var particles: Array[Dictionary] = []
 var damage_texts: Array[Dictionary] = []
 var shot_dir := ""
@@ -161,6 +167,7 @@ func _ready() -> void:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = joy_bind[1]
 		InputMap.action_add_event(joy_bind[0], jb)
+	setup_dash_action()
 	autoplay = "--autoplay" in OS.get_cmdline_user_args()
 	shot_menu = "--shot-menu" in OS.get_cmdline_user_args()
 	if "--arena-overview" in OS.get_cmdline_user_args():
@@ -181,6 +188,28 @@ func _ready() -> void:
 	if shot_menu:
 		call_deferred("run_menu_shots")
 	get_viewport().size_changed.connect(_update_safe_layout)
+
+
+func setup_dash_action() -> void:
+	if InputMap.has_action("dash"):
+		return
+	InputMap.add_action("dash")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SHIFT
+	InputMap.action_add_event("dash", key)
+	for joy_button in [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = joy_button
+		InputMap.action_add_event("dash", jb)
+
+
+## Dashes in the movement direction, or straight ahead when the mech stands still.
+func try_dash() -> bool:
+	if mode != "playing" or not dash.try_start(move_dir if move_dir.length_squared() > 0.01 else facing):
+		return false
+	play_sfx(&"dash", player)
+	world_3d.effects_3d.dash(player, dash.direction)
+	return true
 
 
 func _on_gui_focus_changed(control: Control) -> void:
@@ -336,10 +365,10 @@ func shoot_enemy(origin: Vector2, direction: Vector2, speed := 240.0) -> void:
 	RunSimulation.shoot_enemy(self, origin, direction, speed)
 
 
-func play_sfx(id: StringName, pos := Vector2.INF) -> void:
+func play_sfx(id: StringName, pos := Vector2.INF, pitch := 0.0) -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
-		am.play(id, pos)
+		am.play(id, pos, pitch)
 
 
 func play_music(which: String) -> void:
@@ -350,6 +379,10 @@ func play_music(which: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(updater) and is_instance_valid(updater.overlay):
+		return
+	if event.is_action_pressed("dash") and mode == "playing":
+		try_dash()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START):
 		if mode == "playing":
@@ -440,6 +473,11 @@ func start_game() -> void:
 	boss_spawned = false
 	won = false
 	move_dir = Vector2.ZERO
+	facing = Vector2.DOWN
+	dash = PlayerDash.new()
+	swarm_physics = SwarmPhysics.new()
+	pickup_combo = 0
+	pickup_combo_until = 0.0
 	particles.clear()
 	damage_texts.clear()
 	hud_module_sig = ""
@@ -602,7 +640,14 @@ func _process(delta: float) -> void:
 			direction = Vector2.ZERO
 	var base_spd: float = ChassisCatalog.base_speed(progress.selected_chassis)
 	move_dir = direction.limit_length(1.0)
-	player += move_dir * (base_spd + state.level("thruster") * 12.0) * progress.speed_multiplier() * delta
+	if move_dir.length_squared() > 0.01:
+		facing = move_dir.normalized()
+	if dash.active():
+		player += dash.step(delta)
+		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
+	else:
+		dash.step(delta)
+		player += move_dir * (base_spd + state.level("thruster") * 12.0) * progress.speed_multiplier() * delta
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
 	RunSimulation.spawn_waves(self, delta)
 	AudioManager.set_listener(player)

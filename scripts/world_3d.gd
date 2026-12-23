@@ -11,6 +11,8 @@ var game: Node
 var lighting: Dictionary
 var robot: Robot3D
 var camera: Camera3D
+const CAMERA_FOLLOW := 14.0
+var camera_center := Vector3.ZERO
 var entities: Node3D
 var enemy_nodes: Array[Node3D] = []
 var projectile_nodes: Array[Node3D] = []
@@ -709,8 +711,13 @@ func update_view() -> void:
 		camera.position = Vector3(18.0, 9.5, 11.5)
 		camera.look_at(Vector3(24.0, 1.0, 24.2))
 	else:
-		camera.position = center + Vector3(6, 15.5, 10.3)
-		camera.look_at(center + Vector3(0, 0.7, 0))
+		# The camera trails slightly, so a dash visibly leaps ahead. Large jumps snap.
+		if camera_center.distance_to(center) > 5.0:
+			camera_center = center
+		else:
+			camera_center = camera_center.lerp(center, 1.0 - exp(-CAMERA_FOLLOW * get_process_delta_time()))
+		camera.position = camera_center + Vector3(6, 15.5, 10.3)
+		camera.look_at(camera_center + Vector3(0, 0.7, 0))
 		if game.shake_enabled and game.shake > 0.0:
 			camera.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * game.shake * 0.05
 	swarm.update_swarm(game.enemies, game.player, get_process_delta_time())
@@ -766,7 +773,9 @@ func update_view() -> void:
 		enemy_projectile_nodes[i].rotation.y = atan2(velocity.x, velocity.y) + (0.0 if OS.has_feature("mobile") else PI)
 	for i in range(game.crystals.size()):
 		var p: Vector2 = game.crystals[i]
-		crystal_nodes[i].position = Vector3(p.x / 50.0, 0, p.y / 50.0)
+		# Scrap lifts off the floor towards the mech while it is pulled in.
+		var lift := 1.0 - clampf(p.distance_to(game.player) / 90.0, 0.0, 1.0)
+		crystal_nodes[i].position = Vector3(p.x / 50.0, lift * 0.7, p.y / 50.0)
 	var crate_count: int = mini(game.crates.size(), crate_nodes.size())
 	for i in range(crate_nodes.size()):
 		if prewarm_frames > 0 and i == 0:

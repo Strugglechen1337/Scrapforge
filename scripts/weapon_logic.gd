@@ -1,6 +1,10 @@
 class_name WeaponLogic
 extends RefCounted
 
+const PICKUP_RADIUS := 30.0
+const PULL_SPEED_FAR := 340.0
+const PULL_SPEED_NEAR := 900.0
+
 
 static func update_player_fire(game, delta: float) -> void:
 	game.weapons.update(game, delta)
@@ -122,17 +126,22 @@ static func update_bullets(game, delta: float) -> void:
 							victim.hp -= bullet.damage
 							if is_singularity:
 								victim.pos = victim.pos.move_toward(enemy.pos, 95.0)
+					if not is_singularity:
+						SwarmPhysics.knock_area(game.enemies, bullet.pos, splash_r, 260.0)
 					if OS.has_feature("mobile"):
 						game.world_3d.effects_3d.burst(bullet.pos, "explosion")
 					else:
 						game.world_3d.effects_3d.plasma_impact(bullet.pos, splash_r)
 				else:
 					enemy.hp -= bullet.damage
+					var is_heavy: bool = bullet.get("rocket", false) or bullet.get("visual", "") == "swarm"
+					SwarmPhysics.knock(enemy, bullet.vel, 300.0 if is_heavy else 150.0)
 					var r_rad: float = bullet.get("rocket_radius", 0.0)
 					if bullet.get("rocket", false) and r_rad > 0.0:
 						for victim in game.enemies:
 							if victim != enemy and victim.pos.distance_to(enemy.pos) < r_rad:
 								victim.hp -= bullet.damage * 0.6
+						SwarmPhysics.knock_area(game.enemies, enemy.pos, r_rad, 280.0, enemy)
 				enemy.flash = 0.15
 				game.play_sfx(&"enemy_hit", enemy.pos)
 				if bullet.get("rocket", false) or bullet.get("plasma", false):
@@ -162,6 +171,13 @@ static func update_enemy_shots(game, delta: float) -> void:
 	game.enemy_shots = game.enemy_shots.filter(func(b): return b.life > 0)
 
 
+## Scrap collected in quick succession climbs one semitone per piece, up to an octave.
+static func next_pickup_pitch(game) -> float:
+	game.pickup_combo = mini(game.pickup_combo + 1, 12) if game.elapsed < game.pickup_combo_until else 0
+	game.pickup_combo_until = game.elapsed + 0.7
+	return pow(2.0, game.pickup_combo / 12.0)
+
+
 static func update_pickups(game, delta: float) -> void:
 	for i in range(game.crates.size() - 1, -1, -1):
 		if game.player.distance_to(game.crates[i]) < 46.0:
@@ -173,12 +189,14 @@ static func update_pickups(game, delta: float) -> void:
 			return
 	for i in range(game.crystals.size() - 1, -1, -1):
 		var distance: float = game.player.distance_to(game.crystals[i])
-		var magnet_range: float = 35 + game.state.level("magnet") * 20 + game.state.level("sensor") * 20 + game.progress.magnet_bonus()
-		if distance < magnet_range * 2 and distance > 8:
-			game.crystals[i] = game.crystals[i].move_toward(game.player, 180 * delta)
-		if game.player.distance_to(game.crystals[i]) < magnet_range:
+		var pull_range: float = 2.0 * (35 + game.state.level("magnet") * 20 + game.state.level("sensor") * 20 + game.progress.magnet_bonus())
+		if distance < pull_range:
+			# Scrap speeds up on its way in and is always faster than the mech.
+			var pull := lerpf(PULL_SPEED_NEAR, PULL_SPEED_FAR, distance / pull_range)
+			game.crystals[i] = game.crystals[i].move_toward(game.player, pull * delta)
+		if game.player.distance_to(game.crystals[i]) < PICKUP_RADIUS:
 			game.world_3d.effects_3d.burst(game.crystals[i], "pickup")
-			game.play_sfx(&"pickup", game.crystals[i])
+			game.play_sfx(&"pickup", game.crystals[i], next_pickup_pitch(game))
 			game.crystals.remove_at(i)
 			game.xp += 1
 			game.total_scrap += 1

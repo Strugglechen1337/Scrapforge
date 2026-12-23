@@ -106,8 +106,44 @@ static func build(game) -> void:
 	game.panel.add_child(game.module_bar)
 	game.hud_module_sig = ""
 
+	make_dash_panel(game)
 	make_boss_bar(game)
 	update(game)
+
+
+# Bottom-Right: dash charge. Touch devices show a dash button instead (TouchControls).
+static func make_dash_panel(game) -> void:
+	game.dash_bar = null
+	if OS.has_feature("mobile"):
+		return
+	var dash_panel := PanelContainer.new()
+	var style := ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.86), ScrapUI.CYAN, 2, 8, 4)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 8
+	style.content_margin_bottom = 10
+	dash_panel.add_theme_stylebox_override("panel", style)
+	dash_panel.position = Vector2(1064, 716)
+	dash_panel.custom_minimum_size = Vector2(190, 60)
+	game.panel.add_child(dash_panel)
+	ScrapUI.anchor_horizontal(dash_panel, 1.0)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	dash_panel.add_child(box)
+	var header := HBoxContainer.new()
+	var title: Label = game.heading("SCHUB", 15, ScrapUI.CYAN)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	header.add_child(game.heading("UMSCHALT / X", 12, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
+	box.add_child(header)
+	game.dash_bar = ProgressBar.new()
+	game.dash_bar.max_value = 1.0
+	game.dash_bar.step = 0.0
+	game.dash_bar.show_percentage = false
+	game.dash_bar.custom_minimum_size = Vector2(160, 10)
+	game.dash_bar.add_theme_stylebox_override("background", ScrapUI.make_chamfer_style(Color(0.03, 0.045, 0.07, 0.95), Color("2f4b5e"), 1, 3))
+	game.dash_bar.add_theme_stylebox_override("fill", ScrapUI.make_chamfer_style(ScrapUI.CYAN, Color("b8fcff"), 1, 3))
+	box.add_child(game.dash_bar)
 
 
 static func make_boss_bar(game) -> void:
@@ -161,6 +197,11 @@ static func update(game) -> void:
 	game.scrap_label.text = "◆ %d SCHROTT" % game.total_scrap
 	game.kills_label.text = "⌖ %d KILLS" % game.kills
 	game.status.text = "HÜLLE %d   ·   LEVEL %d   ·   EP %d/%d   ·   %02d:%02d   ·   %d SCHROTT" % [hull_int, game.level, game.xp, max_xp, int(game.elapsed) / 60, int(game.elapsed) % 60, game.kills]
+
+	if is_instance_valid(game.dash_bar):
+		var charge: float = game.dash.charge()
+		game.dash_bar.value = charge
+		game.dash_bar.modulate = Color.WHITE if charge >= 1.0 else Color(0.55, 0.6, 0.65)
 
 	var sig := str(game.state.levels)
 	if sig != game.hud_module_sig and is_instance_valid(game.module_bar):

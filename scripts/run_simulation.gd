@@ -92,7 +92,9 @@ static func update_enemies(game, delta: float) -> void:
 	var saw_speed: float = 2.6 if is_shredder else 1.8
 	var saw_hit_r: float = 30.0 if is_shredder else 23.0
 	var saw_dps: float = (56.0 if is_shredder else 24.0) * game.progress.damage_multiplier()
+	game.swarm_physics.separate(game.enemies, game.player, delta)
 	for enemy in game.enemies:
+		var walk: float = SwarmPhysics.step(enemy, delta)
 		var diff: Vector2 = game.player - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
@@ -100,9 +102,9 @@ static func update_enemies(game, delta: float) -> void:
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
 		if enemy.has("slot"):
 			if to_goal.length() > 12.0:
-				enemy.pos += to_goal.normalized() * enemy.speed * delta
+				enemy.pos += to_goal.normalized() * enemy.speed * walk * delta
 		elif diff.length() > stop_dist:
-			enemy.pos += diff.normalized() * enemy.speed * delta
+			enemy.pos += diff.normalized() * enemy.speed * walk * delta
 		if enemy.kind in [2, 3, 5]:
 			enemy.attack = enemy.get("attack", 2.0) - delta
 			if enemy.attack <= 0:
@@ -125,6 +127,7 @@ static func update_enemies(game, delta: float) -> void:
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
+					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		if diff.length() < 36:
 			var armor_red: float = minf(0.65, game.state.level("armor") * 0.05 + ChassisCatalog.armor_bonus(game.progress.selected_chassis))

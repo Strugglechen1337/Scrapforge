@@ -18,6 +18,7 @@ const SOUNDS := {
 	&"enemy_hit": [SOUND_ROOT + "impactMetal_000.ogg"],
 	&"player_hit": [SOUND_ROOT + "impactMetal_001.ogg"],
 	&"pickup": [SOUND_ROOT + "computerNoise_001.ogg"],
+	&"dash": [SOUND_ROOT + "thrusterFire_000.ogg"],
 	&"level_up": [SFX_ROOT + "level_up.ogg"],
 	&"upgrade": [SOUND_ROOT + "doorOpen_000.ogg"],
 	&"boss": [SFX_ROOT + "boss_spawn.ogg"],
@@ -37,7 +38,8 @@ const MAX_PER_TYPE := {
 	&"explosion": 3,
 	&"enemy_hit": 3,
 	&"player_hit": 2,
-	&"pickup": 3,
+	&"pickup": 5,
+	&"dash": 1,
 }
 const BUS_NAMES := ["Master", "Musik", "Effekte"]
 var streams := {}
@@ -146,7 +148,8 @@ func set_listener(position: Vector2) -> void:
 func max_voices_for(id: StringName) -> int:
 	return int(MAX_PER_TYPE.get(id, MAX_SAME))
 
-func play(id: StringName, position := Vector2.INF) -> bool:
+## `pitch` replaces the random pitch when it is greater than zero.
+func play(id: StringName, position := Vector2.INF, pitch := 0.0) -> bool:
 	if not streams.has(id) or streams[id].is_empty(): return false
 	if active_count(id) >= max_voices_for(id): return false
 	var now := Time.get_ticks_msec()
@@ -163,8 +166,11 @@ func play(id: StringName, position := Vector2.INF) -> bool:
 				voice.pitch_scale = randf_range(0.84, 0.96)
 			else:
 				voice.pitch_scale = randf_range(0.97, 1.03)
+			if pitch > 0.0: voice.pitch_scale = pitch
 			if id in [&"minigun", &"enemy_hit", &"menu_focus", &"mech_step"]:
 				voice.volume_db = -13.5
+			elif id == &"dash":
+				voice.volume_db = -7.0
 			elif id in [&"boss", &"level_up"]:
 				voice.volume_db = -6.0
 			else:

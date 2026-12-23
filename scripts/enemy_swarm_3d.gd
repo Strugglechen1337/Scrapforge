@@ -459,6 +459,11 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		var pos := Vector3(e.pos.x / 50.0, 0.0, e.pos.y / 50.0)
 		var yaw := atan2(player.x - e.pos.x, player.y - e.pos.y)
 		var rotation := Basis(Vector3.UP, yaw)
+		var knock: Vector2 = e.get("knock", Vector2.ZERO)
+		if knock != Vector2.ZERO:
+			# Tip away from the hit.
+			var push := knock.length()
+			rotation = Basis(Vector3(knock.y / push, 0.0, -knock.x / push), minf(push / 300.0, 1.0) * 0.45) * rotation
 		var flash: bool = e.get("flash", 0.0) > 0.0
 
 		if previous_kinds.size() <= i:

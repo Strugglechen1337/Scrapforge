@@ -66,6 +66,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 9c | Chassis & Startwaffen | umgesetzt, Abnahme offen |
 | 9d | Arenen & Gegnertypen | fertig |
 | 9e | Bosse & Freischalt-Ziele | fertig |
+| 13 | Spielgefühl: Rückstoß, Schwarmabstand, Schub, Schrott-Sog | umgesetzt, Abnahme offen |
 
 ---
 
@@ -261,6 +262,18 @@ Lies docs/ROADMAP.md. Bearbeite NUR Phase 8. Keine sichtbaren Änderungen.
 
 Abnahme: Tests und CI grün, FPS-Report unverändert, Screenshots identisch.
 ```
+
+## Phase 13 – Spielgefühl
+
+Problem: Gegner reagieren nur mit einem Aufblitzen auf Treffer und laufen
+ineinander. Der Spieler kann nur laufen.
+
+1. Rückstoß je Waffe und Gegnertyp (`scripts/swarm_physics.gd`). Bosse bleiben
+   stehen, Brutes und Elitegegner bewegen sich weniger.
+2. Gegner halten Abstand zueinander.
+3. Schub mit Abklingzeit und Unverwundbarkeit (`scripts/player_dash.gd`), für
+   Tastatur, Controller und Touch.
+4. Schrott fliegt beschleunigt heran, die Tonhöhe steigt innerhalb einer Serie.
 
 ## Phase 9 – Inhalt und Tiefe
 
