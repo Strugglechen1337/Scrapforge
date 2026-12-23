@@ -136,7 +136,9 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 - Bestehender Stil bleibt: dunkle Stahlpaneele, abgeschrägte Ecken, Orange und
   Cyan, klare Großbuchstaben.
 - Das HUD belegt nur die Bildränder. Die Bildmitte bleibt frei.
-- Icons sind einfarbige Piktogramme im selben Strichstil.
+- Bauteile zeigen auf dem PC ein Bild ihres echten 3D-Modells. Alle anderen
+  Icons (und Bauteile auf Android) sind einfarbige Piktogramme im selben
+  Strichstil.
 - Jede Animation unter 0,25 s. Kein Element blinkt dauerhaft.
 
 ## 10. Audio

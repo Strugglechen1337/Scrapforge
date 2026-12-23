@@ -67,6 +67,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 9d | Arenen & Gegnertypen | fertig |
 | 9e | Bosse & Freischalt-Ziele | fertig |
 | 13 | Spielgefühl: Rückstoß, Schwarmabstand, Schub, Schrott-Sog | umgesetzt, Abnahme offen |
+| 14 | Optik und Oberfläche: Kanten, Material, Boden, Hangar, UI | umgesetzt, Abnahme offen |
 
 ---
 
@@ -274,6 +275,27 @@ ineinander. Der Spieler kann nur laufen.
 3. Schub mit Abklingzeit und Unverwundbarkeit (`scripts/player_dash.gd`), für
    Tastatur, Controller und Touch.
 4. Schrott fliegt beschleunigt heran, die Tonhöhe steigt innerhalb einer Serie.
+
+## Phase 14 – Optik und Oberfläche
+
+Problem: Flimmernde Kanten, übermalte Texturen, schwebende Gegner und die
+Standardschrift der Engine lassen das Spiel unfertig wirken.
+
+1. Kantenglättung, Randlicht und Schatten für Gegner; Boss und Fernkämpfer
+   zeigen ihre eigenen Texturen.
+2. Boden aus einem Shader (Platten, Schmutz, Pfützen) mit Bodenlampen und
+   Kleinschrott (`scripts/arena_dressing.gd`), Hangar als Werkhalle
+   (`scripts/hangar_set.gd`).
+3. Neue Oberfläche: `scripts/ui/forge_style.gd`, `forge_bar.gd`, Bauteilbilder
+   aus den echten 3D-Modellen (`module_render.gd`).
+4. Der Schwarm zeichnet nur noch vorhandene Gegner. Wellen pausieren bei
+   `MAX_WAVE_ENEMIES`, damit nie ein unsichtbarer Gegner Schaden macht.
+5. Umgebungsverdeckung (SSAO/SSIL) läuft nur im Hangar. Im Schwarm ist sie nicht
+   zu sehen und kostet etwa 2,7 ms.
+
+FPS-Messungen nur mit kühlem Gerät werten: Auf dem Testlaptop taktet die
+Grafikkarte bei Hitze von 1670 auf bis zu 139 MHz herunter
+(`nvidia-smi --query-gpu=clocks.gr,clocks_throttle_reasons.active --format=csv`).
 
 ## Phase 9 – Inhalt und Tiefe
 

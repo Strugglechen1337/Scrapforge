@@ -121,7 +121,7 @@ void fragment() {
 		coat = mix(coat, dark_camo, smoothstep(0.54, 0.62, n2));
 	} else {
 		// Two-tone secondary armor panels on shoulders/thighs.
-		coat = mix(coat, accent_color.rgb, orange_panel * 0.85);
+		coat = mix(coat, accent_color.rgb * 1.25, orange_panel * 0.95);
 	}
 
 	// Crisp racing/unit stripes on torso & secondary panels.
@@ -150,14 +150,14 @@ void fragment() {
 
 	// Seam shading & micro-grain under the lacquer.
 	float tex_luma = dot(tex, vec3(0.2126, 0.7152, 0.0722));
-	vec3 painted = coat * mix(0.68, 1.0, seam) * clamp(tex_luma * 1.45 + 0.62, 0.62, 1.08);
+	vec3 painted = coat * mix(0.68, 1.0, seam) * clamp(tex_luma * 1.6 + 0.30, 0.30, 0.95) * 0.62;
 
 	// Bare metal (joints, cables, under-frame) vs painted armor.
-	vec3 bare_metal = tex * 0.92;
+	vec3 bare_metal = tex * 0.55;
 	vec3 surface_albedo = mix(bare_metal, painted, paint);
 
 	// Edge wear & scratches sit ON TOP of the paint, revealing bright bare steel.
-	vec3 scratch_steel = vec3(0.58, 0.60, 0.62) * mix(0.85, 1.05, tex_luma);
+	vec3 scratch_steel = vec3(0.40, 0.41, 0.43) * mix(0.7, 1.05, tex_luma);
 	float wear_amount = clamp(wear * paint * 1.15, 0.0, 1.0);
 	ALBEDO = mix(surface_albedo, scratch_steel, wear_amount);
 

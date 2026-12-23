@@ -1,6 +1,8 @@
 class_name UpgradeScreen
 extends RefCounted
 
+const CARD_SIZE := Vector2(348, 452)
+
 
 static func choose(game, force_show := false) -> void:
 	if game.autoplay and not force_show:
@@ -9,24 +11,6 @@ static func choose(game, force_show := false) -> void:
 			game.state.upgrade(auto_candidates.pick_random())
 			game.play_sfx(&"upgrade")
 		return
-	game.mode = "upgrade"
-	game.clear_ui()
-	game.upgrade_cards.clear()
-	var shade := ColorRect.new()
-	shade.color = Color(0.015, 0.03, 0.055, 0.84)
-	game.panel.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var root_box := VBoxContainer.new()
-	root_box.position = Vector2(60, 44)
-	root_box.custom_minimum_size = Vector2(1160, 710)
-	root_box.add_theme_constant_override("separation", 18)
-	game.panel.add_child(root_box)
-	ScrapUI.anchor_horizontal(root_box, 0.5)
-
-	root_box.add_child(game.heading("SYSTEM-AUFSTIEG  //  LEVEL %d" % game.level, 40, ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_CENTER))
-	root_box.add_child(game.heading("WÄHLE EIN MODULARES BAUTEIL FÜR DEINEN MECH", 16, ScrapUI.CYAN, HORIZONTAL_ALIGNMENT_CENTER))
-
 	var candidates: Array = game.IDS.filter(func(id): return game.state.can_upgrade(id))
 	if not force_show:
 		candidates.shuffle()
@@ -36,87 +20,14 @@ static func choose(game, force_show := false) -> void:
 		game.resume_game()
 		return
 
+	var root_box := _begin(game, "AUFSTIEG", "LEVEL %d  ·  WÄHLE EIN BAUTEIL" % game.level, ScrapUI.ORANGE)
 	var cards_row := HBoxContainer.new()
 	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards_row.add_theme_constant_override("separation", 24)
+	cards_row.add_theme_constant_override("separation", 26)
 	root_box.add_child(cards_row)
 
-	var shown: Array = candidates.slice(0, 3)
-	for id: String in shown:
-		var definition: UpgradeDefinition = game.definitions[id]
-		var is_evo: bool = UpgradeState.EVOLUTIONS.has(id)
-		var cur_lv: int = game.state.level(id)
-		var next_lv: int = 1 if is_evo else (cur_lv + 1)
-		var card_accent: Color = Color("c65cff") if is_evo else ScrapUI.ORANGE
-		var card := Button.new()
-		card.custom_minimum_size = Vector2(356, 460)
-		card.focus_mode = Control.FOCUS_ALL
-		card.text = ""
-		card.set_meta("upgrade_id", id)
-
-		var c_normal := ScrapUI.make_chamfer_style(Color(0.055, 0.082, 0.128, 0.94), ScrapUI.CYAN if is_evo else ScrapUI.BORDER_STEEL, 3 if is_evo else 2, 12, 4)
-		var c_hover := ScrapUI.make_chamfer_style(Color(0.11, 0.155, 0.225, 0.98), card_accent, 3, 12, 6, Color(card_accent.r, card_accent.g, card_accent.b, 0.42), 10)
-		var c_focus := ScrapUI.make_chamfer_style(Color(0.135, 0.185, 0.265, 0.99), card_accent, 4, 12, 8, Color(card_accent.r, card_accent.g, card_accent.b, 0.65), 14)
-		card.add_theme_stylebox_override("normal", c_normal)
-		card.add_theme_stylebox_override("hover", c_hover)
-		card.add_theme_stylebox_override("focus", c_focus)
-		card.add_theme_stylebox_override("pressed", c_focus)
-
-		var inner := VBoxContainer.new()
-		inner.position = Vector2(22, 18)
-		inner.custom_minimum_size = Vector2(312, 424)
-		inner.add_theme_constant_override("separation", 10)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(inner)
-
-		var sock_txt := ScrapUI.socket_label(id, definition.socket)
-		var sock_lbl: Label = game.heading(sock_txt, 14, ScrapUI.CYAN if is_evo else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_CENTER)
-		inner.add_child(sock_lbl)
-
-		var icon_center := CenterContainer.new()
-		icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := ScrapUI.ModuleIcon.new(id, false)
-		icon_center.add_child(icon)
-		inner.add_child(icon_center)
-
-		var title_lbl: Label = game.heading(definition.title.to_upper(), 25, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-		inner.add_child(title_lbl)
-
-		var step_txt := "★ ENTWICKLUNG ★" if is_evo else ("NEU  ·  STUFE 1" if cur_lv == 0 else ("STUFE %d → %d" % [cur_lv, next_lv]))
-		var step_lbl: Label = game.heading(step_txt, 17, ScrapUI.CYAN if (is_evo or cur_lv > 0) else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_CENTER)
-		inner.add_child(step_lbl)
-
-		var sep := ColorRect.new()
-		sep.custom_minimum_size = Vector2(0, 2)
-		sep.color = Color(card_accent.r, card_accent.g, card_accent.b, 0.5)
-		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(sep)
-
-		var desc_lbl := Label.new()
-		desc_lbl.text = definition.description
-		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		desc_lbl.custom_minimum_size = Vector2(304, 68)
-		desc_lbl.add_theme_font_size_override("font_size", 16)
-		desc_lbl.add_theme_color_override("font_color", ScrapUI.TEXT_LIGHT)
-		desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		inner.add_child(desc_lbl)
-
-		var stat_val := definition.values[clampi(next_lv - 1, 0, definition.values.size() - 1)] if not definition.values.is_empty() else 0.0
-		if int(round(stat_val)) != 0:
-			var stat_lbl: Label = game.heading("MODULLEISTUNG: %d" % int(round(stat_val)), 15, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-			inner.add_child(stat_lbl)
-
-		var action_lbl: Label = game.heading("[ BAUTEIL MONTIEREN ]", 16, card_accent, HORIZONTAL_ALIGNMENT_CENTER)
-		inner.add_child(action_lbl)
-
-		card.pivot_offset = Vector2(178, 230)
-		card.focus_entered.connect(func():
-			card.scale = Vector2(1.035, 1.035)
-		)
-		card.focus_exited.connect(func():
-			card.scale = Vector2.ONE
-		)
+	for id: String in candidates.slice(0, 3):
+		var card := _card(game, id, CARD_SIZE)
 		card.pressed.connect(func():
 			game.ui_confirmed.emit(card)
 			game.play_sfx(&"upgrade")
@@ -128,6 +39,7 @@ static func choose(game, force_show := false) -> void:
 		)
 		cards_row.add_child(card)
 		game.upgrade_cards.append(card)
+		_enter(card, game.upgrade_cards.size() - 1)
 
 	game.wire_horizontal_focus(game.upgrade_cards)
 	if not game.upgrade_cards.is_empty():
@@ -147,65 +59,13 @@ static func open_crate(game) -> void:
 		game.state.evolve_id(evo_id)
 		game.update_hud()
 		return
-	game.mode = "upgrade"
-	game.clear_ui()
-	game.upgrade_cards.clear()
-	var violet := Color("c65cff")
-	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.015, 0.055, 0.88)
-	game.panel.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var root_box := VBoxContainer.new()
-	root_box.position = Vector2(60, 54)
-	root_box.custom_minimum_size = Vector2(1160, 690)
-	root_box.add_theme_constant_override("separation", 18)
-	game.panel.add_child(root_box)
-	ScrapUI.anchor_horizontal(root_box, 0.5)
-
-	root_box.add_child(game.heading("BEUTEKISTE  //  EVOLUTION FREIGESCHALTET", 38, violet, HORIZONTAL_ALIGNMENT_CENTER))
 	var recipe: Dictionary = UpgradeState.EVOLUTIONS[evo_id]
 	var w_title: String = game.definitions[recipe["weapon"]].title.to_upper()
 	var s_title: String = game.definitions[recipe["support"]].title.to_upper()
-	root_box.add_child(game.heading("%s S5  +  %s S5" % [w_title, s_title], 18, ScrapUI.CYAN, HORIZONTAL_ALIGNMENT_CENTER))
-
+	var root_box := _begin(game, "EVOLUTION", "%s  +  %s" % [w_title, s_title], ScrapUI.VIOLET)
 	var center := CenterContainer.new()
 	root_box.add_child(center)
-	var definition: UpgradeDefinition = game.definitions[evo_id]
-	var card := Button.new()
-	card.custom_minimum_size = Vector2(420, 460)
-	card.focus_mode = Control.FOCUS_ALL
-	card.text = ""
-	card.set_meta("upgrade_id", evo_id)
-	var c_normal := ScrapUI.make_chamfer_style(Color(0.075, 0.055, 0.135, 0.96), violet, 3, 12, 6, Color(violet.r, violet.g, violet.b, 0.45), 12)
-	var c_focus := ScrapUI.make_chamfer_style(Color(0.125, 0.085, 0.215, 0.99), violet, 4, 12, 8, Color(violet.r, violet.g, violet.b, 0.75), 16)
-	card.add_theme_stylebox_override("normal", c_normal)
-	card.add_theme_stylebox_override("hover", c_focus)
-	card.add_theme_stylebox_override("focus", c_focus)
-	card.add_theme_stylebox_override("pressed", c_focus)
-
-	var inner := VBoxContainer.new()
-	inner.position = Vector2(28, 22)
-	inner.custom_minimum_size = Vector2(364, 416)
-	inner.add_theme_constant_override("separation", 12)
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(inner)
-	inner.add_child(game.heading("★ WAFFEN-EVOLUTION ★", 16, violet, HORIZONTAL_ALIGNMENT_CENTER))
-	var icon_center := CenterContainer.new()
-	icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_center.add_child(ScrapUI.ModuleIcon.new(evo_id, false))
-	inner.add_child(icon_center)
-	inner.add_child(game.heading(definition.title.to_upper(), 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
-	var desc_lbl := Label.new()
-	desc_lbl.text = definition.description
-	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_lbl.custom_minimum_size = Vector2(348, 84)
-	desc_lbl.add_theme_font_size_override("font_size", 17)
-	desc_lbl.add_theme_color_override("font_color", ScrapUI.TEXT_LIGHT)
-	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(desc_lbl)
-	inner.add_child(game.heading("[ EVOLUTION AKTIVIEREN ]", 18, violet, HORIZONTAL_ALIGNMENT_CENTER))
+	var card := _card(game, evo_id, Vector2(420, 490))
 	card.pressed.connect(func():
 		game.ui_confirmed.emit(card)
 		game.play_sfx(&"upgrade")
@@ -214,4 +74,139 @@ static func open_crate(game) -> void:
 	)
 	center.add_child(card)
 	game.upgrade_cards.append(card)
+	_enter(card, 0)
 	card.grab_focus()
+
+
+static func _begin(game, title: String, subtitle: String, accent: Color) -> VBoxContainer:
+	game.mode = "upgrade"
+	game.clear_ui()
+	game.upgrade_cards.clear()
+	var shade := ColorRect.new()
+	shade.color = Color(0.012, 0.016, 0.024, 0.74)
+	game.panel.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var root_box := VBoxContainer.new()
+	root_box.position = Vector2(60, 62)
+	root_box.custom_minimum_size = Vector2(1160, 680)
+	root_box.add_theme_constant_override("separation", 0)
+	game.panel.add_child(root_box)
+	ScrapUI.anchor_horizontal(root_box, 0.5)
+	var head: Label = game.heading(title, 60, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	head.add_theme_font_override("font", ScrapUI.font(700, 4))
+	root_box.add_child(head)
+	root_box.add_child(game.heading(subtitle, 19, accent, HORIZONTAL_ALIGNMENT_CENTER))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 28)
+	root_box.add_child(gap)
+	return root_box
+
+
+static func _card(game, id: String, card_size: Vector2) -> Button:
+	var definition: UpgradeDefinition = game.definitions[id]
+	var is_evo: bool = UpgradeState.EVOLUTIONS.has(id)
+	var level: int = game.state.level(id)
+	var accent: Color = ScrapUI.VIOLET if is_evo else ScrapUI.module_accent(id)
+	if accent == ScrapUI.VIOLET and not is_evo:
+		accent = ScrapUI.ORANGE # Violet stays reserved for evolutions.
+	var card := Button.new()
+	card.custom_minimum_size = card_size
+	card.focus_mode = Control.FOCUS_ALL
+	card.text = ""
+	card.set_meta("upgrade_id", id)
+	card.add_theme_stylebox_override("normal", _card_style(accent, false, is_evo))
+	for state in ["hover", "focus", "pressed"]:
+		card.add_theme_stylebox_override(state, _card_style(accent, true, is_evo))
+
+	# Stage with the real part under a soft accent light.
+	var stage_height := card_size.y * 0.5
+	var halo := TextureRect.new()
+	halo.texture = CombatEffects3D.soft_texture()
+	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	halo.modulate = Color(accent, 0.30)
+	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	halo.position = Vector2(card_size.x * 0.08, stage_height * 0.08)
+	halo.size = Vector2(card_size.x * 0.84, stage_height * 0.98)
+	card.add_child(halo)
+	var icon := ScrapUI.ModuleIcon.new(id, false)
+	icon.custom_minimum_size = Vector2(card_size.x - 28, stage_height - 34)
+	icon.position = Vector2(14, 34)
+	icon.size = icon.custom_minimum_size
+	card.add_child(icon)
+
+	var tag: Label = game.heading(ScrapUI.socket_label(id, definition.socket), 14, ScrapUI.TEXT_MUTED)
+	tag.position = Vector2(24, 16)
+	card.add_child(tag)
+	if is_evo or level == 0:
+		var fresh: Label = game.heading("EVOLUTION" if is_evo else "NEU", 14, accent, HORIZONTAL_ALIGNMENT_RIGHT)
+		if is_evo:
+			tag.text = "EINZIGARTIG"
+		fresh.position = Vector2(card_size.x - 144, 16)
+		fresh.custom_minimum_size = Vector2(120, 0)
+		card.add_child(fresh)
+
+	var info := VBoxContainer.new()
+	info.position = Vector2(26, stage_height + 6)
+	info.custom_minimum_size = Vector2(card_size.x - 52, card_size.y - stage_height - 30)
+	info.add_theme_constant_override("separation", 9)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(info)
+	var title: Label = game.heading(definition.title.to_upper(), 30, Color.WHITE)
+	title.add_theme_font_override("font", ScrapUI.font(700, 1))
+	info.add_child(title)
+	info.add_child(ScrapUI.LevelPips.new(5 if is_evo else level, 0 if is_evo else level + 1, accent, Vector2(card_size.x - 52, 8)))
+	var body := Label.new()
+	body.text = definition.description
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(card_size.x - 52, 74)
+	body.add_theme_font_override("font", ScrapUI.font(400, 0))
+	body.add_theme_font_size_override("font_size", 19)
+	body.add_theme_color_override("font_color", Color("c9d3dc"))
+	info.add_child(body)
+	var row := HBoxContainer.new()
+	info.add_child(row)
+	var from := _value(definition, level)
+	var to := _value(definition, 1 if is_evo else level + 1)
+	var step: Label = game.heading("STUFE %d" % (level + 1) if not is_evo else "MAXIMAL", 17, ScrapUI.TEXT_MUTED)
+	step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(step)
+	if to >= 1.0:
+		row.add_child(game.heading("LEISTUNG  ", 15, ScrapUI.TEXT_MUTED))
+		if level > 0 and not is_evo:
+			row.add_child(game.heading("%d  » " % int(round(from)), 19, ScrapUI.TEXT_MUTED))
+		row.add_child(game.heading("%d" % int(round(to)), 21, accent))
+	for node in card.find_children("*", "Control", true, false):
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	card.focus_entered.connect(func(): ScrapUI.glide(card, 1.035))
+	card.focus_exited.connect(func(): ScrapUI.glide(card, 1.0))
+	card.mouse_entered.connect(func(): card.grab_focus())
+	return card
+
+
+static func _value(definition: UpgradeDefinition, level: int) -> float:
+	if definition.values.is_empty() or level <= 0:
+		return 0.0
+	return definition.values[clampi(level - 1, 0, definition.values.size() - 1)]
+
+
+static func _card_style(accent: Color, active: bool, is_evo: bool) -> ForgeStyle:
+	var style := ScrapUI.make_chamfer_style(Color(0.085, 0.098, 0.12, 0.97), accent if active or is_evo else ScrapUI.BORDER_STEEL, 1, 20)
+	if active:
+		style.start_color = Color(0.105, 0.12, 0.148, 0.99).lerp(accent, 0.07)
+		style.line_color = Color(accent.lightened(0.15), 0.85)
+		style.line_width = 1.5
+		style.accent_length = 90.0
+		style.glow = Color(accent, 0.24)
+		style.glow_size = 26.0
+	return style
+
+
+# Cards rise into place one after another, each well under a quarter second.
+static func _enter(card: Control, index: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	card.modulate.a = 0.0
+	var tween := card.create_tween().set_ignore_time_scale(true)
+	tween.tween_interval(0.05 * index)
+	tween.tween_property(card, "modulate:a", 1.0, 0.16).set_ease(Tween.EASE_OUT)

@@ -1,5 +1,6 @@
 class_name GameHUD
 extends RefCounted
+## In-run HUD: hugs the screen edges, no boxes around plain numbers.
 
 
 static func build(game) -> void:
@@ -8,101 +9,31 @@ static func build(game) -> void:
 	game.status = Label.new()
 	game.status.visible = false
 	game.panel.add_child(game.status)
+	ScrapUI.edge_shade(game.panel, SIDE_TOP, 150.0, 0.62)
+	ScrapUI.edge_shade(game.panel, SIDE_BOTTOM, 120.0, 0.5)
 
-	# Top-Left: Hull (Orange) & XP (Cyan) with Level badge
-	var tl_panel := PanelContainer.new()
-	tl_panel.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.86), ScrapUI.BORDER_STEEL, 2, 10, 5))
-	tl_panel.position = Vector2(26, 18)
-	tl_panel.custom_minimum_size = Vector2(360, 104)
-	game.panel.add_child(tl_panel)
+	# XP runs along the whole top edge.
+	game.xp_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(0, 7))
+	game.xp_bar.slant = 0.0
+	game.xp_bar.trail = false
+	game.panel.add_child(game.xp_bar)
+	game.xp_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	game.xp_bar.offset_bottom = 7.0
 
-	var tl_box := VBoxContainer.new()
-	tl_box.add_theme_constant_override("separation", 8)
-	tl_panel.add_child(tl_box)
+	_build_vitals(game)
 
-	var hp_header := HBoxContainer.new()
-	var hp_title: Label = game.heading("HÜLLE", 16, ScrapUI.ORANGE)
-	hp_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	game.hp_value_label = game.heading("100 / 100", 16, ScrapUI.TEXT_LIGHT, HORIZONTAL_ALIGNMENT_RIGHT)
-	hp_header.add_child(hp_title)
-	hp_header.add_child(game.hp_value_label)
-	tl_box.add_child(hp_header)
+	game.time_label = game.heading("00:00", 42, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	game.time_label.position = Vector2(540, 18)
+	game.time_label.custom_minimum_size = Vector2(200, 0)
+	game.panel.add_child(game.time_label)
+	ScrapUI.anchor_horizontal(game.time_label, 0.5)
 
-	game.hp_bar = ProgressBar.new()
-	game.hp_bar.max_value = game.max_hp()
-	game.hp_bar.value = game.hp
-	game.hp_bar.show_percentage = false
-	game.hp_bar.custom_minimum_size = Vector2(316, 16)
-	var hp_bg := ScrapUI.make_chamfer_style(Color(0.03, 0.045, 0.07, 0.95), Color("3c4e63"), 1, 4)
-	var hp_fill := ScrapUI.make_chamfer_style(ScrapUI.ORANGE, Color("ffb366"), 1, 4)
-	game.hp_bar.add_theme_stylebox_override("background", hp_bg)
-	game.hp_bar.add_theme_stylebox_override("fill", hp_fill)
-	tl_box.add_child(game.hp_bar)
+	_build_counters(game)
 
-	var xp_header := HBoxContainer.new()
-	game.level_badge_label = game.heading("LEVEL 1", 16, ScrapUI.CYAN)
-	game.level_badge_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	game.xp_value_label = game.heading("EP 0 / 5", 15, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	xp_header.add_child(game.level_badge_label)
-	xp_header.add_child(game.xp_value_label)
-	tl_box.add_child(xp_header)
-
-	game.xp_bar = ProgressBar.new()
-	game.xp_bar.max_value = 5.0
-	game.xp_bar.value = 0.0
-	game.xp_bar.show_percentage = false
-	game.xp_bar.custom_minimum_size = Vector2(316, 12)
-	var xp_bg := ScrapUI.make_chamfer_style(Color(0.03, 0.045, 0.07, 0.95), Color("2f4b5e"), 1, 4)
-	var xp_fill := ScrapUI.make_chamfer_style(ScrapUI.CYAN, Color("b8fcff"), 1, 4)
-	game.xp_bar.add_theme_stylebox_override("background", xp_bg)
-	game.xp_bar.add_theme_stylebox_override("fill", xp_fill)
-	tl_box.add_child(game.xp_bar)
-
-	# Top-Center: Mission Timer
-	var tc_panel := PanelContainer.new()
-	var tc_style := ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.86), ScrapUI.ORANGE, 2, 10)
-	tc_style.content_margin_top = 8
-	tc_style.content_margin_bottom = 8
-	tc_panel.add_theme_stylebox_override("panel", tc_style)
-	tc_panel.position = Vector2(535, 18)
-	tc_panel.custom_minimum_size = Vector2(210, 68)
-	game.panel.add_child(tc_panel)
-	ScrapUI.anchor_horizontal(tc_panel, 0.5)
-
-	var tc_box := VBoxContainer.new()
-	tc_box.add_theme_constant_override("separation", 0)
-	tc_panel.add_child(tc_box)
-	tc_box.add_child(game.heading("EINSATZZEIT", 12, ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_CENTER))
-	game.time_label = game.heading("00:00", 28, ScrapUI.TEXT_LIGHT, HORIZONTAL_ALIGNMENT_CENTER)
-	tc_box.add_child(game.time_label)
-
-	# Top-Right: Scrap & Kills + Touch Pause Button (>= 48dp)
-	var tr_panel := PanelContainer.new()
-	tr_panel.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.86), ScrapUI.CYAN, 2, 10, 4))
-	tr_panel.position = Vector2(856, 18)
-	tr_panel.custom_minimum_size = Vector2(328, 68)
-	game.panel.add_child(tr_panel)
-	ScrapUI.anchor_horizontal(tr_panel, 1.0)
-
-	var tr_box := HBoxContainer.new()
-	tr_box.add_theme_constant_override("separation", 18)
-	tr_panel.add_child(tr_box)
-	game.scrap_label = game.heading("◆ 0 SCHROTT", 18, ScrapUI.CYAN)
-	game.scrap_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	game.kills_label = game.heading("⌖ 0 KILLS", 18, ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT)
-	tr_box.add_child(game.scrap_label)
-	tr_box.add_child(game.kills_label)
-
-	var pause_btn: Button = game.button("II", game.show_pause, ScrapUI.ORANGE, Vector2(58, 68))
-	pause_btn.position = Vector2(1196, 18)
-	pause_btn.focus_mode = Control.FOCUS_NONE
-	game.panel.add_child(pause_btn)
-	ScrapUI.anchor_horizontal(pause_btn, 1.0)
-
-	# Bottom-Left: Equipped Module Icons Bar
+	# Bottom-Left: equipped modules
 	game.module_bar = HBoxContainer.new()
-	game.module_bar.position = Vector2(26, 704)
-	game.module_bar.add_theme_constant_override("separation", 8)
+	game.module_bar.position = Vector2(26, 706)
+	game.module_bar.add_theme_constant_override("separation", 7)
 	game.panel.add_child(game.module_bar)
 	game.hud_module_sig = ""
 
@@ -111,73 +42,121 @@ static func build(game) -> void:
 	update(game)
 
 
+static func _build_vitals(game) -> void:
+	var badge := PanelContainer.new()
+	var style := ScrapUI.make_chamfer_style(ScrapUI.PANEL_BG, ScrapUI.CYAN, 1, 12)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	badge.add_theme_stylebox_override("panel", style)
+	badge.position = Vector2(26, 26)
+	badge.custom_minimum_size = Vector2(62, 62)
+	game.panel.add_child(badge)
+	var stack := VBoxContainer.new()
+	stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	stack.add_theme_constant_override("separation", -4)
+	badge.add_child(stack)
+	stack.add_child(game.heading("LEVEL", 11, ScrapUI.CYAN, HORIZONTAL_ALIGNMENT_CENTER))
+	game.level_badge_label = game.heading("1", 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	stack.add_child(game.level_badge_label)
+
+	var header := HBoxContainer.new()
+	header.position = Vector2(104, 26)
+	header.custom_minimum_size = Vector2(272, 0)
+	game.panel.add_child(header)
+	var title: Label = game.heading("HÜLLE", 15, ScrapUI.TEXT_MUTED)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.size_flags_vertical = Control.SIZE_SHRINK_END
+	header.add_child(title)
+	game.hp_value_label = game.heading("100 / 100", 19, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	header.add_child(game.hp_value_label)
+	game.hp_bar = ForgeBar.new(ScrapUI.ORANGE, Vector2(278, 18), 10)
+	game.hp_bar.position = Vector2(100, 51)
+	game.panel.add_child(game.hp_bar)
+	game.xp_value_label = game.heading("EP 0 / 5", 13, ScrapUI.TEXT_MUTED)
+	game.xp_value_label.position = Vector2(102, 72)
+	game.panel.add_child(game.xp_value_label)
+
+
+static func _build_counters(game) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 9)
+	row.position = Vector2(880, 26)
+	row.custom_minimum_size = Vector2(302, 48)
+	game.panel.add_child(row)
+	ScrapUI.anchor_horizontal(row, 1.0)
+	game.kills_label = _counter(game, row, "kills", ScrapUI.ORANGE)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(14, 0)
+	row.add_child(gap)
+	game.scrap_label = _counter(game, row, "scrap", ScrapUI.CYAN)
+
+	var pause_btn: Button = game.button("", game.show_pause, ScrapUI.ORANGE, Vector2(52, 48))
+	pause_btn.position = Vector2(1202, 26)
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	game.panel.add_child(pause_btn)
+	ScrapUI.anchor_horizontal(pause_btn, 1.0)
+	var glyph := ScrapUI.Glyph.new("pause", ScrapUI.TEXT_LIGHT, 26)
+	pause_btn.add_child(glyph)
+	glyph.position = Vector2(13, 11)
+
+
+static func _counter(game, row: HBoxContainer, kind: String, color: Color) -> Label:
+	var glyph := ScrapUI.Glyph.new(kind, color, 24)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(glyph)
+	var label: Label = game.heading("0", 27, Color.WHITE)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	return label
+
+
 # Bottom-Right: dash charge. Touch devices show a dash button instead (TouchControls).
 static func make_dash_panel(game) -> void:
 	game.dash_bar = null
 	if OS.has_feature("mobile"):
 		return
-	var dash_panel := PanelContainer.new()
-	var style := ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.86), ScrapUI.CYAN, 2, 8, 4)
-	style.content_margin_left = 14
-	style.content_margin_right = 14
-	style.content_margin_top = 8
-	style.content_margin_bottom = 10
-	dash_panel.add_theme_stylebox_override("panel", style)
-	dash_panel.position = Vector2(1064, 716)
-	dash_panel.custom_minimum_size = Vector2(190, 60)
-	game.panel.add_child(dash_panel)
-	ScrapUI.anchor_horizontal(dash_panel, 1.0)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	dash_panel.add_child(box)
 	var header := HBoxContainer.new()
-	var title: Label = game.heading("SCHUB", 15, ScrapUI.CYAN)
+	header.position = Vector2(1056, 728)
+	header.custom_minimum_size = Vector2(194, 0)
+	game.panel.add_child(header)
+	ScrapUI.anchor_horizontal(header, 1.0)
+	var title: Label = game.heading("SCHUB", 17, Color.WHITE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	header.add_child(game.heading("UMSCHALT / X", 12, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
-	box.add_child(header)
-	game.dash_bar = ProgressBar.new()
+	var hint: Label = game.heading("UMSCHALT / X", 12, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	hint.size_flags_vertical = Control.SIZE_SHRINK_END
+	header.add_child(hint)
+	game.dash_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(200, 12))
 	game.dash_bar.max_value = 1.0
-	game.dash_bar.step = 0.0
-	game.dash_bar.show_percentage = false
-	game.dash_bar.custom_minimum_size = Vector2(160, 10)
-	game.dash_bar.add_theme_stylebox_override("background", ScrapUI.make_chamfer_style(Color(0.03, 0.045, 0.07, 0.95), Color("2f4b5e"), 1, 3))
-	game.dash_bar.add_theme_stylebox_override("fill", ScrapUI.make_chamfer_style(ScrapUI.CYAN, Color("b8fcff"), 1, 3))
-	box.add_child(game.dash_bar)
+	game.dash_bar.trail = false
+	game.dash_bar.position = Vector2(1052, 756)
+	game.panel.add_child(game.dash_bar)
+	ScrapUI.anchor_horizontal(game.dash_bar, 1.0)
 
 
 static func make_boss_bar(game) -> void:
-	game.boss_panel = PanelContainer.new()
-	var bstyle := ScrapUI.make_chamfer_style(Color(0.06, 0.03, 0.04, 0.90), ScrapUI.ORANGE, 2, 8, 5)
-	bstyle.content_margin_left = 16
-	bstyle.content_margin_right = 16
-	bstyle.content_margin_top = 8
-	bstyle.content_margin_bottom = 8
-	game.boss_panel.add_theme_stylebox_override("panel", bstyle)
-	game.boss_panel.position = Vector2(380, 94)
-	game.boss_panel.custom_minimum_size = Vector2(520, 56)
+	game.boss_panel = Control.new()
+	game.boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	game.boss_panel.position = Vector2(340, 78)
+	game.boss_panel.custom_minimum_size = Vector2(600, 52)
 	game.boss_panel.visible = false
 	game.panel.add_child(game.boss_panel)
 	ScrapUI.anchor_horizontal(game.boss_panel, 0.5)
 
-	var bbox := VBoxContainer.new()
-	bbox.add_theme_constant_override("separation", 4)
-	game.boss_panel.add_child(bbox)
-
-	game.boss_label = game.heading("WARNUNG  //  BOSS: SPINNEN-MECH", 14, ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_CENTER)
+	game.boss_label = game.heading("SPINNEN-MECH", 20, Color("ffd9d2"), HORIZONTAL_ALIGNMENT_CENTER)
+	game.boss_label.add_theme_font_override("font", ScrapUI.font(700, 4))
+	game.boss_label.custom_minimum_size = Vector2(600, 0)
 	game.boss_label.visible = false
-	bbox.add_child(game.boss_label)
+	game.boss_panel.add_child(game.boss_label)
 
-	game.boss_bar = ProgressBar.new()
-	game.boss_bar.custom_minimum_size = Vector2(484, 18)
+	game.boss_bar = ForgeBar.new(ScrapUI.DANGER, Vector2(600, 16), 4)
+	game.boss_bar.position = Vector2(0, 28)
 	game.boss_bar.max_value = 1800
-	game.boss_bar.show_percentage = false
 	game.boss_bar.visible = false
-	var bg_style := ScrapUI.make_chamfer_style(Color("161018"), Color("6e3a32"), 1, 4)
-	game.boss_bar.add_theme_stylebox_override("background", bg_style)
-	var fill_style := ScrapUI.make_chamfer_style(Color("ff3d1a"), ScrapUI.ORANGE, 1, 4)
-	game.boss_bar.add_theme_stylebox_override("fill", fill_style)
-	bbox.add_child(game.boss_bar)
+	game.boss_panel.add_child(game.boss_bar)
 
 
 static func update(game) -> void:
@@ -188,20 +167,20 @@ static func update(game) -> void:
 	game.hp_bar.max_value = max_hull
 	game.hp_bar.value = clampf(game.hp, 0.0, max_hull)
 	game.hp_value_label.text = "%d / %d" % [hull_int, int(round(max_hull))]
-	game.level_badge_label.text = "LEVEL %d" % game.level
+	game.level_badge_label.text = str(game.level)
 	var max_xp := maxi(1, game.level * 5)
 	game.xp_bar.max_value = max_xp
 	game.xp_bar.value = clampf(float(game.xp), 0.0, float(max_xp))
 	game.xp_value_label.text = "EP %d / %d" % [game.xp, max_xp]
 	game.time_label.text = "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60]
-	game.scrap_label.text = "◆ %d SCHROTT" % game.total_scrap
-	game.kills_label.text = "⌖ %d KILLS" % game.kills
+	bump(game.scrap_label, str(game.total_scrap))
+	bump(game.kills_label, str(game.kills))
 	game.status.text = "HÜLLE %d   ·   LEVEL %d   ·   EP %d/%d   ·   %02d:%02d   ·   %d SCHROTT" % [hull_int, game.level, game.xp, max_xp, int(game.elapsed) / 60, int(game.elapsed) % 60, game.kills]
 
 	if is_instance_valid(game.dash_bar):
 		var charge: float = game.dash.charge()
 		game.dash_bar.value = charge
-		game.dash_bar.modulate = Color.WHITE if charge >= 1.0 else Color(0.55, 0.6, 0.65)
+		game.dash_bar.fill = ScrapUI.CYAN if charge >= 1.0 else Color("1c7f88")
 
 	var sig := str(game.state.levels)
 	if sig != game.hud_module_sig and is_instance_valid(game.module_bar):
@@ -211,22 +190,38 @@ static func update(game) -> void:
 			child.queue_free()
 		for id: String in game.EVO_IDS + game.IDS:
 			var lv: int = game.state.level(id)
-			if lv <= 0:
-				continue
-			var slot := PanelContainer.new()
-			var accent := ScrapUI.module_accent(id)
-			var sstyle := ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.90), accent, 2, 6)
-			sstyle.content_margin_left = 6
-			sstyle.content_margin_right = 6
-			sstyle.content_margin_top = 4
-			sstyle.content_margin_bottom = 4
-			slot.add_theme_stylebox_override("panel", sstyle)
-			slot.custom_minimum_size = Vector2(56, 72)
-			var vbox := VBoxContainer.new()
-			vbox.add_theme_constant_override("separation", 2)
-			slot.add_child(vbox)
-			var icon := ScrapUI.ModuleIcon.new(id, true)
-			vbox.add_child(icon)
-			var lv_txt := "EVO" if id in game.EVO_IDS else ("S%d" % lv)
-			vbox.add_child(game.heading(lv_txt, 13, accent, HORIZONTAL_ALIGNMENT_CENTER))
-			game.module_bar.add_child(slot)
+			if lv > 0:
+				game.module_bar.add_child(_module_slot(id, lv, id in game.EVO_IDS))
+
+
+# Counters pop slightly when they change.
+static func bump(label: Label, value: String) -> void:
+	if label.text == value:
+		return
+	label.text = value
+	label.pivot_offset = label.size * 0.5
+	label.scale = Vector2.ONE * 1.12
+
+
+static func settle(game, delta: float) -> void:
+	for label: Label in [game.scrap_label, game.kills_label]:
+		if is_instance_valid(label) and label.scale.x > 1.0:
+			label.scale = label.scale.move_toward(Vector2.ONE, delta * 1.1)
+
+
+static func _module_slot(id: String, level: int, evolved: bool) -> PanelContainer:
+	var accent: Color = ScrapUI.VIOLET if evolved else ScrapUI.module_accent(id)
+	var slot := PanelContainer.new()
+	var style := ScrapUI.make_chamfer_style(ScrapUI.PANEL_BG, ScrapUI.VIOLET if evolved else ScrapUI.BORDER_STEEL, 1, 9)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	style.content_margin_top = 5
+	style.content_margin_bottom = 7
+	slot.add_theme_stylebox_override("panel", style)
+	slot.custom_minimum_size = Vector2(62, 64)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 5)
+	slot.add_child(stack)
+	stack.add_child(ScrapUI.ModuleIcon.new(id, true))
+	stack.add_child(ScrapUI.LevelPips.new(5 if evolved else level, 0, accent))
+	return slot

@@ -3,6 +3,9 @@ extends RefCounted
 
 ## A run ends after this many seconds. Only a boss kill counts as victory.
 const TIME_LIMIT := 600.0
+## Waves pause here. The renderer draws EnemySwarm3D.CAPACITY enemies; the gap keeps room
+## for elites and the boss, so nothing invisible can ever deal damage.
+const MAX_WAVE_ENEMIES := 560
 
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
@@ -63,6 +66,9 @@ static func spawn_waves(game, delta: float) -> void:
 		if kind_auto != 2:
 			e_auto["slot"] = Vector2.from_angle(a_auto) * randf_range(65.0, 280.0)
 		game.enemies.append(e_auto)
+		return
+	if game.enemies.size() >= MAX_WAVE_ENEMIES:
+		game.spawn_clock = 0.3
 		return
 	if game.elapsed >= game.next_elite_at:
 		game.next_elite_at += 28.0
@@ -201,6 +207,6 @@ static func update_boss_bar_and_end(game) -> void:
 		if not bosses.is_empty():
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
-			game.boss_label.text = "WARNUNG // BOSS: BELAGERUNGS-KOLOSS" if bosses[0].kind == 5 else "WARNUNG // BOSS: SPINNEN-MECH"
+			game.boss_label.text = "BELAGERUNGS-KOLOSS" if bosses[0].kind == 5 else "SPINNEN-MECH"
 	if game.hp <= 0 or game.won or game.elapsed >= TIME_LIMIT:
 		game.show_end(game.won)

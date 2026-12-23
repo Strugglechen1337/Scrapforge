@@ -138,6 +138,7 @@ func _ready() -> void:
 		label.font_size = 38 if OS.has_feature("mobile") else 72
 		if not OS.has_feature("mobile"):
 			label.pixel_size = 0.0095
+			label.font = ScrapUI.font(700, 0)
 			label.shaded = false
 			label.render_priority = 20
 			label.outline_modulate = Color(0.04, 0.02, 0.01, 1.0)
@@ -179,6 +180,10 @@ static func soft_material(additive: bool) -> StandardMaterial3D:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if not OS.has_feature("mobile"):
+		# Fade where a billboard meets the floor instead of a hard cut line.
+		m.proximity_fade_enabled = true
+		m.proximity_fade_distance = 0.45
 	return m
 
 # Gradient from start to a fully transparent end colour.
@@ -246,6 +251,8 @@ func setup_weapon_pools() -> void:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color("ff7a1a")
 		lamp.shadow_enabled = false
+		# Muzzle light hits the scene, not the mech itself (layer 2), or it burns out white.
+		lamp.light_cull_mask = 0xFFFFF & ~2
 		lamp.visible = false
 		add_child(lamp)
 		light_pool.append(lamp)

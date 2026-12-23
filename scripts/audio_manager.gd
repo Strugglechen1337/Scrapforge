@@ -46,6 +46,7 @@ var streams := {}
 var voices: Array[AudioStreamPlayer] = []
 var music: Array[AudioStreamPlayer] = []
 var current_music := ""
+var music_streams := {}
 var music_index := 0
 var music_tween: Tween
 var flame_player: AudioStreamPlayer
@@ -55,6 +56,7 @@ var listener := Vector2.ZERO
 var listener_set := false
 
 func _ready() -> void:
+	for track in ["menu", "combat", "boss"]: music_stream(track)
 	for bus in ["Musik", "Effekte"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
@@ -189,12 +191,20 @@ func _process(_delta: float) -> void:
 	if flame_player and flame_player.playing and Time.get_ticks_msec() / 1000.0 > flame_until:
 		flame_player.stop()
 
+# Loaded once at the start; reading a track from disk mid-fight costs a visible hitch.
+func music_stream(which: String) -> AudioStreamOggVorbis:
+	if not music_streams.has(which):
+		var path := "res://assets/third_party/music/" + which + ".ogg"
+		if not ResourceLoader.exists(path): return null
+		var stream := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		stream.loop = true
+		music_streams[which] = stream
+	return music_streams[which]
+
 func play_music(which: String) -> void:
 	if which == current_music: return
-	var path := "res://assets/third_party/music/" + which + ".ogg"
-	if not ResourceLoader.exists(path): return
-	var stream := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
-	stream.loop = true
+	var stream := music_stream(which)
+	if stream == null: return
 	if music_tween and music_tween.is_valid(): music_tween.kill()
 	var old := music[music_index]
 	music_index = 1 - music_index

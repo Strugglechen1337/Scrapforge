@@ -1,0 +1,60 @@
+extends SceneTree
+# Guards the rendering and UI foundation: nothing invisible may fight, the authored boss
+# materials stay, and the HUD gauges follow their values.
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		push_error("FAILED: " + what)
+		quit(1)
+
+func run() -> void:
+	check(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d") > 0, "anti-aliasing is on")
+	check(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d.mobile") == 0, "mobile keeps its old path")
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	game.start_game()
+
+	# Waves stop below the draw capacity, elites and boss still fit.
+	check(RunSimulation.MAX_WAVE_ENEMIES + 20 < EnemySwarm3D.CAPACITY, "head room for elites and boss")
+	while game.enemies.size() < RunSimulation.MAX_WAVE_ENEMIES:
+		game.enemies.append(RunSimulation.make_enemy(0, Vector2(4000, 0)))
+	game.elapsed = 300.0
+	game.next_elite_at = 0.0
+	for i in range(200):
+		game.spawn_clock = 0.0
+		RunSimulation.spawn_waves(game, 0.1)
+	check(game.enemies.size() == RunSimulation.MAX_WAVE_ENEMIES, "waves pause at the cap")
+	RunSimulation.spawn_boss(game)
+	game.world_3d.swarm.update_swarm(game.enemies, game.player, 0.016)
+	check(game.world_3d.swarm.boss_rig.visible, "the boss is drawn at full swarm size")
+	check(game.world_3d.swarm.contact_shadows.multimesh.visible_instance_count == game.enemies.size(), "every enemy has a contact shadow")
+
+	var textured := 0
+	for node in game.world_3d.swarm.boss_rig.find_children("*", "MeshInstance3D", true, false):
+		for s in range(node.mesh.get_surface_count()):
+			var mat = node.get_surface_override_material(s)
+			if mat is StandardMaterial3D and mat.albedo_texture:
+				textured += 1
+	check(textured > 0, "boss keeps its authored textures")
+
+	# Muzzle light must not burn out the mech (render layer 2).
+	for lamp in game.world_3d.effects_3d.light_pool:
+		check(lamp.light_cull_mask & 2 == 0, "muzzle light skips the mech")
+
+	game.enemies.clear()
+	game.hp = 40.0
+	game.update_hud()
+	check(is_equal_approx(game.hp_bar.value, 40.0), "hull gauge follows the hull")
+	for i in range(60):
+		game.hp_bar._process(0.05)
+	check(absf(game.hp_bar.shown - game.hp_bar.ratio) < 0.01, "the gauge settles")
+	check(ArenaDressing.lamp_positions().size() >= 8, "floor lamps form islands")
+	print("Visual quality tests passed")
+	game.queue_free()
+	root.get_node("AudioManager").stop_all()
+	await create_timer(0.3).timeout
+	quit()

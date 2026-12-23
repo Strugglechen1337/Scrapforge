@@ -53,7 +53,13 @@ func run_tests() -> void:
 		{"pos": Vector2(400, 0), "kind": 3, "flash": 0.0}
 	]
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
-	assert(swarm.spider.multimesh.visible_instance_count == 4)
+	# The start draws one copy of everything, afterwards only what is really there.
+	assert(swarm.ranged_cannon.multimesh.visible_instance_count == 1)
+	for i in range(3):
+		swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
+	assert(swarm.spider.multimesh.visible_instance_count == 1)
+	assert(swarm.brute.multimesh.visible_instance_count == 1)
+	assert(swarm.ranged.multimesh.visible_instance_count == 1)
 	assert(swarm.brute.multimesh.mesh != null)
 	assert(swarm.ranged.multimesh.mesh != null)
 	assert(swarm.brute.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2].size() > 0)
@@ -63,18 +69,19 @@ func run_tests() -> void:
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
 	enemies[0].kind = 1
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
-	assert(swarm.previous_kinds[0] == 1)
+	assert(swarm.spider.multimesh.visible_instance_count == 0)
+	assert(swarm.brute.multimesh.visible_instance_count == 2)
+	assert(swarm.brute_armor.multimesh.visible_instance_count == 2)
 	enemies[0].kind = 0
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
-	assert(swarm.previous_kinds[0] == 0)
-	assert(swarm.bodies.multimesh.visible_instance_count == 4)
-	assert(swarm.heads.multimesh.visible_instance_count == 4)
-	assert(swarm.armor.multimesh.visible_instance_count == 4)
-	assert(swarm.eyes.multimesh.visible_instance_count == 16)
-	assert(swarm.seams.multimesh.visible_instance_count == 12)
-	assert(swarm.accents.multimesh.visible_instance_count == 8)
-	assert(swarm.legs.multimesh.visible_instance_count == 64)
-	assert(swarm.guns.multimesh.visible_instance_count == 8)
+	assert(swarm.spider.multimesh.visible_instance_count == 1)
+	assert(swarm.brute.multimesh.visible_instance_count == 1)
+	assert(swarm.eyes.multimesh.visible_instance_count == 4)
+	# Nobody skips a step when an earlier enemy disappears.
+	var gait: float = enemies[1].gait
+	swarm.update_swarm(enemies.slice(1), Vector2.ZERO, 0.016)
+	assert(enemies[1].gait == gait)
+	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
 	var boss_scene := load("res://assets/third_party/sketchfab/boss_spider/boss_spider.glb") as PackedScene
 	assert(boss_scene != null)
 	var boss_instance := boss_scene.instantiate()
@@ -82,9 +89,8 @@ func run_tests() -> void:
 	boss_instance.free()
 	assert(swarm.boss_rig.visible)
 	assert(swarm.boss_leg_pivots.size() == 4)
-	assert(swarm.legs.material_override is ShaderMaterial)
-	assert(swarm.brute_armor.multimesh.visible_instance_count == 4)
-	assert(swarm.ranged_cannon.multimesh.visible_instance_count == 4)
+	assert(swarm.brute_armor.multimesh.visible_instance_count == 1)
+	assert(swarm.ranged_cannon.multimesh.visible_instance_count == 1)
 	# Ranged charge-up telegraph returns 0 normally and > 0.5 when attack <= 0.75.
 	assert(swarm.ranged_charge(enemies[2]) == 0.0)
 	enemies[2]["attack"] = 0.10

@@ -3,7 +3,9 @@ class_name ScrapUI
 
 const ORANGE := Color("ff7a1a")
 const CYAN := Color("33f5ff")
-const PANEL_BG := Color(0.055, 0.078, 0.118, 0.88)
+const VIOLET := Color("c65cff")
+const DANGER := Color("ff2a2a")
+const PANEL_BG := Color(0.06, 0.072, 0.092, 0.94)
 const PANEL_DARK := Color(0.035, 0.052, 0.082, 0.94)
 const BORDER_STEEL := Color("4f647d")
 const TEXT_LIGHT := Color("edf4fa")
@@ -11,7 +13,7 @@ const TEXT_MUTED := Color("9bb0c4")
 const DESIGN_SIZE := Vector2(1280, 800)
 
 static var _cached_theme: Theme
-static var _heavy_font: FontVariation
+static var _fonts := {}
 
 # With expand the entire physical window maps to the extended canvas.
 static func safe_layout(window_size: Vector2, safe_rect: Rect2) -> Rect2:
@@ -47,70 +49,157 @@ static func anchor_horizontal(control: Control, fraction: float) -> void:
 static func get_theme() -> Theme:
 	if not _cached_theme:
 		_cached_theme = load("res://ui/theme.tres") as Theme
+		_forge_theme(_cached_theme)
 	return _cached_theme
 
-static func get_heavy_font() -> FontVariation:
-	if not _heavy_font:
-		_heavy_font = FontVariation.new()
-		_heavy_font.variation_embolden = 0.55
-		_heavy_font.spacing_glyph = 2
-	return _heavy_font
+# Condensed industrial face from the system (nothing is shipped): Bahnschrift on Windows,
+# Roboto Condensed on Android, Godot's own font as the last resort.
+static func font(weight := 600, spacing := 0) -> Font:
+	var key := weight * 100 + spacing
+	if not _fonts.has(key):
+		var face := SystemFont.new()
+		face.font_names = PackedStringArray(["Bahnschrift", "Roboto Condensed", "sans-serif-condensed", "DIN Condensed", "Arial Narrow"])
+		face.font_weight = weight
+		face.font_stretch = 87
+		face.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		face.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
+		var spaced := FontVariation.new()
+		spaced.base_font = face
+		spaced.spacing_glyph = spacing
+		_fonts[key] = spaced
+	return _fonts[key]
 
-static func make_chamfer_style(bg: Color, border: Color, border_w := 2, corner := 10, accent_left := 0, glow_color := Color(0, 0, 0, 0), glow_size := 0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(border_w)
-	if accent_left > 0:
-		s.border_width_left = accent_left
-	s.set_corner_radius_all(corner)
-	s.corner_detail = 1
+static func get_heavy_font() -> Font:
+	return font(700, 1)
+
+static func _forge_theme(theme: Theme) -> void:
+	theme.default_font = font(600, 1)
+	theme.set_stylebox("panel", "PanelContainer", make_chamfer_style(PANEL_BG, BORDER_STEEL))
+	for kind in ["Button", "OptionButton", "CheckButton"]:
+		theme.set_stylebox("normal", kind, button_style(ORANGE, 0))
+		theme.set_stylebox("hover", kind, button_style(ORANGE, 1))
+		theme.set_stylebox("focus", kind, button_style(ORANGE, 2))
+		theme.set_stylebox("pressed", kind, button_style(ORANGE, 0 if kind == "CheckButton" else 3))
+		theme.set_stylebox("hover_pressed", kind, button_style(ORANGE, 1))
+		theme.set_stylebox("disabled", kind, button_style(ORANGE, 4))
+		theme.set_color("font_color", kind, TEXT_LIGHT)
+		theme.set_color("font_hover_color", kind, Color.WHITE)
+		theme.set_color("font_focus_color", kind, Color.WHITE)
+		theme.set_color("font_pressed_color", kind, Color.WHITE)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.02, 0.026, 0.036, 0.95)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	theme.set_stylebox("slider", "HSlider", track)
+	var filled := track.duplicate() as StyleBoxFlat
+	filled.bg_color = ORANGE
+	theme.set_stylebox("grabber_area", "HSlider", filled)
+	var lit := filled.duplicate() as StyleBoxFlat
+	lit.bg_color = CYAN
+	theme.set_stylebox("grabber_area_highlight", "HSlider", lit)
+
+## The one panel look of the game. An accent colour becomes a small corner mark or, with
+## accent_left, a slim bar - never a full bright outline.
+static func make_chamfer_style(bg: Color, border: Color, border_w := 2, corner := 10, accent_left := 0, glow_color := Color(0, 0, 0, 0), glow_size := 0) -> ForgeStyle:
+	var s := ForgeStyle.new()
+	s.start_color = Color(bg.r * 0.8 + 0.035, bg.g * 0.8 + 0.035, bg.b * 0.8 + 0.035, bg.a)
+	s.end_color = Color(bg.r * 0.55, bg.g * 0.55, bg.b * 0.55, bg.a)
+	s.cut = corner
+	if border != BORDER_STEEL and border.s > 0.35 and border_w > 0:
+		s.accent = border
+		s.accent_length = 34.0 if corner >= 10 else 16.0
+		s.line_color = Color(border.lerp(Color.WHITE, 0.35), 0.24)
 	s.content_margin_left = 18
 	s.content_margin_right = 18
 	s.content_margin_top = 14
 	s.content_margin_bottom = 14
-	if glow_size > 0:
-		s.shadow_color = glow_color
-		s.shadow_size = glow_size
+	s.glow = Color(0, 0, 0, 0.32) if glow_size <= 0 else Color(glow_color, glow_color.a * 0.5)
+	s.glow_size = 10.0 if glow_size <= 0 else float(glow_size) * 1.6
+	return s
+
+## state: 0 normal, 1 hover, 2 focus, 3 pressed, 4 disabled.
+static func button_style(accent: Color, state: int) -> ForgeStyle:
+	var s := ForgeStyle.new()
+	s.cut = 9.0
+	s.content_margin_left = 20
+	s.content_margin_right = 20
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	match state:
+		0:
+			s.start_color = Color(0.125, 0.145, 0.175, 0.92)
+			s.end_color = Color(0.07, 0.083, 0.105, 0.92)
+		1, 2, 3:
+			s.horizontal = true
+			var strength: float = [0.0, 0.42, 0.72, 0.95][state]
+			s.start_color = Color(0.09, 0.105, 0.13).lerp(accent.darkened(0.18), strength)
+			s.end_color = Color(0.09, 0.105, 0.13).lerp(accent.darkened(0.35), strength * 0.28)
+			s.line_color = Color(accent.lightened(0.25), 0.4 + 0.4 * strength)
+			s.accent = accent.lightened(0.35)
+			s.bar_width = 5.0
+			if state == 2:
+				s.glow = Color(accent, 0.22)
+				s.glow_size = 12.0
+		4:
+			s.start_color = Color(0.07, 0.08, 0.1, 0.55)
+			s.end_color = Color(0.05, 0.058, 0.075, 0.55)
+			s.line_color = Color(0.62, 0.74, 0.86, 0.07)
 	return s
 
 static func style_button(b: Button, accent: Color = ORANGE, min_size := Vector2(360, 54)) -> void:
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_ALL
-	var normal := make_chamfer_style(Color(0.075, 0.105, 0.155, 0.92), Color(0.32, 0.44, 0.57, 0.95), 1, 8, 4)
-	var hover := make_chamfer_style(Color(0.135, 0.18, 0.25, 0.97), accent, 2, 8, 6, Color(accent.r, accent.g, accent.b, 0.35), 7)
-	var focus := make_chamfer_style(Color(0.165, 0.215, 0.295, 0.99), accent, 3, 8, 7, Color(accent.r, accent.g, accent.b, 0.55), 10)
-	var pressed := make_chamfer_style(Color(0.22, 0.14, 0.08, 0.99), CYAN, 3, 8, 7, Color(CYAN.r, CYAN.g, CYAN.b, 0.45), 8)
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("focus", focus)
-	b.add_theme_stylebox_override("pressed", pressed)
+	b.add_theme_stylebox_override("normal", button_style(accent, 0))
+	b.add_theme_stylebox_override("hover", button_style(accent, 1))
+	b.add_theme_stylebox_override("focus", button_style(accent, 2))
+	b.add_theme_stylebox_override("pressed", button_style(accent, 3))
+	b.add_theme_stylebox_override("disabled", button_style(accent, 4))
 	b.add_theme_color_override("font_color", TEXT_LIGHT)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_focus_color", Color("fff4e6"))
-	b.add_theme_color_override("font_pressed_color", CYAN)
-	b.pivot_offset = min_size * 0.5
-	b.focus_entered.connect(func():
-		b.pivot_offset = b.size * 0.5
-		b.scale = Vector2(1.025, 1.025)
-	)
-	b.focus_exited.connect(func():
-		b.scale = Vector2.ONE
-	)
-	b.mouse_entered.connect(func():
-		b.pivot_offset = b.size * 0.5
-		b.scale = Vector2(1.015, 1.015)
-	)
-	b.mouse_exited.connect(func():
-		if not b.has_focus():
-			b.scale = Vector2.ONE
-	)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.focus_entered.connect(func(): glide(b, 1.02))
+	b.focus_exited.connect(func(): glide(b, 1.0))
+	b.mouse_entered.connect(func(): if not b.disabled: glide(b, 1.02))
+	b.mouse_exited.connect(func(): if not b.has_focus(): glide(b, 1.0))
+
+## Short eased scale change around the centre.
+static func glide(control: Control, target: float, time := 0.12) -> void:
+	if not control.is_inside_tree():
+		return
+	control.pivot_offset = control.size * 0.5
+	var tween := control.create_tween().set_ignore_time_scale(true)
+	tween.tween_property(control, "scale", Vector2.ONE * target, time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+## Dark falloff from one screen edge, so text sits on the scene without a box.
+static func edge_shade(parent: Control, side: Side, extent: float, strength := 0.8) -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.colors = PackedColorArray([Color(0.012, 0.016, 0.024, strength), Color(0.012, 0.016, 0.024, strength * 0.55), Color(0.012, 0.016, 0.024, 0.0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 128
+	texture.height = 128
+	texture.fill_from = {SIDE_LEFT: Vector2(0, 0), SIDE_RIGHT: Vector2(1, 0), SIDE_TOP: Vector2(0, 0), SIDE_BOTTOM: Vector2(0, 1)}[side]
+	texture.fill_to = {SIDE_LEFT: Vector2(1, 0), SIDE_RIGHT: Vector2(0, 0), SIDE_TOP: Vector2(0, 1), SIDE_BOTTOM: Vector2(0, 0)}[side]
+	var rect := TextureRect.new()
+	rect.texture = texture
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(rect)
+	var preset: int = {SIDE_LEFT: Control.PRESET_LEFT_WIDE, SIDE_RIGHT: Control.PRESET_RIGHT_WIDE, SIDE_TOP: Control.PRESET_TOP_WIDE, SIDE_BOTTOM: Control.PRESET_BOTTOM_WIDE}[side]
+	rect.set_anchors_and_offsets_preset(preset)
+	match side:
+		SIDE_LEFT: rect.offset_right = extent
+		SIDE_RIGHT: rect.offset_left = -extent
+		SIDE_TOP: rect.offset_bottom = extent
+		SIDE_BOTTOM: rect.offset_top = -extent
 
 static func socket_label(id: String, socket: String) -> String:
 	if id == "swarm":
-		return "★ ENTWICKLUNG · SCHULTER-SCHWARM"
+		return "EVOLUTION"
 	if UpgradeState.EVOLUTIONS.has(id):
-		return "★ ENTWICKLUNG ★"
+		return "EVOLUTION"
 	match socket:
 		"right_arm", "left_arm":
 			return "WAFFENARM"
@@ -146,79 +235,82 @@ class LogoControl extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var w := size.x
-		var cx := w * 0.5
-		var gear_center := Vector2(cx, 50.0)
-		var gear_outer := 42.0
-		var gear_inner := 33.0
-		# Soft orange glow behind cogwheel
-		draw_circle(gear_center, 58.0, Color(1.0, 0.42, 0.05, 0.10))
-		draw_circle(gear_center, 46.0, Color(1.0, 0.48, 0.10, 0.18))
-		# Draw 12 cog teeth on top half + sides
-		var teeth := 12
-		for i in range(teeth):
-			var a := TAU * float(i) / float(teeth)
-			var a1 := a - 0.13
-			var a2 := a + 0.13
-			var a3 := a + 0.09
-			var a4 := a - 0.09
-			var pts := PackedVector2Array([
-				gear_center + Vector2(cos(a1), sin(a1)) * (gear_inner - 2.0),
-				gear_center + Vector2(cos(a4), sin(a4)) * gear_outer,
-				gear_center + Vector2(cos(a3), sin(a3)) * gear_outer,
-				gear_center + Vector2(cos(a2), sin(a2)) * (gear_inner - 2.0),
-			])
-			draw_colored_polygon(pts, Color("ff7a1a"))
-			draw_polyline(pts, Color("ffb366"), 1.5, true)
-		draw_arc(gear_center, gear_inner, 0, TAU, 48, Color("ff7a1a"), 7.0)
-		draw_arc(gear_center, gear_inner - 4.0, 0, TAU, 48, Color("ffb067"), 1.5)
-		draw_circle(gear_center, gear_inner - 7.0, Color("0b111a"))
-		draw_arc(gear_center, gear_inner - 11.0, 0, TAU, 36, Color("3c4f65"), 2.0)
+		var face := ScrapUI.font(700, 0)
+		var font_size := 84
+		var width := face.get_string_size("SCRAPFORGE", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		font_size = int(font_size * size.x / width)
+		var split := face.get_string_size("SCRAP", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var base := font_size * 0.86
+		for offset: Vector2 in [Vector2(0, 4), Vector2(0, 2)]:
+			draw_string(face, Vector2(0, base) + offset, "SCRAPFORGE", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.45))
+		draw_string(face, Vector2(0, base), "SCRAP", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f1f4f7"))
+		draw_string(face, Vector2(split, base), "FORGE", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScrapUI.ORANGE)
+		# Slanted rule: a long steel part and a short hot one.
+		var y := base + 14.0
+		draw_colored_polygon(PackedVector2Array([Vector2(4, y), Vector2(split - 6, y), Vector2(split - 10, y + 5), Vector2(0, y + 5)]), Color(0.62, 0.74, 0.86, 0.35))
+		draw_colored_polygon(PackedVector2Array([Vector2(split, y), Vector2(size.x, y), Vector2(size.x - 4, y + 5), Vector2(split - 4, y + 5)]), ScrapUI.ORANGE)
+		draw_string(ScrapUI.font(600, 4), Vector2(1, y + 27), "MODULARER ROGUELIKE SURVIVOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ScrapUI.TEXT_MUTED)
 
-		# Side wings / industrial frame bars behind text
-		var bar_y := 60.0
-		var plate_pts := PackedVector2Array([
-			Vector2(14, bar_y - 24),
-			Vector2(w - 14, bar_y - 24),
-			Vector2(w - 4, bar_y),
-			Vector2(w - 14, bar_y + 24),
-			Vector2(14, bar_y + 24),
-			Vector2(4, bar_y),
-		])
-		draw_colored_polygon(plate_pts, Color(0.05, 0.075, 0.115, 0.94))
-		draw_polyline(plate_pts, Color("4a5f78"), 2.0, true)
-		draw_line(Vector2(22, bar_y - 24), Vector2(w - 22, bar_y - 24), Color(1.0, 0.48, 0.10, 0.85), 2.0)
-		draw_line(Vector2(22, bar_y + 24), Vector2(w - 22, bar_y + 24), Color(0.20, 0.96, 1.0, 0.65), 1.5)
-		# Glowing side sparks / rivets
-		draw_circle(Vector2(16, bar_y), 4.5, Color(0.2, 0.96, 1.0, 0.9))
-		draw_circle(Vector2(w - 16, bar_y), 4.5, Color(1.0, 0.48, 0.1, 0.95))
 
-		# Metallic "SCRAPFORGE" lettering
-		var font := ScrapUI.get_heavy_font()
-		var title_text := "SCRAPFORGE"
-		var fsize := 46
-		var tsize := font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_CENTER, -1, fsize)
-		var tx := (w - tsize.x) * 0.5
-		var ty := bar_y + 16.0
-		# Drop shadow + dark steel contour
-		draw_string(font, Vector2(tx + 3, ty + 4), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color(0.02, 0.03, 0.05, 0.95))
-		draw_string_outline(font, Vector2(tx, ty), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, 7, Color("141d29"))
-		# Warm orange bottom rim glow
-		draw_string(font, Vector2(tx, ty + 2), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color("ff7a1a"))
-		# Lower metallic steel tone
-		draw_string(font, Vector2(tx, ty), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color("b8c4d0"))
-		# Upper metallic bright highlight
-		draw_string(font, Vector2(tx, ty - 1.5), title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, Color("f2f7fc"))
+## Small single-colour pictograms for counters and states.
+class Glyph extends Control:
+	var kind := "scrap"
+	var tint := Color.WHITE
 
-		# Subtitle with flanking orange/cyan lines
-		var sub_y := 112.0
-		var sub_text := "MODULARER ROGUELIKE SURVIVOR"
-		var sub_size := 13
-		var st_size := font.get_string_size(sub_text, HORIZONTAL_ALIGNMENT_CENTER, -1, sub_size)
-		var sx := (w - st_size.x) * 0.5
-		draw_line(Vector2(20, sub_y - 5), Vector2(sx - 12, sub_y - 5), Color("ff7a1a"), 2.0)
-		draw_line(Vector2(sx + st_size.x + 12, sub_y - 5), Vector2(w - 20, sub_y - 5), Color("ff7a1a"), 2.0)
-		draw_string(font, Vector2(sx, sub_y), sub_text, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, Color("d7e3ee"))
+	func _init(what := "scrap", color := Color.WHITE, px := 22.0) -> void:
+		kind = what
+		tint = color
+		custom_minimum_size = Vector2(px, px)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := custom_minimum_size.x * 0.5
+		match kind:
+			"scrap":
+				var hex := PackedVector2Array()
+				for i in range(7):
+					hex.append(c + Vector2.from_angle(TAU * i / 6.0) * r * 0.86)
+				draw_polyline(hex, tint, r * 0.24, true)
+				draw_circle(c, r * 0.3, tint, true, -1.0, true)
+			"kills":
+				draw_arc(c, r * 0.62, 0, TAU, 32, tint, r * 0.18, true)
+				for i in range(4):
+					var d := Vector2.from_angle(TAU * i / 4.0)
+					draw_line(c + d * r * 0.4, c + d * r, tint, r * 0.18, true)
+				draw_circle(c, r * 0.13, tint, true, -1.0, true)
+			"lock":
+				draw_arc(c + Vector2(0, -r * 0.1), r * 0.42, PI, TAU, 16, tint, r * 0.18, true)
+				draw_rect(Rect2(c + Vector2(-r * 0.62, -r * 0.1), Vector2(r * 1.24, r * 0.9)), tint)
+			"check":
+				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.65, 0), c + Vector2(-r * 0.15, r * 0.5), c + Vector2(r * 0.7, -r * 0.5)]), tint, r * 0.26, true)
+			"pause":
+				for x: float in [-0.38, 0.38]:
+					draw_rect(Rect2(c + Vector2(x - 0.16, -0.55) * r, Vector2(0.32, 1.1) * r), tint)
+
+
+## Five slanted ticks for a module level; `next` highlights the level about to be gained.
+class LevelPips extends Control:
+	var level := 0
+	var next := 0
+	var tint := Color.WHITE
+
+	func _init(current := 0, gained := 0, color := Color.WHITE, min_size := Vector2(48, 5)) -> void:
+		level = current
+		next = gained
+		tint = color
+		custom_minimum_size = min_size
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var gap := 3.0
+		var w := (size.x - gap * 4.0) / 5.0
+		var h := custom_minimum_size.y
+		var lean := h * 0.5
+		for i in range(5):
+			var x := i * (w + gap)
+			var color := tint if i < level else (Color.WHITE if i < next else Color(0.62, 0.74, 0.86, 0.2))
+			draw_colored_polygon(PackedVector2Array([Vector2(x + lean, 0), Vector2(x + w, 0), Vector2(x + w - lean, h), Vector2(x, h)]), color)
 
 
 class ModuleIcon extends Control:
@@ -231,8 +323,22 @@ class ModuleIcon extends Control:
 		custom_minimum_size = Vector2(40, 40) if compact else Vector2(120, 82)
 		size = custom_minimum_size
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(ModuleRender.available())
+
+	# The product shot may still be rendering when the icon appears.
+	func _process(_delta: float) -> void:
+		if ModuleRender.texture(module_id):
+			queue_redraw()
+			set_process(false)
 
 	func _draw() -> void:
+		var shot := ModuleRender.texture(module_id)
+		if shot:
+			var space := size
+			var scale_by := minf(space.x / ModuleRender.SIZE.x, space.y / ModuleRender.SIZE.y) * (1.3 if compact else 1.0)
+			var draw_size := Vector2(ModuleRender.SIZE) * scale_by
+			draw_texture_rect(shot, Rect2((space - draw_size) * 0.5, draw_size), false)
+			return
 		var c := size * 0.5
 		var s := 0.42 if compact else 1.0
 		var accent := ScrapUI.module_accent(module_id)

@@ -42,20 +42,21 @@ var level := 1
 var kills := 0
 var mode := "menu"
 var panel: Control
+var faded_mode := ""
 var status: Label
-var hp_bar: ProgressBar
+var hp_bar: ForgeBar
 var hp_value_label: Label
-var xp_bar: ProgressBar
+var xp_bar: ForgeBar
 var xp_value_label: Label
 var level_badge_label: Label
 var time_label: Label
 var scrap_label: Label
 var kills_label: Label
-var boss_panel: PanelContainer
-var boss_bar: ProgressBar
+var boss_panel: Control
+var boss_bar: ForgeBar
 var boss_label: Label
 var module_bar: HBoxContainer
-var dash_bar: ProgressBar
+var dash_bar: ForgeBar
 var hud_module_sig := ""
 
 var updater: ReleaseUpdater
@@ -134,12 +135,15 @@ func _ready() -> void:
 	world_3d = ScrapWorld3D.new()
 	world_3d.game = self
 	add_child(world_3d)
+	ModuleRender.warm_up(self, definitions)
+	if world_3d.boot_until > 0:
+		_boot_cover()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality=") and not OS.has_feature("mobile"):
 			var quality := arg.trim_prefix("--quality=")
 			if quality in ["hoch", "mittel", "niedrig"]:
 				graphics_quality = quality
-				ScrapEnvironment3D.apply_quality(world_3d.lighting.environment, world_3d.lighting.sun, quality)
+				world_3d.apply_quality(quality)
 		if arg.begins_with("--arena="):
 			var arena_arg := arg.trim_prefix("--arena=")
 			if arena_arg in ArenaCatalog.ARENA_IDS:
@@ -255,6 +259,22 @@ func get_selected_skin_resource() -> Resource:
 	return skins.get(selected_skin, skins.get("standard"))
 
 
+# Black start cover while world_3d draws everything once, then a short fade.
+func _boot_cover() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	var cover := ColorRect.new()
+	cover.color = Color(0.012, 0.016, 0.024)
+	layer.add_child(cover)
+	add_child(layer)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	while is_instance_valid(world_3d) and Engine.get_frames_drawn() < world_3d.boot_until + 2:
+		await get_tree().process_frame
+	var tween := cover.create_tween().set_ignore_time_scale(true)
+	tween.tween_property(cover, "color:a", 0.0, 0.24)
+	tween.tween_callback(layer.queue_free)
+
+
 func clear_ui() -> void:
 	if is_instance_valid(panel):
 		panel.queue_free()
@@ -262,6 +282,11 @@ func clear_ui() -> void:
 	panel.theme = ScrapUI.get_theme()
 	add_child(panel)
 	_update_safe_layout()
+	# New screens fade in; rebuilding the same screen (e.g. buying an upgrade) does not flicker.
+	if mode != faded_mode and mode != "playing" and DisplayServer.get_name() != "headless":
+		panel.modulate.a = 0.0
+		panel.create_tween().set_ignore_time_scale(true).tween_property(panel, "modulate:a", 1.0, 0.18)
+	faded_mode = mode
 
 
 func _update_safe_layout() -> void:
@@ -617,6 +642,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
+	GameHUD.settle(self, delta)
 	shake = maxf(0.0, shake - delta * 15)
 	shake_offset = Vector2.ZERO
 	if shake_enabled and shake > 0:
@@ -770,4 +796,13 @@ func run_menu_shots() -> void:
 
 func _draw() -> void:
 	if hit_flash > 0 and mode == "playing":
-		draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1.0, 0.15, 0.2, hit_flash * 0.08))
+		# Damage glows in from the screen edges and leaves the fight itself readable.
+		var view := get_viewport_rect().size
+		var depth := minf(view.x, view.y) * 0.17
+		var red := Color(ScrapUI.DANGER, minf(hit_flash, 0.4) * 0.38)
+		var clear := Color(ScrapUI.DANGER, 0.0)
+		var outer := [Vector2.ZERO, Vector2(view.x, 0), view, Vector2(0, view.y)]
+		var inner := [Vector2(depth, depth), Vector2(view.x - depth, depth), view - Vector2(depth, depth), Vector2(depth, view.y - depth)]
+		for i in range(4):
+			var j := (i + 1) % 4
+			draw_polygon(PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]), PackedColorArray([red, red, clear, clear]))
