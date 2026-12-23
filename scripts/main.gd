@@ -668,12 +668,13 @@ func _process(delta: float) -> void:
 	move_dir = direction.limit_length(1.0)
 	if move_dir.length_squared() > 0.01:
 		facing = move_dir.normalized()
+	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster"))
 	if dash.active():
 		player += dash.step(delta)
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
 	else:
 		dash.step(delta)
-		player += move_dir * (base_spd + state.level("thruster") * 12.0) * progress.speed_multiplier() * delta
+		player += move_dir * (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * delta
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
 	RunSimulation.spawn_waves(self, delta)
 	AudioManager.set_listener(player)

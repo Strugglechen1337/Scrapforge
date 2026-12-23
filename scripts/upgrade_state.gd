@@ -13,6 +13,8 @@ const EVOLVED_ARM_WEAPONS = {
 	"inferno": "flamethrower",
 	"singularity": "plasma",
 }
+## The weapon must be complete, its partner only this far.
+const EVOLUTION_SUPPORT_LEVEL := 3
 const EVOLUTIONS = {
 	"swarm": {"weapon": "rocket", "support": "radar"},
 	"vulcan": {"weapon": "minigun", "support": "cooldown"},
@@ -62,7 +64,7 @@ func can_evolve_id(evo_id: String) -> bool:
 	if not EVOLUTIONS.has(evo_id) or level(evo_id) > 0:
 		return false
 	var recipe: Dictionary = EVOLUTIONS[evo_id]
-	return level(recipe["weapon"]) == 5 and level(recipe["support"]) == 5
+	return level(recipe["weapon"]) == 5 and level(recipe["support"]) >= EVOLUTION_SUPPORT_LEVEL
 
 func available_evolutions() -> Array[String]:
 	var result: Array[String] = []
@@ -79,8 +81,6 @@ func evolve_id(evo_id: String) -> bool:
 		return false
 	var recipe: Dictionary = EVOLUTIONS[evo_id]
 	levels[recipe["weapon"]] = 0
-	if evo_id == "swarm":
-		levels[recipe["support"]] = 0
 	levels[evo_id] = 1
 	return true
 

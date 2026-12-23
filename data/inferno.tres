@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "inferno"
 title = "Inferno-Brenner"
-description = "Entwickelter Flammenwerfer. Breiter Feuerkegel mit extremem Flächenbrand."
+description = "Riesiger Feuerkegel."
 socket = "left_arm"
 visual_script = ExtResource("2")
 values = Array[float]([68, 68, 68, 68, 68])

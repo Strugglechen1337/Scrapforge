@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "minigun"
 title = "Minigun"
-description = "Schnelle automatische Geschosse."
+description = "Schnelle Geschosse auf den nächsten Gegner."
 socket = "right_arm"
 visual_script = ExtResource("2")
-values = Array[float]([12, 18, 24, 32, 42])
+values = Array[float]([24, 28, 32, 36, 40])

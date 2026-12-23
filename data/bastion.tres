@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "bastion"
 title = "Bastionsgeschütz"
-description = "Entwickelter Schulterturm. Feuert schwere Vierfachsalven."
+description = "Schwere Vierfachsalven mit Durchschlag."
 socket = "left_shoulder"
 visual_script = ExtResource("2")
 values = Array[float]([42, 42, 42, 42, 42])

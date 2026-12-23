@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "saw"
 title = "Sägeblatt"
-description = "Umkreisende Klingen."
+description = "Klingen kreisen um den Mech."
 visual_script = ExtResource("2")
 socket = "core"
-values = Array[float]([8, 12, 16, 21, 27])
+values = Array[float]([22, 26, 30, 34, 38])

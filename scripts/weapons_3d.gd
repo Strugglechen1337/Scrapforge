@@ -2,15 +2,21 @@
 
 var clocks := {}
 var shield_cooldown := 0.0
+## While above zero the shield is up and swallows everything.
+var shield_time := 0.0
 
 func damage(game: Node, amount: float) -> void:
 	if game.dash.active():
 		return
 	var level: int = game.state.level("shield")
-	if level > 0 and shield_cooldown <= 0:
-		shield_cooldown = 10.0 - level
+	if shield_time > 0.0:
 		return
-	game.hp -= amount
+	if level > 0 and shield_cooldown <= 0:
+		shield_cooldown = ModuleStats.shield_recharge(level)
+		shield_time = ModuleStats.shield_time(level)
+		game.spark(game.player, game.CYAN, 14)
+		return
+	game.hp -= amount * (1.0 - ModuleStats.armor(game.state.level("armor"), ChassisCatalog.armor_bonus(game.progress.selected_chassis)))
 	AudioManager.play(&"player_hit", game.player)
 
 func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF) -> void:
@@ -67,6 +73,8 @@ func show_flames(game: Node, direction: Vector2, world_origin := Vector3.INF) ->
 
 func update(game: Node, delta: float) -> void:
 	shield_cooldown = maxf(0.0, shield_cooldown - delta)
+	shield_time = maxf(0.0, shield_time - delta)
+	var reach_scale := ModuleStats.reach(game.state)
 	var weapon_pairs := [
 		["laser", "prism_laser"],
 		["flamethrower", "inferno"],
@@ -90,21 +98,15 @@ func update(game: Node, delta: float) -> void:
 			if game.player.distance_squared_to(enemy.pos) < game.player.distance_squared_to(nearest.pos):
 				nearest = enemy
 		var distance: float = game.player.distance_to(nearest.pos)
-		if distance > 500.0 + game.state.level("sensor") * 40.0 + (150.0 if is_evo else 0.0):
+		if distance > 500.0 * reach_scale + (150.0 if is_evo else 0.0):
 			continue
 		var direction: Vector2 = (nearest.pos - game.player).normalized()
-		if id == "flamethrower":
-			clocks[clock_key] = 0.14 if is_evo else 0.18
-		elif id == "plasma":
-			clocks[clock_key] = 1.15 if is_evo else 1.4
-		elif id == "turret":
-			clocks[clock_key] = 0.42 if is_evo else 0.65
-		elif id == "drone":
-			clocks[clock_key] = 0.38 if is_evo else 0.65
-		else:
-			clocks[clock_key] = 0.55 if is_evo else 0.65
 		var active_id: String = evo_id if is_evo else id
+		clocks[clock_key] = ModuleStats.interval(active_id, game.state)
 		var damage: float = game.definitions[active_id].values[level - 1] * game.progress.damage_multiplier()
+		var weapon_range: float = ModuleStats.weapon_range(active_id, level) * reach_scale
+		# Beams and flames roll once per shot, projectiles once each.
+		var struck := damage * (ModuleStats.CRIT_DAMAGE if id in ["laser", "flamethrower"] and ModuleStats.roll_crit(game.state) else 1.0)
 		var muzzle_world := Vector3(game.player.x / 50.0 + direction.x * 0.40, 0.85, game.player.y / 50.0 + direction.y * 0.40)
 		if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 			muzzle_world = game.world_3d.robot.weapon_muzzle_world(active_id, game.player, direction)
@@ -115,7 +117,7 @@ func update(game: Node, delta: float) -> void:
 			game.world_3d.effects_3d.muzzle(muzzle_2d, direction, id, muzzle_world)
 		if id == "laser":
 			AudioManager.play(&"laser", game.player)
-			var beam_range: float = 900.0 if is_evo else (650.0 + (level - 1) * 35.0)
+			var beam_range := weapon_range
 			var beam_width: float = 54.0 if is_evo else (23.0 + (level - 1) * 4.5)
 			var reach := 0.0
 			for enemy in game.enemies:
@@ -127,7 +129,7 @@ func update(game: Node, delta: float) -> void:
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.dot(direction) > 0 and offset.dot(direction) < beam_range and absf(offset.cross(direction)) < beam_width:
-					enemy.hp -= damage
+					enemy.hp -= struck
 					SwarmPhysics.knock(enemy, direction, 170.0)
 					game.world_3d.effects_3d.hit(enemy.pos, direction)
 					AudioManager.play(&"enemy_hit", enemy.pos)
@@ -135,40 +137,40 @@ func update(game: Node, delta: float) -> void:
 		elif id == "flamethrower":
 			AudioManager.flame_active()
 			show_flames(game, direction, muzzle_world)
-			var flame_range: float = 340.0 if is_evo else (220.0 + (level - 1) * 20.0)
 			var flame_dot: float = 0.50 if is_evo else (0.86 - (level - 1) * 0.04)
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
-				if offset.length() < flame_range and offset.normalized().dot(direction) > flame_dot:
-					enemy.hp -= damage * 0.18
+				if offset.length() < weapon_range and offset.normalized().dot(direction) > flame_dot:
+					enemy.hp -= struck * 0.18
 					SwarmPhysics.knock(enemy, direction, 40.0)
 					AudioManager.play(&"enemy_hit", enemy.pos)
 					enemy.flash = 0.15
 		elif id == "plasma":
 			AudioManager.play(&"plasma", game.player)
-			var splash_r: float = 210.0 if is_evo else (100.0 + (level - 1) * 15.0)
-			var orbs: Array = [-0.14, 0.14] if (not is_evo and level >= 5) else [0.0]
-			for ang in orbs:
+			var splash_r: float = ModuleStats.blast_radius(active_id, level) * reach_scale
+			var orbs := ModuleStats.salvo(active_id, level)
+			for i in range(orbs):
 				game.bullets.append({
 					"pos": muzzle_2d,
 					"y": muzzle_world.y,
-					"vel": direction.rotated(ang) * 420,
+					"vel": direction.rotated((i - (orbs - 1) * 0.5) * 0.28) * 420,
 					"life": 2.0,
 					"damage": damage,
+					"crit": ModuleStats.roll_crit(game.state),
 					"plasma": true,
 					"singularity": is_evo,
 					"splash_radius": splash_r,
 				})
 		elif id == "turret":
 			AudioManager.play(&"turret", game.player)
-			var spread: Array = [-0.15, -0.05, 0.05, 0.15] if is_evo else ([-0.10, 0.0, 0.10] if level >= 5 else ([-0.06, 0.06] if level >= 3 else [0.0]))
-			for ang in spread:
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": direction.rotated(ang) * 580, "life": 2.0, "damage": damage, "visual": "turret"})
+			var barrels := ModuleStats.salvo(active_id, level)
+			for i in range(barrels):
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": direction.rotated((i - (barrels - 1) * 0.5) * 0.1) * 580, "life": 2.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "pierce": ModuleStats.pierce(active_id, level), "visual": "turret"})
 		else:
 			AudioManager.play(&"drone", game.player)
 			var targets: Array = game.enemies.duplicate()
 			targets.sort_custom(func(a, b): return game.player.distance_squared_to(a.pos) < game.player.distance_squared_to(b.pos))
-			var max_targets := 4 if is_evo else (3 if level >= 5 else (2 if level >= 3 else 1))
-			for ti in range(mini(max_targets, targets.size())):
-				var tdir: Vector2 = (targets[ti].pos - game.player).normalized()
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": tdir * 580, "life": 2.0, "damage": damage, "visual": "drone"})
+			# Fewer enemies than shots: the drones focus their fire.
+			for i in range(ModuleStats.salvo(active_id, level)):
+				var tdir: Vector2 = (targets[i % targets.size()].pos - game.player).normalized()
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": tdir.rotated((i / targets.size()) * 0.04) * 580, "life": 2.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "visual": "drone"})

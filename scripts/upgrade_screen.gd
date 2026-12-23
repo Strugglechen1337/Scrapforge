@@ -1,7 +1,7 @@
 class_name UpgradeScreen
 extends RefCounted
 
-const CARD_SIZE := Vector2(348, 452)
+const CARD_SIZE := Vector2(348, 488)
 
 
 static func choose(game, force_show := false) -> void:
@@ -13,7 +13,7 @@ static func choose(game, force_show := false) -> void:
 		return
 	var candidates: Array = game.IDS.filter(func(id): return game.state.can_upgrade(id))
 	if not force_show:
-		candidates.shuffle()
+		candidates = _draw_order(game.state, candidates)
 	for evo_id in game.state.available_evolutions():
 		candidates.push_front(evo_id)
 	if candidates.is_empty():
@@ -46,6 +46,27 @@ static func choose(game, force_show := false) -> void:
 		game.upgrade_cards[0].grab_focus()
 
 
+## Random order in which parts of a build already started come up more often. With fifteen
+## modules and three cards a build would otherwise rarely come together before the boss.
+static func _draw_order(state: UpgradeState, candidates: Array) -> Array:
+	var keys := {}
+	for id: String in candidates:
+		keys[id] = pow(randf(), 1.0 / draw_weight(state, id))
+	var order := candidates.duplicate()
+	order.sort_custom(func(a, b): return keys[a] > keys[b])
+	return order
+
+
+static func draw_weight(state: UpgradeState, id: String) -> float:
+	if state.level(id) > 0:
+		return 2.2
+	for evo_id: String in UpgradeState.EVOLUTIONS:
+		var recipe: Dictionary = UpgradeState.EVOLUTIONS[evo_id]
+		if recipe["support"] == id and state.level(recipe["weapon"]) > 0:
+			return 1.8
+	return 1.0
+
+
 static func open_crate(game) -> void:
 	var avail: Array[String] = game.state.available_evolutions()
 	if avail.is_empty():
@@ -65,7 +86,7 @@ static func open_crate(game) -> void:
 	var root_box := _begin(game, "EVOLUTION", "%s  +  %s" % [w_title, s_title], ScrapUI.VIOLET)
 	var center := CenterContainer.new()
 	root_box.add_child(center)
-	var card := _card(game, evo_id, Vector2(420, 490))
+	var card := _card(game, evo_id, Vector2(420, 500))
 	card.pressed.connect(func():
 		game.ui_confirmed.emit(card)
 		game.play_sfx(&"upgrade")
@@ -119,7 +140,7 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 		card.add_theme_stylebox_override(state, _card_style(accent, true, is_evo))
 
 	# Stage with the real part under a soft accent light.
-	var stage_height := card_size.y * 0.5
+	var stage_height := card_size.y * 0.42
 	var halo := TextureRect.new()
 	halo.texture = CombatEffects3D.soft_texture()
 	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -148,7 +169,7 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	var info := VBoxContainer.new()
 	info.position = Vector2(26, stage_height + 6)
 	info.custom_minimum_size = Vector2(card_size.x - 52, card_size.y - stage_height - 30)
-	info.add_theme_constant_override("separation", 9)
+	info.add_theme_constant_override("separation", 8)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(info)
 	var title: Label = game.heading(definition.title.to_upper(), 30, Color.WHITE)
@@ -158,23 +179,14 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	var body := Label.new()
 	body.text = definition.description
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(card_size.x - 52, 74)
+	body.custom_minimum_size = Vector2(card_size.x - 52, 52)
 	body.add_theme_font_override("font", ScrapUI.font(400, 0))
-	body.add_theme_font_size_override("font_size", 19)
+	body.add_theme_font_size_override("font_size", 18)
 	body.add_theme_color_override("font_color", Color("c9d3dc"))
 	info.add_child(body)
-	var row := HBoxContainer.new()
-	info.add_child(row)
-	var from := _value(definition, level)
-	var to := _value(definition, 1 if is_evo else level + 1)
-	var step: Label = game.heading("STUFE %d" % (level + 1) if not is_evo else "MAXIMAL", 17, ScrapUI.TEXT_MUTED)
-	step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(step)
-	if to >= 1.0:
-		row.add_child(game.heading("LEISTUNG  ", 15, ScrapUI.TEXT_MUTED))
-		if level > 0 and not is_evo:
-			row.add_child(game.heading("%d  » " % int(round(from)), 19, ScrapUI.TEXT_MUTED))
-		row.add_child(game.heading("%d" % int(round(to)), 21, accent))
+	_add_stats(game, info, id, level, accent)
+	if not is_evo:
+		_add_evolution(game, card, id)
 	for node in card.find_children("*", "Control", true, false):
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -184,10 +196,55 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	return card
 
 
-static func _value(definition: UpgradeDefinition, level: int) -> float:
-	if definition.values.is_empty() or level <= 0:
-		return 0.0
-	return definition.values[clampi(level - 1, 0, definition.values.size() - 1)]
+## One line per effect with the numbers the simulation really uses.
+static func _add_stats(game, info: VBoxContainer, id: String, level: int, accent: Color) -> void:
+	var definition: UpgradeDefinition = game.definitions[id]
+	var speed: float = ChassisCatalog.base_speed(game.progress.selected_chassis)
+	var scale: float = game.progress.damage_multiplier()
+	var before := ModuleStats.rows(id, level, definition, speed, scale)
+	var after := ModuleStats.rows(id, level + 1, definition, speed, scale)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	info.add_child(list)
+	for label: String in after:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		list.add_child(row)
+		var caption: Label = game.heading(label.to_upper(), 17, ScrapUI.TEXT_MUTED)
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(caption)
+		var old: String = before.get(label, "")
+		var changed: bool = old != after[label]
+		if changed and not old.is_empty():
+			row.add_child(game.heading(old + "  »", 18, ScrapUI.TEXT_MUTED))
+		row.add_child(game.heading(after[label], 21, accent if changed else Color("c9d3dc")))
+
+
+## Bottom strip: which evolution this part leads to and how far its partner is.
+static func _add_evolution(game, card: Button, id: String) -> void:
+	var evo_id := ModuleStats.evolution_for(id, game.state)
+	if evo_id.is_empty():
+		return
+	var recipe: Dictionary = UpgradeState.EVOLUTIONS[evo_id]
+	var is_weapon: bool = recipe["weapon"] == id
+	var partner: String = recipe["support"] if is_weapon else recipe["weapon"]
+	var needed := UpgradeState.EVOLUTION_SUPPORT_LEVEL if is_weapon else 5
+	var owned: int = mini(game.state.level(partner), needed)
+	var width := card.custom_minimum_size.x - 52
+	var line := ColorRect.new()
+	line.color = Color(ScrapUI.VIOLET, 0.35)
+	line.position = Vector2(26, card.custom_minimum_size.y - 42)
+	line.size = Vector2(width, 1)
+	card.add_child(line)
+	var row := HBoxContainer.new()
+	row.position = Vector2(26, card.custom_minimum_size.y - 36)
+	row.custom_minimum_size = Vector2(width, 0)
+	card.add_child(row)
+	var goal: Label = game.heading(game.definitions[evo_id].title.to_upper(), 15, ScrapUI.VIOLET)
+	goal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(goal)
+	var with: Label = game.heading("+ %s %d/%d" % [game.definitions[partner].title.to_upper(), owned, needed], 15, Color.WHITE if owned > 0 else ScrapUI.TEXT_MUTED)
+	row.add_child(with)
 
 
 static func _card_style(accent: Color, active: bool, is_evo: bool) -> ForgeStyle:

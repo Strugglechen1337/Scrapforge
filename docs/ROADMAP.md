@@ -68,6 +68,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 9e | Bosse & Freischalt-Ziele | fertig |
 | 13 | Spielgefühl: Rückstoß, Schwarmabstand, Schub, Schrott-Sog | umgesetzt, Abnahme offen |
 | 14 | Optik und Oberfläche: Kanten, Material, Boden, Hangar, UI | umgesetzt, Abnahme offen |
+| 15 | Balance: echte Kartenwerte, Bauteile, Schwierigkeitskurve | umgesetzt, Abnahme offen |
 
 ---
 
@@ -296,6 +297,31 @@ Standardschrift der Engine lassen das Spiel unfertig wirken.
 FPS-Messungen nur mit kühlem Gerät werten: Auf dem Testlaptop taktet die
 Grafikkarte bei Hitze von 1670 auf bis zu 139 MHz herunter
 (`nvidia-smi --query-gpu=clocks.gr,clocks_throttle_reasons.active --format=csv`).
+
+## Phase 15 – Balance
+
+Problem: Die Karten zeigten Zahlen, die nicht zur Rechnung im Spiel passten,
+Radar half allein gar nicht, Kühlung nur zwei Waffen. Ab 180 Sekunden
+verdoppelte sich die Gegnermenge schlagartig, und Evolutionen kamen vor dem Boss
+fast nie zustande.
+
+1. `scripts/module_stats.gd` ist die einzige Quelle für Wirkung und
+   Kartenanzeige. Schaden je Treffer steht in `data/*.tres`. Neue Werte immer
+   dort eintragen, nie in der Waffenlogik.
+2. Jedes Bauteil wirkt allein: Kühlung beschleunigt alle zeitgesteuerten Waffen,
+   Radar gibt kritische Treffer, der Sensor vergrößert Reichweite und
+   Explosionen, Panzerung schützt vor jedem Schaden, der Schild blockt einen
+   Moment lang alles, Schubdüsen laden den Schub schneller.
+3. Eine Evolution braucht die Waffe auf Stufe 5 und den Partner auf Stufe 3. Die
+   Karte zeigt Ziel und Fortschritt. Begonnene Bauteile und passende Partner
+   werden öfter angeboten (`UpgradeScreen.draw_weight`).
+4. `RunSimulation.spawn_rate` steigt ohne Sprung bis zum Boss und halbiert sich
+   während des Bosskampfs.
+
+Richtwert aus simulierten Runden eines mittelmäßigen Bots ohne Hangar-Käufe:
+Gezieltes Bauen gewinnt etwa jede zweite Runde, wahlloses Bauen selten. Vorher
+waren es 1 von 6 und 0 von 2. Ein Bot ersetzt kein Spielgefühl, die Abnahme
+erfolgt durch Spielen.
 
 ## Phase 9 – Inhalt und Tiefe
 

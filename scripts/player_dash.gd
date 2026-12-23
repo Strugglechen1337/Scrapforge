@@ -11,6 +11,8 @@ const SHOVE_STRENGTH := 330.0
 
 var time_left := 0.0
 var cooldown_left := 0.0
+## Thrusters shorten this.
+var cooldown := COOLDOWN
 var direction := Vector2.ZERO
 
 
@@ -20,7 +22,7 @@ func active() -> bool:
 
 ## 0 right after a dash, 1 when the next one is ready.
 func charge() -> float:
-	return 1.0 - clampf(cooldown_left / COOLDOWN, 0.0, 1.0)
+	return 1.0 - clampf(cooldown_left / cooldown, 0.0, 1.0)
 
 
 func try_start(wanted: Vector2) -> bool:
@@ -28,7 +30,7 @@ func try_start(wanted: Vector2) -> bool:
 		return false
 	direction = wanted.normalized()
 	time_left = DURATION
-	cooldown_left = COOLDOWN
+	cooldown_left = cooldown
 	return true
 
 

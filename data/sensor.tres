@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "sensor"
 title = "Sensor"
-description = "Erhöht Ziel- und Sammelreichweite."
+description = "Alle Waffen reichen weiter und explodieren größer."
 socket = "head"
 visual_script = ExtResource("2")
-values = Array[float]([20, 40, 60, 80, 100])
+values = Array[float]([6, 12, 18, 24, 30])

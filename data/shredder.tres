@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "shredder"
 title = "Titan-Kreissäge"
-description = "Entwickelte Säge. Sechs schwere Blätter auf erweitertem Orbit."
+description = "Sechs schwere Klingen auf weiter Bahn."
 socket = "core"
 visual_script = ExtResource("2")
-values = Array[float]([56, 56, 56, 56, 56])
+values = Array[float]([70, 70, 70, 70, 70])

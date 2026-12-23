@@ -34,6 +34,10 @@ func run() -> void:
 	game.state.upgrade("shield")
 	game.weapons.damage(game, 8)
 	assert(game.hp == 100)
+	# The shield stays up for a moment, contact damage arrives in tiny ticks.
+	game.weapons.damage(game, 8)
+	assert(game.hp == 100)
+	game.weapons.update(game, ModuleStats.shield_time(1) + 0.01)
 	game.weapons.damage(game, 8)
 	assert(game.hp == 92)
 	# Flames continue applying damage on successive ticks to enemies in the cone.
