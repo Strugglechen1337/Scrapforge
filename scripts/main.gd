@@ -364,6 +364,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				show_menu()
 			get_viewport().set_input_as_handled()
+		elif mode == "unlocks":
+			show_hangar()
+			get_viewport().set_input_as_handled()
 		elif mode == "hangar" or mode == "credits":
 			show_menu()
 			get_viewport().set_input_as_handled()

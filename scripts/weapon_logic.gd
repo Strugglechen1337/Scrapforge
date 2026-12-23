@@ -105,7 +105,7 @@ static func update_player_fire(game, delta: float) -> void:
 			else:
 				game.world_3d.effects_3d.muzzle(sw_pos, dir, "swarm", sw_w)
 			for angle in [-0.25, -0.12, 0.0, 0.12, 0.25]:
-				game.bullets.append({"pos": sw_pos, "y": sw_w.y, "vel": dir.rotated(angle) * 460, "life": 2.0, "damage": 36, "visual": "swarm"})
+				game.bullets.append({"pos": sw_pos, "y": sw_w.y, "vel": dir.rotated(angle) * 460, "life": 2.0, "damage": int(round(36.0 * dmg_mult)), "visual": "swarm"})
 
 
 static func update_bullets(game, delta: float) -> void:
@@ -140,7 +140,7 @@ static func update_bullets(game, delta: float) -> void:
 				if bullet.get("rocket", false):
 					game.world_3d.effects_3d.burst(bullet.pos, "explosion")
 				game.hit_flash = 0.15
-				if enemy.kind == CameraFeedback.KIND_BOSS:
+				if enemy.kind in CameraFeedback.BOSS_KINDS:
 					game.feedback("boss_hit")
 				game.spark(bullet.pos, game.CYAN, 5)
 				game.damage_texts.append({"pos": enemy.pos, "value": bullet.damage, "life": 0.7})

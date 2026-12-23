@@ -1,6 +1,9 @@
 class_name RunSimulation
 extends RefCounted
 
+## A run ends after this many seconds. Only a boss kill counts as victory.
+const TIME_LIMIT := 600.0
+
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
 	var initial_attack := randf_range(2.5, 6.5) if kind == 2 else (1.0 if kind in [3, 5] else 2.0)
@@ -177,7 +180,7 @@ static func process_deaths(game) -> void:
 			game.spark(enemy.pos, game.PINK, 16)
 			game.world_3d.effects_3d.enemy_death(enemy.pos, enemy.kind)
 			game.play_sfx(&"explosion", enemy.pos)
-			if enemy.kind in [CameraFeedback.KIND_BOSS, 5]:
+			if enemy.kind in CameraFeedback.BOSS_KINDS:
 				game.won = true
 				game.feedback("boss_death")
 			elif enemy.kind == CameraFeedback.KIND_BRUTE:
@@ -196,5 +199,5 @@ static func update_boss_bar_and_end(game) -> void:
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
 			game.boss_label.text = "WARNUNG // BOSS: BELAGERUNGS-KOLOSS" if bosses[0].kind == 5 else "WARNUNG // BOSS: SPINNEN-MECH"
-	if game.hp <= 0 or game.won or game.elapsed >= 600:
-		game.show_end(game.won or game.hp > 0)
+	if game.hp <= 0 or game.won or game.elapsed >= TIME_LIMIT:
+		game.show_end(game.won)

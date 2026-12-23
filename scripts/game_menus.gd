@@ -597,7 +597,9 @@ static func show_end(game, victory: bool) -> void:
 	box.add_theme_constant_override("separation", 12)
 	right_frame.add_child(box)
 
-	box.add_child(heading("SIEG  //  ARENA GESICHERT" if victory else "SYSTEM AUSGEFALLEN", 34, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
+	var timed_out: bool = not victory and game.hp > 0 and game.elapsed >= RunSimulation.TIME_LIMIT
+	var title := "SIEG  //  ARENA GESICHERT" if victory else ("ZEIT ABGELAUFEN" if timed_out else "SYSTEM AUSGEFALLEN")
+	box.add_child(heading(title, 34, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
 	box.add_child(heading("EINSATZBERICHT & BAUTEIL-ÜBERSICHT", 15, ScrapUI.TEXT_MUTED))
 
 	# Stats Grid
