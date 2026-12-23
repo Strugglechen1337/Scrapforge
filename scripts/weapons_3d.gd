@@ -93,10 +93,7 @@ func update(game: Node, delta: float) -> void:
 		clocks[clock_key] = float(clocks.get(clock_key, 0.0)) - delta
 		if clocks[clock_key] > 0 or game.enemies.is_empty():
 			continue
-		var nearest: Dictionary = game.enemies[0]
-		for enemy in game.enemies:
-			if game.player.distance_squared_to(enemy.pos) < game.player.distance_squared_to(nearest.pos):
-				nearest = enemy
+		var nearest := EnemyTraits.pick_target(game)
 		var distance: float = game.player.distance_to(nearest.pos)
 		if distance > 500.0 * reach_scale + (150.0 if is_evo else 0.0):
 			continue
@@ -129,7 +126,7 @@ func update(game: Node, delta: float) -> void:
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.dot(direction) > 0 and offset.dot(direction) < beam_range and absf(offset.cross(direction)) < beam_width:
-					enemy.hp -= struck
+					enemy.hp -= struck * EnemyTraits.guard(enemy, game.player)
 					SwarmPhysics.knock(enemy, direction, 170.0)
 					game.world_3d.effects_3d.hit(enemy.pos, direction)
 					AudioManager.play(&"enemy_hit", enemy.pos)
@@ -141,7 +138,7 @@ func update(game: Node, delta: float) -> void:
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.length() < weapon_range and offset.normalized().dot(direction) > flame_dot:
-					enemy.hp -= struck * 0.18
+					enemy.hp -= struck * 0.18 * EnemyTraits.guard(enemy, game.player)
 					SwarmPhysics.knock(enemy, direction, 40.0)
 					AudioManager.play(&"enemy_hit", enemy.pos)
 					enemy.flash = 0.15

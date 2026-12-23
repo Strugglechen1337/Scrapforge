@@ -31,6 +31,7 @@ var enemy_shots: Array[Dictionary] = []
 var crystals: Array[Vector2] = []
 var crates: Array[Vector2] = []
 var next_elite_at := 28.0
+var events := RunEvents.new()
 var elapsed := 0.0
 var spawn_clock := 0.0
 var fire_clock := 0.0
@@ -55,6 +56,10 @@ var kills_label: Label
 var boss_panel: Control
 var boss_bar: ForgeBar
 var boss_label: Label
+var event_panel: Control
+var event_title: Label
+var event_hint: Label
+var event_bar: ForgeBar
 var module_bar: HBoxContainer
 var dash_bar: ForgeBar
 var hud_module_sig := ""
@@ -483,6 +488,7 @@ func start_game() -> void:
 	crystals.clear()
 	crates.clear()
 	next_elite_at = 28.0
+	events = RunEvents.new()
 	elapsed = 0.0
 	spawn_clock = 0.85
 	fire_clock = 0.0
@@ -594,7 +600,7 @@ func _step_autoplay(delta: float) -> bool:
 			var angle := PI * 0.32 + TAU * 0.78 * (float(i) / 175.0) + float(i % 5) * 0.03
 			var ring := i % 12
 			var distance := 230.0 + ring * 32.0
-			var kind := 2 if i % 14 == 0 else (1 if i % 5 == 0 else 0)
+			var kind := 2 if i % 14 == 0 else (1 if i % 5 == 0 else (6 + (i / 9) % 3 if i % 9 == 0 else 0))
 			var e := make_enemy(kind, player + Vector2.from_angle(angle) * distance)
 			if kind != 2:
 				var hold_r := 65.0 + float(ring) * 24.0 + float(i % 4) * 8.0
@@ -677,6 +683,8 @@ func _process(delta: float) -> void:
 		player += move_dir * (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * delta
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
 	RunSimulation.spawn_waves(self, delta)
+	if not autoplay:
+		events.update(self, delta)
 	AudioManager.set_listener(player)
 	WeaponLogic.update_player_fire(self, delta)
 	RunSimulation.update_enemies(self, delta)

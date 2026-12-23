@@ -25,6 +25,7 @@ var enemy_projectile_nodes: Array[Node3D] = []
 var swarm: EnemySwarm3D
 var effects_3d: CombatEffects3D
 var boss_warning: MeshInstance3D
+var markers: FloorMarkers3D
 var collection_ring: MeshInstance3D
 var hangar_stage: Node3D
 var hangar_robot: Robot3D
@@ -256,6 +257,8 @@ func _ready() -> void:
 	add_child(swarm)
 	effects_3d = CombatEffects3D.new()
 	add_child(effects_3d)
+	markers = FloorMarkers3D.new()
+	add_child(markers)
 	boss_warning = MeshInstance3D.new()
 	var warning_ring := TorusMesh.new()
 	warning_ring.inner_radius = 1.3
@@ -324,8 +327,8 @@ func _ready() -> void:
 	apply_quality(game.graphics_quality)
 	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless" and game.get("mode") == "menu":
 		boot_until = Engine.get_frames_drawn() + 8
-		for kind in 5:
-			if kind != 3:
+		for kind in 10:
+			if kind not in EnemySwarm3D.BOSSES:
 				boot_enemies.append(RunSimulation.make_enemy(kind, Vector2(kind * 70 - 140, 90)))
 	if OS.has_feature("mobile"):
 		disable_environment_shadows(self)
@@ -809,6 +812,7 @@ func update_view() -> void:
 	entities.visible = not in_hangar
 	swarm.visible = not in_hangar
 	effects_3d.visible = not in_hangar
+	markers.visible = not in_hangar
 	if in_hangar:
 		boss_warning.visible = false
 		hangar_robot.definitions = game.definitions
@@ -869,6 +873,8 @@ func update_view() -> void:
 		if e.kind == 3 and e.get("jump_warning", 0.0) > 0:
 			boss_warning.position = Vector3(e.jump_target.x / 50.0, 0.02, e.jump_target.y / 50.0)
 			boss_warning.visible = true
+	if prewarm_frames == 0:
+		markers.update(game)
 	var trail_used := 0
 	for i in range(mini(game.bullets.size(), projectile_nodes.size())):
 		var p: Vector2 = game.bullets[i].pos

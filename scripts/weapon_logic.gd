@@ -20,10 +20,7 @@ static func update_player_fire(game, delta: float) -> void:
 	if gun_lv == 0 and rocket_lv == 0 and not has_swarm:
 		return
 	game.fire_clock = ModuleStats.interval(gun, state)
-	var nearest: Dictionary = game.enemies[0]
-	for enemy in game.enemies:
-		if game.player.distance_squared_to(enemy.pos) < game.player.distance_squared_to(nearest.pos):
-			nearest = enemy
+	var nearest := EnemyTraits.pick_target(game)
 	var dir: Vector2 = (nearest.pos - game.player).normalized()
 	game.shot_index += 1
 	if rocket_lv > 0 and game.shot_index % ModuleStats.rocket_every(rocket_lv) == 0:
@@ -92,6 +89,7 @@ static func update_bullets(game, delta: float) -> void:
 static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	var crit: bool = bullet.get("crit", false)
 	var damage: float = bullet.damage * (ModuleStats.CRIT_DAMAGE if crit else 1.0)
+	var blast_damage := damage * ModuleStats.SPLASH_SHARE
 	var is_plasma: bool = bullet.get("plasma", false) or bullet.get("singularity", false)
 	var is_rocket: bool = bullet.get("rocket", false)
 	var is_swarm: bool = bullet.get("visual", "") == "swarm"
@@ -110,13 +108,14 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 		else:
 			game.world_3d.effects_3d.plasma_impact(bullet.pos, splash_r)
 	else:
+		damage *= EnemyTraits.guard(enemy, bullet.pos - bullet.vel.normalized() * 60.0)
 		enemy.hp -= damage
 		SwarmPhysics.knock(enemy, bullet.vel, 300.0 if is_rocket or is_swarm else 150.0)
 		var blast: float = bullet.get("rocket_radius", 0.0)
 		if blast > 0.0:
 			for victim in game.enemies:
 				if not is_same(victim, enemy) and victim.pos.distance_to(enemy.pos) < blast:
-					victim.hp -= damage * ModuleStats.SPLASH_SHARE
+					victim.hp -= blast_damage
 			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 280.0, enemy)
 	enemy.flash = 0.15
 	game.play_sfx(&"enemy_hit", enemy.pos)

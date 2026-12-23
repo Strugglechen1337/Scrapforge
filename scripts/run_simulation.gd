@@ -11,9 +11,9 @@ const BOSS_SWARM := 0.5
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
 	var initial_attack := randf_range(2.5, 6.5) if kind == 2 else (1.0 if kind in [3, 5] else 2.0)
-	var stop_d := 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else 30.0)))
-	var max_hp: int = [24, 70, 34, 1800, 52, 2600][kind]
-	var speed: float = [120.0, 50.0, 75.0, 45.0, 155.0, 52.0][kind]
+	var stop_d := 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else (92.0 if kind == EnemyTraits.BEARER else 30.0))))
+	var max_hp: int = [24, 70, 34, 1800, 52, 2600, 84, 26, 120, 200][kind]
+	var speed: float = [120.0, 50.0, 75.0, 45.0, 155.0, 52.0, 88.0, 138.0, 58.0, 135.0][kind]
 	if elite:
 		max_hp = int(round(max_hp * 3.5))
 		speed *= 1.15
@@ -94,6 +94,9 @@ static func spawn_waves(game, delta: float) -> void:
 			kind = 0 if roll < 72 else (1 if roll < 92 else 2)
 		elif game.elapsed >= 25.0:
 			kind = 0 if roll < 80 else 1
+		var special := EnemyTraits.roll(game.elapsed)
+		if special >= 0:
+			kind = special
 		var angle := randf() * TAU
 		var spawn_dist := 280.0 if game.elapsed < 5.0 else 580.0
 		game.enemies.append(make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist))
@@ -116,7 +119,9 @@ static func update_enemies(game, delta: float) -> void:
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
-		if enemy.has("slot"):
+		if EnemyTraits.step(game, enemy, diff, walk, delta):
+			pass
+		elif enemy.has("slot"):
 			if to_goal.length() > 12.0:
 				enemy.pos += to_goal.normalized() * enemy.speed * walk * delta
 		elif diff.length() > stop_dist:
@@ -138,14 +143,15 @@ static func update_enemies(game, delta: float) -> void:
 		for i in range(saw_count):
 			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saw_speed + TAU * i / saw_count) * saw_radius
 			if enemy.pos.distance_to(blade) < saw_hit_r:
-				enemy.hp -= delta * saw_dps * saw_crit
+				enemy.hp -= delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player)
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
-		if diff.length() < 36:
+		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
+		if diff.length() < 36 and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			game.weapons.damage(game, delta * 8.0)
 			game.hit_flash = 0.4
 
@@ -188,6 +194,7 @@ static func update_boss(game, enemy: Dictionary, delta: float) -> void:
 
 
 static func process_deaths(game) -> void:
+	EnemyTraits.detonate(game)
 	for enemy in game.enemies:
 		if enemy.hp <= 0:
 			game.crystals.append(enemy.pos)

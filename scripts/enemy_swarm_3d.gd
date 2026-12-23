@@ -2,7 +2,11 @@
 class_name EnemySwarm3D
 
 const CAPACITY := 600
-const SIZES := [0.45, 0.80, 0.60, 2.50, 0.68, 2.95]
+const SIZES := [0.45, 0.80, 0.60, 2.50, 0.68, 2.95, 0.74, 0.58, 0.88, 0.98]
+const BOSSES := [3, 5]
+const SPIDERS := [0, 7]
+const BRUTES := [1, 6, 8]
+const TYPE_SCALE := [Vector3(1.0, 0.85, 1.0), Vector3(1.22, 1.08, 1.05), Vector3.ONE, Vector3.ONE, Vector3(1.1, 0.85, 1.25), Vector3.ONE, Vector3(1.0, 0.85, 1.35), Vector3(1.0, 0.9, 1.0), Vector3(1.25, 1.1, 0.95), Vector3(1.35, 0.9, 1.35)]
 
 var spider: MultiMeshInstance3D
 var brute: MultiMeshInstance3D
@@ -10,6 +14,8 @@ var brute_armor: MultiMeshInstance3D
 var ranged: MultiMeshInstance3D
 var ranged_cannon: MultiMeshInstance3D
 var ranged_sensor: MultiMeshInstance3D
+var front_plate: MultiMeshInstance3D
+var bomb_core: MultiMeshInstance3D
 var eyes: MultiMeshInstance3D
 var boss_rig: Node3D
 var boss_leg_pivots: Array[Node3D] = []
@@ -126,6 +132,21 @@ func _ready() -> void:
 	spider = batch(spider_mesh, spider_material, CAPACITY, true)
 	brute = variant_batch("res://assets/third_party/sketchfab/brute_spider/brute_spider.glb", false)
 	brute_armor = attachment_batch("res://assets/models/enemies/brute_armor.glb", CAPACITY)
+	front_plate = attachment_batch("res://assets/models/enemies/boss_armor_plate.glb", CAPACITY * 2)
+	# Painted plates: the shield has to read at a glance.
+	var plate_mat := enemy_gunmetal_mat.duplicate() as StandardMaterial3D
+	plate_mat.albedo_color = Color("6a1d17")
+	plate_mat.metallic = 0.1
+	plate_mat.metallic_specular = 0.25
+	plate_mat.roughness_texture = null
+	plate_mat.roughness = 0.68
+	plate_mat.rim_enabled = true
+	plate_mat.rim = 0.25
+	plate_mat.rim_tint = 0.6
+	for i in range(front_plate.multimesh.mesh.get_surface_count()):
+		if front_plate.multimesh.mesh.surface_get_material(i) == enemy_gunmetal_mat:
+			front_plate.multimesh.mesh.surface_set_material(i, plate_mat)
+	bomb_core = attachment_batch("res://assets/models/enemies/boss_weakspot.glb", CAPACITY)
 	ranged = variant_batch("res://assets/third_party/sketchfab/ranged_spider/ranged_spider.glb", true)
 	ranged_cannon = attachment_batch("res://assets/models/enemies/ranged_cannon.glb", CAPACITY)
 	var sensor_mat := StandardMaterial3D.new()
@@ -367,6 +388,9 @@ func prepare_boss_meshes(node: Node) -> void:
 	for child in node.get_children():
 		prepare_boss_meshes(child)
 
+func plate_transform(base: Vector3, rotation: Basis, offset: Vector3, yaw: float, scale: Vector3) -> Transform3D:
+	return Transform3D(rotation * Basis(Vector3.UP, yaw) * Basis.from_scale(scale), base + rotation * offset)
+
 func transform_at(base: Vector3, rotation: Basis, offset: Vector3, scale: Vector3) -> Transform3D:
 	return Transform3D(rotation * Basis.from_scale(scale), base + rotation * offset)
 
@@ -380,6 +404,8 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 	var plates := 0
 	var gunners := 0
 	var cannons := 0
+	var shields := 0
+	var bombs := 0
 	var eye_count := 0
 	if prewarm_boss_frames > 0:
 		boss_rig.visible = true
@@ -397,6 +423,8 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		var size := enemy_scale(kind) * (1.45 if is_elite else 1.0)
 		var pos := Vector3(e.pos.x / 50.0, 0.0, e.pos.y / 50.0)
 		var yaw := atan2(player.x - e.pos.x, player.y - e.pos.y)
+		if e.has("heading"):
+			yaw = atan2(e.heading.x, e.heading.y)
 		var rotation := Basis(Vector3.UP, yaw)
 		var knock: Vector2 = e.get("knock", Vector2.ZERO)
 		if knock != Vector2.ZERO:
@@ -407,22 +435,22 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		if contact_shadows:
 			contact_shadows.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), pos + Vector3(0, 0.015, 0)))
 
-		if kind < 3 or kind == 4:
+		if kind not in BOSSES:
 			# The walk offset belongs to the enemy, so nobody skips a step when another one dies.
 			if not e.has("gait"):
 				gait_counter = fmod(gait_counter + 0.173, 1.0)
 				e["gait"] = gait_counter
 			var gait: float = e.gait
-			var type_scale := Vector3(1.0, 0.85, 1.0) if kind == 0 else (Vector3(1.22, 1.08, 1.05) if kind == 1 else (Vector3(1.1, 0.85, 1.25) if kind == 4 else Vector3.ONE))
+			var type_scale: Vector3 = TYPE_SCALE[kind]
 			var hover := Vector3(0, 0.35 + sin(time * 8.0 + gait * TAU) * 0.12, 0) if kind == 4 else Vector3.ZERO
 			var charge := ranged_charge(e)
 			var chosen: MultiMesh
 			var slot: int
-			if kind == 0:
+			if kind in SPIDERS:
 				chosen = spider.multimesh
 				slot = spiders
 				spiders += 1
-			elif kind == 1:
+			elif kind in BRUTES:
 				chosen = brute.multimesh
 				slot = brutes
 				brutes += 1
@@ -432,7 +460,7 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 				gunners += 1
 			chosen.set_instance_transform(slot, transform_at(pos, rotation, hover, type_scale * size))
 			chosen.set_instance_color(slot, Color(1.0 if flash else 0.0, charge, gait, 1.0))
-			if kind == 0 or kind == 1:
+			if kind in SPIDERS or kind in BRUTES:
 				for eye_x: float in [-0.12, 0.12]:
 					eyes.multimesh.set_instance_transform(eye_count, transform_at(pos, rotation, Vector3(eye_x, 0.48, 0.32) * size, Vector3.ONE * 0.10 * size))
 					eye_count += 1
@@ -443,6 +471,21 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 			if kind == 1 or kind == 4 or is_elite:
 				brute_armor.multimesh.set_instance_transform(plates, transform_at(pos, rotation, hover, type_scale * size))
 				plates += 1
+			if kind == 6:
+				# A plough of two plates meeting in front.
+				for side: float in [-1.0, 1.0]:
+					front_plate.multimesh.set_instance_transform(shields, plate_transform(pos, rotation, Vector3(side * 0.27, 0.34, 0.86) * size, side * 0.95, Vector3(0.7, 0.72, 1.35) * size))
+					shields += 1
+			elif kind == 8:
+				# A wall of two tall plates.
+				for side: float in [-1.0, 1.0]:
+					front_plate.multimesh.set_instance_transform(shields, plate_transform(pos, rotation, Vector3(side * 0.40, 0.62, 0.92) * size, side * 1.42, Vector3(0.7, 1.35, 1.65) * size))
+					shields += 1
+			elif kind == 7:
+				var fuse: float = 1.0 - e.fuse / EnemyTraits.FUSE_TIME if e.has("fuse") else 0.0
+				var beat := 1.0 + (0.45 * fuse + 0.10) * absf(sin(time * (5.0 + fuse * 22.0) + gait * TAU))
+				bomb_core.multimesh.set_instance_transform(bombs, Transform3D(rotation * Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 2.0 * beat * size), pos + rotation * Vector3(0, 0.66, -0.06) * size))
+				bombs += 1
 			if kind == 2:
 				var bob := 0.14 + sin(time * 4.0 + gait * TAU * 5.0) * 0.045
 				ranged_cannon.multimesh.set_instance_transform(cannons, transform_at(pos, rotation, Vector3(0, bob, 0) * size, Vector3.ONE * size))
@@ -481,6 +524,8 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 	show_count(brute, brutes)
 	show_count(brute_armor, plates)
 	show_count(ranged, gunners)
+	show_count(front_plate, shields)
+	show_count(bomb_core, bombs)
 	show_count(ranged_cannon, cannons)
 	show_count(ranged_sensor, cannons)
 	show_count(eyes, eye_count)
