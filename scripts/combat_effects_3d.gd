@@ -1,4 +1,4 @@
-﻿extends Node3D
+extends Node3D
 class_name CombatEffects3D
 
 const MAX_BURSTS := 20
@@ -10,6 +10,9 @@ const MAX_MUZZLE_SMOKE := 12
 const SMOKE_PARTICLES := 8
 const MUZZLE_TIME := 0.075
 const MAX_BEAMS := 6
+const SCORCH_MARKS := 8
+## Render layer of the ground, for decals.
+const FLOOR_LAYER := 4
 const BEAM_TIME := 0.16
 const MAX_RINGS := 4
 const RING_TIME := 0.4
@@ -799,8 +802,28 @@ func setup_3b_pools() -> void:
 		var ps := soft_system(6, 0.25, true, true, hit_proc)
 		holder.add_child(ps)
 		hit_pool.append({"node": holder, "ps": ps, "life": 0.0})
-	for decal in ArenaFloor.build_scorch_decals(self):
+	for decal in _build_scorch_decals():
 		scorch_pool.append({"node": decal, "life": 0.0})
+
+# Hidden burn marks for places where something died.
+func _build_scorch_decals() -> Array[Decal]:
+	var out: Array[Decal] = []
+	var tex: Texture2D = load("res://assets/arena/soot.png")
+	for i in SCORCH_MARKS:
+		var decal := Decal.new()
+		decal.name = "Scorch" + str(i)
+		decal.texture_albedo = tex
+		decal.cull_mask = FLOOR_LAYER
+		decal.distance_fade_enabled = true
+		decal.distance_fade_begin = 28.0
+		decal.distance_fade_length = 10.0
+		decal.upper_fade = 0.2
+		decal.lower_fade = 0.2
+		decal.modulate = Color(1, 1, 1, 0.6)
+		decal.visible = false
+		add_child(decal)
+		out.append(decal)
+	return out
 
 # Hit: sparks at the impact point flying along the shot direction. Rate limited.
 func hit(p: Vector2, direction: Vector2, strong := false) -> void:

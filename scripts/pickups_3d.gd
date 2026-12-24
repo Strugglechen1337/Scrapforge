@@ -1,6 +1,6 @@
 class_name Pickups3D
 extends Node3D
-## Loot crates, repair kits and the saw blades that circle the mech.
+## Loot crates, repair kits, experience points and the saw blades that circle the mech.
 
 const MAX_CRATES := 4
 const MAX_BLADES := 6
@@ -12,6 +12,7 @@ var blades: Array[Node3D] = []
 ## Stays behind for a moment with its lid up after the mech took the content.
 var opened: Node3D
 var opened_left := 0.0
+var points: XpView
 
 
 func _ready() -> void:
@@ -34,6 +35,8 @@ func _ready() -> void:
 	var steel := ComicLook.shader_material("comic", {"rust": 0.12, "detail": 1.6})
 	for i in range(MAX_BLADES):
 		blades.append(_single("saw_blade", steel))
+	points = XpView.new()
+	add_child(points)
 	# One of each is drawn while the game loads, so nothing compiles during a fight.
 	for node: Node3D in crates.slice(1) + kits.slice(1) + blades.slice(1):
 		node.visible = false
@@ -76,6 +79,7 @@ func update(game, delta: float) -> void:
 		if kits[i].visible:
 			kits[i].position = Vector3(game.kits[i].x / 50.0, 0.18 + sin(turn * 2.6 + i) * 0.08, game.kits[i].y / 50.0)
 			kits[i].rotation.y = turn * 0.9 + i
+	points.update(game.motes, game.player, turn)
 	opened_left = maxf(0.0, opened_left - delta)
 	opened.visible = opened_left > 0.0
 	if opened.visible:

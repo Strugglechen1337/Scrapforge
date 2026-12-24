@@ -298,6 +298,23 @@ def synth_mortar() -> list[float]:
     return out
 
 
+def synth_nuke() -> list[float]:
+    """Crack, a very deep boom and a long rolling rumble."""
+    rng = random.Random(904)
+    out, lp, deep = [], 0.0, 0.0
+    for i in range(int(SAMPLE_RATE * 3.2)):
+        t = i / SAMPLE_RATE
+        white = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.90 + white * 0.10
+        deep = deep * 0.985 + white * 0.015
+        crack = white * math.exp(-t * 34.0) * 0.8
+        boom = math.sin(2.0 * math.pi * (30.0 + 46.0 * math.exp(-t * 7.0)) * t) * math.exp(-t * 2.1) * 1.2
+        roll = deep * 6.5 * math.exp(-t * 1.25) * (0.75 + 0.25 * math.sin(2.0 * math.pi * 5.3 * t))
+        hiss = lp * 1.3 * math.exp(-t * 2.6)
+        out.append(math.tanh((crack + boom + roll + hiss) * 1.4) * min(1.0, (3.2 - t) / 0.5))
+    return out
+
+
 def main() -> None:
     write_ogg("minigun_0", synth_minigun(101, 108.0))
     write_ogg("minigun_1", synth_minigun(102, 102.0))
@@ -316,7 +333,8 @@ def main() -> None:
     write_ogg("autocannon", synth_autocannon())
     write_ogg("railgun", synth_railgun())
     write_ogg("mortar", synth_mortar())
-    print("Generated 17 SFX OGG files in", OUT_DIR)
+    write_ogg("nuke", synth_nuke())
+    print("Generated 18 SFX OGG files in", OUT_DIR)
 
 
 if __name__ == "__main__":

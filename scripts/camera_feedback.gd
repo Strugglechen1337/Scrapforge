@@ -14,6 +14,8 @@ const SHAKE := {
 	"boss_slam": 3.0,
 	"house": 2.0,
 	"boss_death": 4.5,
+	"nuke_launch": 2.0,
+	"nuke": 7.0,
 }
 
 ## Hit-stop length in seconds of real time per event.
@@ -21,6 +23,7 @@ const HITSTOP := {
 	"boss_hit": 0.035,
 	"brute_death": 0.05,
 	"boss_death": 0.12,
+	"nuke": 0.12,
 }
 
 ## Minimum real-time gap between two hit-stops of the same kind. A minigun hits the

@@ -233,11 +233,23 @@ static func update_pickups(game, delta: float) -> void:
 			game.world_3d.effects_3d.burst(game.crystals[i], "pickup")
 			game.play_sfx(&"pickup", game.crystals[i], next_pickup_pitch(game))
 			game.crystals.remove_at(i)
-			game.xp += 1
-			game.total_scrap += 1
-			if game.xp >= game.level * 5:
-				game.xp = 0
-				game.level += 1
-				game.play_sfx(&"level_up")
-				game.choose_upgrade()
-				break
+			if gain(game, 1):
+				return
+	var lying: int = game.motes.size()
+	var whole: int = game.motes.update(game.player, ModuleStats.pickup_range(game.state, game.progress.magnet_bonus()), delta)
+	if game.motes.size() < lying:
+		game.play_sfx(&"pickup", game.player, next_pickup_pitch(game))
+	gain(game, whole)
+
+
+## Adds scrap and experience. Returns whether the mech reached the next level.
+static func gain(game, amount: int) -> bool:
+	game.xp += amount
+	game.total_scrap += amount
+	if game.xp < game.level * 5:
+		return false
+	game.xp -= game.level * 5
+	game.level += 1
+	game.play_sfx(&"level_up")
+	game.choose_upgrade()
+	return true

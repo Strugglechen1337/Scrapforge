@@ -73,11 +73,13 @@ static func _workshop(stage: Node3D, mat: Material) -> void:
 
 
 static func _props(stage: Node3D) -> void:
+	var mat := ComicLook.shader_material("ruin", {"dust_amount": 0.1})
 	for entry in [
-		["crate_cargo", Vector3(3.0, FLOOR_Y, -4.4), 0.25, 0.7], ["crate_v2", Vector3(3.1, FLOOR_Y + 1.34, -4.4), -0.2, 0.55],
-		["barrel", Vector3(-3.7, FLOOR_Y, -4.4), 0.4, 0.8], ["barrel", Vector3(-4.4, FLOOR_Y, -4.2), 1.9, 0.8],
-		["old_compressor", Vector3(1.4, FLOOR_Y, -4.4), -0.5, 0.7], ["crate_basic", Vector3(7.2, FLOOR_Y, -3.0), 0.7, 0.9]]:
-		var prop := ArenaProps.scene(entry[0]).instantiate() as Node3D
+		["cases_a", Vector3(3.2, FLOOR_Y, -4.3), 0.15, 1.0], ["cases_b", Vector3(-4.0, FLOOR_Y, -4.2), -0.3, 1.0],
+		["crates", Vector3(7.0, FLOOR_Y, -3.0), 0.7, 0.9], ["generator", Vector3(-7.2, FLOOR_Y, -1.4), 0.2, 0.9]]:
+		var prop := MeshInstance3D.new()
+		prop.mesh = ComicLook.mesh(entry[0])
+		prop.material_override = mat
 		prop.position = entry[1]
 		prop.rotation.y = entry[2]
 		prop.scale = Vector3.ONE * entry[3]

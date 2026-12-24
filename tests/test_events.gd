@@ -118,7 +118,7 @@ func run_tests() -> void:
 	check(absf(hauler.pos.x) <= 1760.0 and absf(hauler.pos.y) <= 1160.0, "Transporter bleibt in der Arena")
 	hauler.hp = 0.0
 	advance(game, STEP * 2)
-	check(game.events.success and game.crates.size() == 1 and game.crystals.size() > 5, "Zerstörter Transporter lässt Beute fallen")
+	check(game.events.success and game.crates.size() == 1 and Array(game.motes.kind).has(XpMotes.RING), "Zerstörter Transporter lässt Beute fallen")
 	setup(game)
 	game.events.start(game, "hauler")
 	advance(game, RunEvents.INFO.hauler.time + 0.2)

@@ -191,12 +191,8 @@ static func show_hangar(game) -> void:
 	var arena_row := HBoxContainer.new()
 	arena_row.add_theme_constant_override("separation", 6)
 	box.add_child(arena_row)
-	var visible_arenas: Array[String] = []
+	var arena_w := (310 - 6 * (ArenaCatalog.ARENA_IDS.size() - 1)) / ArenaCatalog.ARENA_IDS.size()
 	for aid: String in ArenaCatalog.ARENA_IDS:
-		if ArenaCatalog.has_unique_scene(aid):
-			visible_arenas.append(aid)
-	var arena_w := int((310 - 6 * maxi(0, visible_arenas.size() - 1)) / maxi(1, visible_arenas.size()))
-	for aid: String in visible_arenas:
 		var adef: Dictionary = ArenaCatalog.get_def(aid)
 		var unlocked_a: bool = game.progress.is_arena_unlocked(aid)
 		var is_sel_a: bool = (game.progress.selected_arena == aid)

@@ -14,23 +14,18 @@ var camera: Camera3D
 const CAMERA_FOLLOW := 14.0
 const MECH_SIZE := 1.3
 ## Sun, ambient light, sky and rim light per arena.
-const LIGHT := {
-	"ruins": [1.5, 0.42, 0.3, 0.22],
-	"foundry": [2.1, 1.45, 0.14, 1.5],
-	"rainyard": [1.5, 0.92, 0.24, 1.5],
-}
 var camera_center := Vector3.ZERO
 var entities: Node3D
 var enemy_nodes: Array[Node3D] = []
 var projectile_nodes: Array[Node3D] = []
 var crystal_nodes: Array[Node3D] = []
 var applied_arena_id := ""
-var rain_particles: GPUParticles3D
 var enemy_projectile_nodes: Array[Node3D] = []
 var swarm: EnemySwarm3D
 var effects_3d: CombatEffects3D
 var markers: FloorMarkers3D
 var pickups: Pickups3D
+var nuke_view: Nuke3D
 var collection_ring: MeshInstance3D
 var hangar_stage: Node3D
 var hangar_robot: Robot3D
@@ -62,7 +57,6 @@ var missile_mesh: Mesh = ComicLook.mesh("missile")
 var shell_mesh: Mesh = ComicLook.mesh("shell")
 var elapsed := 0.0
 var prewarm_frames := 2
-var dressing: Node3D
 var boot_until := 0
 var boot_enemies: Array = []
 var stage_lit := -1
@@ -181,48 +175,6 @@ func _ready() -> void:
 	camera.position = Vector3(6, 15.5, 10.3)
 	add_child(camera)
 	camera.look_at(Vector3(0, 0.7, 0))
-	ArenaFloor.build(self, OS.has_feature("mobile"))
-	if OS.has_feature("mobile"):
-		for z in [-25.0, 25.0]:
-			box(self, Vector3(76, 2.5, 0.6), Vector3(0, 1.15, z), metal)
-			for x in range(-34, 35, 4):
-				box(self, Vector3(0.25, 3.0, 1.0), Vector3(x, 1.4, z), metal)
-		for x in [-37.0, 37.0]:
-			box(self, Vector3(0.6, 2.5, 50), Vector3(x, 1.15, 0), metal)
-	else:
-		ArenaBoundary.build(self)
-		ArenaAtmosphere.build(self, false)
-		dressing = ArenaDressing.build(self)
-	ArenaProps.build(self)
-	if OS.has_feature("mobile"):
-		for x in range(-20, 21):
-			box(self, Vector3(0.035, 0.012, 55), Vector3(x * 2, -0.09, 0), metal)
-		for z in range(-14, 15):
-			box(self, Vector3(80, 0.012, 0.035), Vector3(0, -0.09, z * 2), metal)
-		for x in range(-18, 19, 2):
-			box(self, Vector3(0.8, 0.02, 0.08), Vector3(x * 2, -0.08, -25), orange)
-			box(self, Vector3(0.8, 0.02, 0.08), Vector3(x * 2, -0.08, 25), cyan)
-	if OS.has_feature("mobile"):
-		for z in [-8.0, 8.0]:
-			box(self, Vector3(35, 0.02, 0.05), Vector3(0, -0.07, z), orange if z < 0 else cyan)
-			for i in range(-14, 15):
-				var stripe := MeshInstance3D.new()
-				var mesh := BoxMesh.new()
-				mesh.size = Vector3(0.45, 0.015, 0.07)
-				stripe.mesh = mesh
-				stripe.material_override = orange if z < 0 else cyan
-				stripe.position = Vector3(i * 1.2, -0.06, z + 0.22)
-				stripe.rotation.y = 0.6
-				add_child(stripe)
-	if OS.has_feature("mobile"):
-		for z in [-8.0, 8.0]:
-			for x in [-12.0, 0.0, 12.0]:
-				var lamp := OmniLight3D.new()
-				lamp.position = Vector3(x, 1.0, z)
-				lamp.light_color = Color("ff7a1a") if z < 0 else Color("33f5ff")
-				lamp.light_energy = 0.5
-				lamp.omni_range = 5.0
-				add_child(lamp)
 	robot = Robot3D.new()
 	robot.size = MECH_SIZE
 	add_child(robot)
@@ -257,6 +209,8 @@ func _ready() -> void:
 	add_child(effects_3d)
 	pickups = Pickups3D.new()
 	add_child(pickups)
+	nuke_view = Nuke3D.new()
+	add_child(nuke_view)
 	markers = FloorMarkers3D.new()
 	add_child(markers)
 
@@ -272,31 +226,6 @@ func _ready() -> void:
 		enemy_projectile_nodes[0].visible = true
 	if not crystal_nodes.is_empty():
 		crystal_nodes[0].visible = true
-	if not OS.has_feature("mobile"):
-		rain_particles = GPUParticles3D.new()
-		rain_particles.amount = 180
-		rain_particles.lifetime = 0.65
-		rain_particles.emitting = false
-		rain_particles.visible = false
-		var rproc := ParticleProcessMaterial.new()
-		rproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		rproc.emission_box_extents = Vector3(16.0, 0.5, 12.0)
-		rproc.direction = Vector3(-0.12, -1.0, 0.08)
-		rproc.spread = 2.0
-		rproc.initial_velocity_min = 18.0
-		rproc.initial_velocity_max = 22.0
-		rproc.gravity = Vector3.ZERO
-		rain_particles.process_material = rproc
-		var rquad := QuadMesh.new()
-		rquad.size = Vector2(0.03, 0.85)
-		var rmat := StandardMaterial3D.new()
-		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		rmat.albedo_color = Color(0.58, 0.78, 0.96, 0.35)
-		rmat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-		rquad.material = rmat
-		rain_particles.draw_pass_1 = rquad
-		add_child(rain_particles)
 	for id in ["minigun", "rocket", "armor", "saw"]:
 		for n in range(3 if id != "armor" else 2):
 			menu_state.upgrade(id)
@@ -605,69 +534,20 @@ func add_smoke(node: Node3D) -> void:
 func apply_arena(arena_id: String) -> void:
 	if applied_arena_id == arena_id:
 		return
-	var first_apply := applied_arena_id.is_empty()
 	applied_arena_id = arena_id
 	stage_lit = -1
-	var is_yard := arena_id == "rainyard"
-	_show_city(ArenaCatalog.has_city(arena_id))
-	var cfg: Dictionary = ArenaCatalog.get_def(arena_id)
-	if lighting.has("environment") and is_instance_valid(lighting["environment"]):
-		var env: Environment = lighting["environment"]
-		env.fog_light_color = cfg["fog_color"]
-		env.ambient_light_color = cfg["ambient_tint"]
-		if not OS.has_feature("mobile") and env.sky:
-			if is_yard:
-				var outdoor_sky := ProceduralSkyMaterial.new()
-				outdoor_sky.sky_top_color = Color("06080d")
-				outdoor_sky.sky_horizon_color = Color("131922")
-				outdoor_sky.ground_bottom_color = Color("05070a")
-				outdoor_sky.ground_horizon_color = Color("0e131a")
-				outdoor_sky.sun_angle_max = 0.0
-				env.sky.sky_material = outdoor_sky
-			else:
-				var panorama := PanoramaSkyMaterial.new()
-				panorama.panorama = load("res://assets/third_party/polyhaven/industrial_pipe_and_valve_01/industrial_pipe_and_valve_01_2k.hdr")
-				env.sky.sky_material = panorama
-	if lighting.has("sun") and is_instance_valid(lighting["sun"]):
-		lighting["sun"].light_color = cfg["sun_color"]
-	var floor_root := get_node_or_null("ArenaFloor")
-	if floor_root:
-		var floor_mesh := floor_root.get_node_or_null("Floor") as MeshInstance3D
-		if floor_mesh and floor_mesh.material_override is ShaderMaterial:
-			(floor_mesh.material_override as ShaderMaterial).set_shader_parameter("yard_blend", 1.0 if is_yard else 0.0)
-	var atmo := get_node_or_null("ArenaAtmosphere") as Node3D
-	if atmo:
-		ArenaAtmosphere.set_outdoor(atmo, is_yard)
-	ArenaDressing.set_arena(dressing, is_yard)
-	if not first_apply and not ArenaCatalog.has_city(arena_id) and not OS.has_feature("mobile"):
-		var old_b := get_node_or_null("ArenaBoundary")
-		if old_b:
-			remove_child(old_b)
-			old_b.queue_free()
-		ArenaBoundary.build(self, 36.0, 24.0, arena_id)
-		var old_p := get_node_or_null("ArenaProps")
-		if old_p:
-			remove_child(old_p)
-			old_p.queue_free()
-		ArenaProps.build(self, 36.0, 24.0, 4711, arena_id)
-	if is_instance_valid(rain_particles):
-		var is_rain: bool = bool(cfg["rain"])
-		rain_particles.visible = is_rain
-		rain_particles.emitting = is_rain
-
-
-## The ruined city brings its own ground and edge; the hall steps aside.
-func _show_city(on: bool) -> void:
-	if on and city_view == null:
-		city_view = CityRuins3D.new()
-		city_view.name = "CityRuins"
-		add_child(city_view)
 	if city_view:
-		city_view.visible = on
-	for part in ["ArenaFloor", "ArenaAtmosphere", "ArenaDressing", "ArenaBoundary", "ArenaProps"]:
-		var node := get_node_or_null(part) as Node3D
-		if node:
-			node.visible = not on
+		remove_child(city_view)
+		city_view.queue_free()
+	city_view = CityRuins3D.new()
+	city_view.name = "CityRuins"
+	city_view.site = ArenaCatalog.site(arena_id)
+	add_child(city_view)
+	var cfg: Dictionary = ArenaCatalog.get_def(arena_id)
+	var env: Environment = lighting["environment"]
+	env.fog_light_color = cfg["fog_color"]
+	env.ambient_light_color = cfg["ambient_tint"]
+	lighting["sun"].light_color = cfg["sun_color"]
 
 
 ## Everything the graphics setting controls on PC: post effects, shadows, anti-aliasing.
@@ -690,27 +570,28 @@ func set_stage_light(in_hangar: bool) -> void:
 	if OS.has_feature("mobile") or stage_lit == int(in_hangar):
 		return
 	stage_lit = int(in_hangar)
-	var light: Array = LIGHT[applied_arena_id]
-	var in_city := ArenaCatalog.has_city(applied_arena_id) and not in_hangar
+	var cfg: Dictionary = ArenaCatalog.get_def(applied_arena_id)
 	var env: Environment = lighting["environment"]
-	lighting["sun"].light_energy = 0.12 if in_hangar else light[0]
-	lighting["sun"].rotation_degrees = Vector3(-48, -38, 0) if in_city else Vector3(-55, -35, 0)
+	lighting["sun"].light_energy = 0.12 if in_hangar else cfg["sun"]
+	lighting["sun"].rotation_degrees = Vector3(-55, -35, 0) if in_hangar else Vector3(-48, -38, 0)
 	lighting["rim"].visible = not in_hangar
-	lighting["rim"].light_energy = light[3]
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if in_city else Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75 if in_hangar else light[1]
-	env.background_energy_multiplier = 0.14 if in_hangar else light[2]
+	lighting["rim"].light_energy = cfg["rim"]
+	env.background_mode = Environment.BG_SKY if in_hangar else Environment.BG_COLOR
+	env.background_color = cfg["fog_color"]
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if in_hangar else Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_energy = 0.75 if in_hangar else cfg["ambient"]
+	env.background_energy_multiplier = 0.14 if in_hangar else 0.3
 	# The view from above fits one shadow map; a second split would draw the whole swarm twice.
-	lighting["sun"].directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if in_city or game.graphics_quality == "niedrig" else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	lighting["sun"].directional_shadow_max_distance = 38.0 if in_city else 45.0
-	env.volumetric_fog_enabled = game.graphics_quality == "hoch" and not in_city
-	env.volumetric_fog_density = 0.012 if in_hangar else 0.002
-	env.tonemap_exposure = 1.0 if in_city else 1.18
-	# Dust swallows the towers behind the playfield.
-	env.fog_enabled = in_city
+	lighting["sun"].directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if in_hangar and game.graphics_quality != "niedrig" else DirectionalLight3D.SHADOW_ORTHOGONAL
+	lighting["sun"].directional_shadow_max_distance = 45.0 if in_hangar else 38.0
+	env.volumetric_fog_enabled = in_hangar and game.graphics_quality == "hoch"
+	env.volumetric_fog_density = 0.012
+	env.tonemap_exposure = 1.18 if in_hangar else 1.0
+	# Haze swallows what lies behind the playfield.
+	env.fog_enabled = not in_hangar
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = 21.0
-	env.fog_depth_end = 62.0
+	env.fog_depth_begin = cfg["fog"].x
+	env.fog_depth_end = cfg["fog"].y
 	env.fog_density = 0.85
 	# Ambient occlusion needs a second pass over the whole scene. It pays off on the big mech in
 	# the hangar; in a dense swarm nobody can tell, but it costs a fifth of the frame.
@@ -742,8 +623,6 @@ func update_view() -> void:
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
 	apply_arena(game.progress.selected_arena)
-	if is_instance_valid(rain_particles) and rain_particles.visible:
-		rain_particles.position = robot.position + Vector3(0, 12.0, 0)
 	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks"]
 	if booting():
 		# Behind the start cover: draw the arena with one of everything, so all pipelines exist
@@ -758,8 +637,9 @@ func update_view() -> void:
 	entities.visible = not in_hangar
 	swarm.visible = not in_hangar
 	effects_3d.visible = not in_hangar
+	nuke_view.visible = not in_hangar
 	if city_view:
-		city_view.visible = not in_hangar and ArenaCatalog.has_city(applied_arena_id)
+		city_view.visible = not in_hangar
 	markers.visible = not in_hangar
 	if in_hangar:
 		hangar_robot.definitions = game.definitions
@@ -786,8 +666,6 @@ func update_view() -> void:
 	var center := Vector3(game.player.x / 50.0, 0, game.player.y / 50.0)
 	robot.position = center
 	collection_ring.position = center + Vector3(0, 0.03, 0)
-	if dressing:
-		(dressing.get_node("Dust") as Node3D).position = center + Vector3(0, 2.2, 0)
 	collection_ring.scale = Vector3.ONE * (1.0 + game.state.level("magnet") * 0.2)
 	var cam_mode: String = game.camera_shot_mode if "camera_shot_mode" in game else ""
 	if cam_mode == "overview":
@@ -887,6 +765,7 @@ func update_view() -> void:
 		crystal_nodes[i].rotation.y = spin + p.x * 0.05
 	if prewarm_frames == 0:
 		pickups.update(game, get_process_delta_time())
+		nuke_view.update(game)
 
 # PC: fixed pool of rocket fire + smoke trail emitters, reused by the first
 # MAX_ROCKET_TRAILS rockets/swarm missiles on screen.

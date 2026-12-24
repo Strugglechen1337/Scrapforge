@@ -1,11 +1,12 @@
 """Ruined houses and cars that fall apart. Every solid belongs to a chunk; ruin.gdshader lets each
 chunk fall on its own, so one draw call covers the standing house, the collapse and the rubble.
 
-  UV.x  surface class (see SURF) + 8 * chunk kind (0 lies flat, 1 thin in x, 2 thin in z)
+  UV.x  surface class (see SURF) + 16 * chunk kind (0 lies flat, 1 thin in x, 2 thin in z)
   UV.y  chunk centre z   UV2 = chunk centre x, y"""
 from kit import *
 
-SURF = {"plaster": 0, "brick": 1, "dark": 2, "rust": 3, "wood": 4, "fixed": 5}
+SURF = {"plaster": 0, "brick": 1, "dark": 2, "rust": 3, "wood": 4, "fixed": 5,
+        "panel": 6, "ribbed": 7, "glow": 8, "hazard": 9, "concrete": 10}
 H = .84  # storey height: a mech is about three storeys tall
 B = .9   # bay width
 
@@ -27,7 +28,7 @@ class House(Mesh):
             self.faces[i] = (f[0], f[1], SURF[surf], f[3])
 
     def finish(self, name):
-        return self.build(name, extra=lambda part, k: (k + 8 * self.chunks[part][0], self.chunks[part][1][2], self.chunks[part][1][0], self.chunks[part][1][1]))
+        return self.build(name, extra=lambda part, k: (k + 16 * self.chunks[part][0], self.chunks[part][1][2], self.chunks[part][1][0], self.chunks[part][1][1]))
 
 
 def house(seed, nx, nz, floors, surf, col, ruin=.35, trim=None, tank=False, roof=False):

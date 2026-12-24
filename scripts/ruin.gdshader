@@ -23,14 +23,17 @@ mat3 axis_angle(vec3 a, float r) {
 		vec3(o * a.z * a.x + a.y * s, o * a.y * a.z - a.x * s, o * a.z * a.z + c));
 }
 
+uniform vec3 dust = vec3(0.255, 0.215, 0.165); // What settles on everything that faces up.
+uniform float dust_amount = 0.45;
+
 void vertex() {
 	local = VERTEX;
 	local_n = NORMAL;
 	float code = round(UV.x);
-	surf = mod(code, 8.0);
+	surf = mod(code, 16.0);
 	float t = INSTANCE_CUSTOM.x;
 	if (t > 0.0 && surf != 5.0) {
-		float kind = floor(code / 8.0);
+		float kind = floor(code / 16.0);
 		vec3 c = vec3(UV2.x, UV2.y, UV.y);
 		vec3 h = hash3(c * 7.3 + INSTANCE_CUSTOM.w * 13.0);
 		vec2 away = c.xz - INSTANCE_CUSTOM.yz;
@@ -61,6 +64,7 @@ void fragment() {
 	vec4 g = texture(grunge, uv * 0.33);
 	vec4 fine = texture(grunge, uv * 1.1);
 	vec3 col = base;
+	vec3 glow = vec3(0.0);
 	if (surf < 1.5) {
 		// Plaster that broke off shows the bricks below; brick houses are bare.
 		float bare = surf > 0.5 ? 1.0 : smoothstep(0.70, 0.712, g.r * 0.8 + fine.r * 0.2 + (1.0 - ao) * 0.10);
@@ -80,11 +84,31 @@ void fragment() {
 		col *= mix(1.0, 0.72, smoothstep(0.80, 0.83, fine.b + g.b * 0.5));
 	} else if (surf > 2.5 && surf < 3.5) {
 		col = comic_rust(base, uv, ao, 0.42);
+	} else if (surf > 5.5 && surf < 7.5) {
+		if (surf > 6.5 && ao > 0.0) {
+			// Corrugated sheet: ridge, lit flank, groove, dark flank.
+			float w = fract(uv.x * 3.4);
+			col *= w < 0.42 ? 1.0 : (w < 0.52 ? 0.52 : (w < 0.88 ? 0.80 : 1.34));
+		}
+		col = comic_rust(col, uv, ao, 0.13);
+		col = mix(col, col * 1.5 + 0.02, smoothstep(0.86, 0.90, fine.b) * 0.5);
+	} else if (surf > 7.5 && surf < 8.5) {
+		glow = base * 2.6;
+	} else if (surf > 8.5 && surf < 9.5) {
+		vec3 stripe = mix(vec3(0.020), vec3(0.62, 0.36, 0.03), step(0.5, fract((uv.x + uv.y) * 3.4)));
+		col = comic_rust(stripe, uv, ao, 0.18);
+	} else if (surf > 9.5) {
+		// Cast concrete: soot from above, rust below the joints, chipped patches.
+		float streak = texture(grunge, vec2(uv.x * 0.9, uv.y * 0.10)).r;
+		col *= mix(1.0, 0.70, smoothstep(0.56, 0.66, streak) * step(abs(n.y), 0.5));
+		col = mix(col, vec3(0.20, 0.095, 0.045), smoothstep(0.80, 0.84, streak) * step(abs(n.y), 0.5) * 0.55);
+		col *= mix(1.0, 0.80, smoothstep(0.62, 0.66, g.r));
 	}
 	col *= comic_strokes(uv * 0.55);
 	// Dust lies on everything that faces up.
-	col = mix(col, vec3(0.255, 0.215, 0.165), smoothstep(0.55, 0.85, n.y) * 0.45);
+	col = mix(col, dust, smoothstep(0.55, 0.85, n.y) * dust_amount);
 	ALBEDO = comic_ao(col, ao);
+	EMISSION = glow;
 	ROUGHNESS = 1.0;
 }
 

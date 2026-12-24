@@ -37,6 +37,10 @@ var crystals: Array[Vector2] = []
 var crates: Array[Vector2] = []
 ## Repair kits on the floor.
 var kits: Array[Vector2] = []
+var motes := XpMotes.new()
+var nuke := Nuke.new()
+## Fades from 1 after a nuclear strike.
+var white_flash := 0.0
 var next_elite_at := 28.0
 var events := RunEvents.new()
 var elapsed := 0.0
@@ -498,6 +502,9 @@ func start_game() -> void:
 	crystals.clear()
 	crates.clear()
 	kits.clear()
+	motes.clear()
+	nuke = Nuke.new()
+	white_flash = 0.0
 	next_elite_at = 28.0
 	events = RunEvents.new()
 	elapsed = 0.0
@@ -519,8 +526,7 @@ func start_game() -> void:
 	dash = PlayerDash.new()
 	swarm_physics = SwarmPhysics.new()
 	city = CityBlocks.new()
-	if ArenaCatalog.has_city(progress.selected_arena):
-		city.build(4711 if autoplay else randi())
+	city.build(4711 if autoplay else randi(), ArenaCatalog.site(progress.selected_arena))
 	pickup_combo = 0
 	pickup_combo_until = 0.0
 	particles.clear()
@@ -662,6 +668,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
+	white_flash = maxf(0.0, white_flash - delta * 1.7)
 	GameHUD.settle(self, delta)
 	shake = maxf(0.0, shake - delta * 15)
 	shake_offset = Vector2.ZERO
@@ -706,6 +713,7 @@ func _process(delta: float) -> void:
 	WeaponLogic.update_bullets(self, delta)
 	WeaponLogic.update_enemy_shots(self, delta)
 	BossAttacks.update_fires(self, delta)
+	nuke.update(self, delta)
 	RunSimulation.process_deaths(self)
 	WeaponLogic.update_pickups(self, delta)
 	if autoplay:
@@ -820,6 +828,8 @@ func run_menu_shots() -> void:
 
 
 func _draw() -> void:
+	if white_flash > 0.0:
+		draw_rect(get_viewport_rect(), Color(1.0, 0.97, 0.88, white_flash * white_flash * 0.9))
 	if hit_flash > 0 and mode == "playing":
 		# Damage glows in from the screen edges and leaves the fight itself readable.
 		var view := get_viewport_rect().size

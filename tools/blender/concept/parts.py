@@ -489,3 +489,184 @@ def repair_kit():
         m.tube([(-.335, .27, z), (-.335, .34, z), (-.27, .36, z)], .013, 6, "metal", GUN)
     m.box((-.29, .15, 0), (.03, .05, .26), "metal", GUN, .006)
     return m
+
+
+def _band(m, r, wide, thick, rot, cls="metal", col=STEEL, n=26):
+    """Flat hoop round the local z axis."""
+    bm = bmesh.new()
+    rows = []
+    for i in range(n):
+        c, s = math.cos(math.tau * i / n), math.sin(math.tau * i / n)
+        rows.append([bm.verts.new((c * q, s * q, z)) for q, z in ((r, -wide / 2), (r + thick, -wide / 2), (r + thick, wide / 2), (r, wide / 2))])
+    for i in range(n):
+        a, b = rows[i], rows[(i + 1) % n]
+        for k in range(4):
+            bm.faces.new((a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    m.add(bm, cls, col, rot=rot)
+
+
+def _on_band(rot, a, r):
+    q = Euler([math.radians(v) for v in rot], "XYZ").to_matrix()
+    return q @ Vector((math.cos(a) * r, math.sin(a) * r, 0))
+
+
+def _shard(m, base, axis, length, r, tone, n=6):
+    """Crystal: blunt foot, facetted shaft, off-centre tip."""
+    q = Vector((0, 1, 0)).rotation_difference(Vector(axis).normalized()).to_matrix()
+    k = [(math.cos(math.tau * i / n), math.sin(math.tau * i / n)) for i in range(n)]
+    pts = [(a * r * .55, 0, b * r * .55) for a, b in k] + [(a * r, length * .24, b * r) for a, b in k] + [(a * r * .92, length * .70, b * r * .92) for a, b in k] + [(r * .18, length, r * .1)]
+    m.hull([Vector(base) + q @ Vector(v) for v in pts], "glow", shade((.10, .62, .80), tone), r * .10, edge=1.6)
+
+
+def xp_shard():
+    """Smallest experience: a crystal that still wears scraps of the wreck."""
+    m = Mesh(251)
+    axis = Vector((.42, 1, .10)).normalized()
+    _shard(m, -axis * .27, axis, .56, .115, 1.0)
+    m.hull([(-.17, y, z) for y in (-.10, .05) for z in (.02, .11)] + [(-.07, y, z) for y in (-.14, .07) for z in (.05, .14)], "metal", RUST, .008)
+    m.box((.09, -.08, .10), (.14, .13, .06), "metal", (.42, .26, .17), .010, rot=(0, 25, 20))
+    m.cyl((.10, -.08, .13), (.115, -.08, .155), .035, None, 8, "metal", GUN)
+    m.tube([(-.15, .03, .08), (-.20, .11, .10), (-.17, .16, .11)], .013, 5, "metal", COPPER)
+    m.tube([(.14, -.03, .10), (.21, .02, .11), (.25, -.01, .10)], .013, 5, "metal", COPPER)
+    return m
+
+
+def xp_orb():
+    """Loose scrap hoops with gears. The ball of energy inside is drawn by mote.gdshader."""
+    m = Mesh(253)
+    for k, rot in enumerate(((78, 0, 8), (52, 48, 0), (52, -48, 0))):
+        _band(m, .335, .030, .022, rot, "metal", (GUN, (.36, .28, .23), GUN)[k])
+        for a in (.6, 2.9, 4.8):
+            p = _on_band(rot, a + k, .346)
+            m.box(p, (.075, .055, .055), "metal", RUST if k else COPPER, .008, rot=(k * 40, a * 50, 20))
+    for rot, a in (((52, 48, 0), 1.2), ((52, -48, 0), 4.0), ((78, 0, 8), 5.2)):
+        gear(m, tuple(_on_band(rot, a, .37)), .070, .028, 8, "z", "metal", (.46, .32, .24), .24)
+    return m
+
+
+def xp_core():
+    """Cracked scrap ball with crystals growing out of it."""
+    m = Mesh(255)
+    m.ball((0, 0, 0), .30, "dark", (.05, .06, .07), 2)
+    rng = random.Random(8)
+    n = 44
+    for i in range(n):
+        y = 1 - 2 * (i + .5) / n
+        a = i * 2.39996
+        d = Vector((math.cos(a) * math.sqrt(1 - y * y), y, math.sin(a) * math.sqrt(1 - y * y)))
+        if d.dot(Vector((.25, .80, .52)).normalized()) > .50:
+            continue
+        u = d.cross(Vector((0, 1, .01))).normalized()
+        v = d.cross(u)
+        pts = [d * s + (u * math.cos(math.tau * k / 6 + a) + v * math.sin(math.tau * k / 6 + a)) * .095 * w for s, w in ((.30, 1.0), (.365, .84)) for k in range(6)]
+        m.hull(pts, "metal", rng.choice([RUST, (.36, .28, .23), (.30, .26, .24), (.44, .27, .17)]), .008)
+    for axis, length, r, tone in (((.22, 1, .22), .60, .125, 1.0), ((-.42, .9, .35), .38, .075, .85), ((.70, .8, .45), .40, .070, .9), ((.10, .62, 1), .42, .080, 1.1), ((-.25, .8, -.5), .36, .06, .8), ((.62, .45, .95), .32, .05, 1.0), ((-.45, .45, .85), .34, .06, .95)):
+        d = Vector(axis).normalized()
+        _shard(m, d * .10, axis, length, r, tone)
+    d = Vector((.55, -.35, .76)).normalized()
+    m.cyl(d * .33, d * .40, .085, .075, 12, "metal", GUN, .008, hole=.6)
+    return m
+
+
+def xp_ring():
+    """Large experience package: four steel hoops with light strips round a core of energy."""
+    m = Mesh(257)
+    for k, rot in enumerate(((84, 0, 0), (12, 58, 0), (12, -58, 0), (0, 0, 0))):
+        r = .40 + k * .012
+        _band(m, r, .070, .026, rot, "metal", (.42, .54, .62), 30)
+        _band(m, r + .010, .018, .020, rot, "glow", (.10, .62, .80), 30)
+        for a in range(4):
+            m.box(_on_band(rot, math.tau * a / 4 + .4, r + .018), (.05, .05, .05), "metal", STEEL, .008, rot=(rot[0], rot[1], math.degrees(math.tau * a / 4 + .4)))
+    return m
+
+
+def nuke():
+    """Nuclear warhead, nose up: steel tip, olive body, hazard band, trefoil and status lights."""
+    m = Mesh(219)
+    lathe(m, (0, 0, 0), [(.150, -.44), (.185, -.40), (.195, -.10), (.195, .16)], 18, "paint", W, (-90, 0, 0))
+    lathe(m, (0, 0, 0), [(.198, .16), (.192, .30), (.165, .44)], 18, "metal", STEEL, (-90, 0, 0))
+    lathe(m, (0, 0, 0), [(.166, .44), (.120, .56), (.062, .66), (.006, .74)], 18, "metal", (.33, .34, .32), (-90, 0, 0))
+    m.cyl((0, .00, 0), (0, .055, 0), .202, None, 18, "hazard", (1, 1, 1))
+    for y in (-.38, -.20, .155):
+        m.cyl((0, y, 0), (0, y + .018, 0), .202, None, 18, "metal", GUN)
+    m.cyl((0, -.56, 0), (0, -.44, 0), .10, .15, 14, "metal", GUN, .008)
+    m.bolts([(math.cos(math.tau * i / 10) * .190, .235, math.sin(math.tau * i / 10) * .190) for i in range(10)], .010, (0, 0, 1))
+    for i in range(4):
+        q = Matrix.Rotation(math.pi / 4 + i * math.pi / 2, 3, "Y")
+        m.hull([q @ Vector(p) for p in ((.17, -.14, .013), (.17, -.14, -.013), (.17, -.48, .013), (.17, -.48, -.013), (.36, -.40, .010), (.36, -.40, -.010), (.36, -.56, .010), (.36, -.56, -.010))], "metal", STEEL, .005)
+    for i in range(3):
+        q = Matrix.Rotation(i * math.tau / 3, 3, "Y")
+        m.cyl(q @ Vector((0, .108, .186)), q @ Vector((0, .108, .206)), .046, None, 14, "accent", W)
+        for k in range(3):
+            a = math.tau * k / 3 + math.pi / 2
+            pts = [(math.cos(a + s) * r, math.sin(a + s) * r + .108, z) for s in (-.5, .5) for r in (.011, .039) for z in (.200, .212)]
+            m.hull([q @ Vector(p) for p in pts], "dark", (.03, .03, .03), 0)
+        q = Matrix.Rotation(i * math.tau / 3 + 1.0, 3, "Y")
+        m.hull([q @ Vector((x, y, z)) for x in (-.022, .022) for y in (-.09, -.02) for z in (.18, .203)], "glow", (.10, .75, .85), .003)
+        m.hull([q @ Vector((x + .07, y, z)) for x in (-.02, .02) for y in (-.30, -.28) for z in (.17, .200)], "glow", (1.0, .45, .08), .003)
+        m.hull([q @ Vector((x + .07, y, z)) for x in (-.02, .02) for y in (-.26, -.24) for z in (.17, .200)], "glow", (1.0, .45, .08), .003)
+    return m
+
+
+def silo():
+    """Launch box with two open flaps and a rail for the warhead. Stands on y = 0."""
+    m = Mesh(221)
+    x, z, h = .40, .52, .42
+    y0 = .10
+    inner = (.045, .045, .05)
+    m.box((0, y0 + .03, 0), (2 * x, .06, 2 * z), "metal", GUN, .010)
+    c = .13
+    corner = [(-x, z - c), (-x + c, z), (x - c, z), (x, z - c), (x, -z + c), (x - c, -z), (-x + c, -z), (-x, -z + c)]
+    for i in range(8):
+        a, b = Vector(corner[i]), Vector(corner[(i + 1) % 8])
+        f = lambda p, k: (p[0] * k, p[1] * k)
+        pts = []
+        for p in (a, b):
+            for k, yy in ((1.0, y0), (1.0, y0 + h * .80), (.93, y0 + h), (.82, y0 + h), (.82, y0)):
+                pts.append((f(p, k)[0], yy, f(p, k)[1]))
+        m.hull(pts, "paint", W, .008, .026 if i % 2 else 0)
+    m.box((0, y0 + .07, 0), (1.55 * x, .04, 1.55 * z), "dark", inner, 0)
+    # Rail, struts and pipes inside.
+    for s in (-1, 1):
+        m.box((s * .11, y0 + .16, -.02), (.035, .035, 1.5 * z), "metal", STEEL, .004, rot=(-14, 0, 0))
+        m.tube([(s * .25, y0 + .12, -.36), (s * .25, y0 + .28, -.10), (s * .25, y0 + .12, .16), (s * .25, y0 + .26, .36)], .018, 6, "metal", GUN)
+    for i in range(5):
+        m.box((0, y0 + .15 + i * .03 - .06, -.32 + i * .15), (.26, .022, .035), "metal", GUN, .003)
+    m.cyl((-.20, y0 + .20, .36), (.20, y0 + .20, .36), .035, None, 10, "metal", STEEL, .004)
+    m.tube([(.28, y0 + .10, .30), (.29, y0 + .30, .12), (.27, y0 + .33, -.12)], .014, 6, "metal", (.42, .20, .12))
+    # Flaps, hinged on the long sides and folded outwards.
+    for s in (-1, 1):
+        def q(u, v, w):  # u along z, v up the flap, w outwards
+            lean = math.radians(38)
+            return (s * (x * .93 + math.sin(lean) * v + math.cos(lean) * w), y0 + h - .02 + math.cos(lean) * v - math.sin(lean) * w, u)
+        def slab(u0, u1, v0, v1, w0, w1, cls, col, bev=.006, pan=0.0):
+            m.hull([q(u, v, w) for u in (u0, u1) for v in (v0, v1) for w in (w0, w1)], cls, col, bev, pan)
+        L, H = z * .86, .46
+        m.hull([q(u, v, w) for w in (0, .055) for u, v in ((-L, .02), (L, .02), (L, H - .10), (L - .10, H), (-L + .10, H), (-L, H - .10))], "paint", W, .010)
+        # Inner side: frame and ribs of bare steel round dark panels.
+        slab(-L + .05, L - .05, .06, H - .05, -.010, .004, "metal", (.34, .34, .33), .003)
+        for u in (-L + .04, -L / 3, L / 3, L - .04):
+            slab(u - .020, u + .020, .04, H - .06, -.030, .0, "metal", STEEL, .005)
+        for v in (.05, H - .05):
+            slab(-L + .06, L - .06, v - .018, v + .018, -.030, .0, "metal", STEEL, .005)
+        for u in (-L + .08, L - .24):
+            slab(u, u + .16, .05, H - .05, .052, .064, "hazard", (1, 1, 1), .003)
+        for u in (-L * .5, L * .5):
+            m.cyl(q(u, .10, -.05), (s * x * .80, y0 + h - .03, u), .022, None, 8, "metal", STEEL, .003)
+            m.ball(q(u, .10, -.05), .034, "metal", GUN, 1)
+            m.tube([q(u - .05, H * .55, .055), q(u - .05, H * .55, .10), q(u + .05, H * .55, .10), q(u + .05, H * .55, .055)], .012, 6, "metal", GUN)
+    for s in (-1, 1):
+        m.box((s * .16, y0 + h - .01, -z * .90), (.07, .07, .12), "metal", (.38, .38, .33), .010)
+        m.box((s * .20, y0 + h * .72, z + .004), (.045, .13, .030), "metal", GUN, .006)
+    m.box((0, y0 + h * .36, z + .004), (.30, .16, .02), "paint", shade(W, .9), .006, .014)
+    # Feet.
+    for px, pz, dx, dz in ((x, .28, 1, 0), (x, -.28, 1, 0), (-x, .28, -1, 0), (-x, -.28, -1, 0), (.20, z, 0, 1), (-.20, z, 0, 1), (.20, -z, 0, -1), (-.20, -z, 0, -1)):
+        side = Vector((abs(dz), 0, abs(dx)))
+        out = Vector((dx, 0, dz))
+        at = Vector((px, 0, pz))
+        m.hull([at + side * a + out * b + Vector((0, v, 0)) for a in (-.065, .065) for b in (-.02, .14) for v in (0, .03)], "metal", GUN, .005)
+        for e in (-.045, .045):
+            m.hull([at + side * (e + d) + out * b + Vector((0, v, 0)) for d in (-.010, .010) for b, v in ((-.01, .02), (.12, .02), (.035, .24), (-.01, .24))], "metal", (.38, .34, .30), .003)
+        m.bolts([at + out * .10 + Vector((0, .032, 0))], .016)
+    return m

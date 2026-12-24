@@ -1,4 +1,4 @@
-﻿extends SceneTree
+extends SceneTree
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -97,7 +97,7 @@ func run() -> void:
 		assert(count_nodes(fx) == before3)
 		# 3b: hits, deaths, scorch decals, damage numbers
 		assert(fx.blast_pool.size() == fx.MAX_BLASTS and fx.hit_pool.size() == fx.MAX_HIT_SPARKS)
-		assert(fx.scorch_pool.size() == ArenaFloor.RESERVED_SCORCH_DECALS and ArenaFloor.RESERVED_SCORCH_DECALS <= 8)
+		assert(fx.scorch_pool.size() == CombatEffects3D.SCORCH_MARKS)
 		assert(fx.label_pool.size() == fx.PC_LABELS)
 		var before4 := count_nodes(fx)
 		var max_blast_seen := 0

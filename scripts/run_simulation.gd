@@ -178,9 +178,10 @@ static func process_deaths(game) -> void:
 	EnemyTraits.detonate(game)
 	for enemy in game.enemies:
 		if enemy.hp <= 0:
-			game.crystals.append(enemy.pos)
+			game.motes.drop(enemy.pos, enemy.kind == CameraFeedback.KIND_BRUTE, enemy.get("elite", false))
 			if enemy.get("elite", false):
 				game.crates.append(enemy.pos)
+				game.nuke.elite_died(enemy.pos)
 				game.spark(enemy.pos, Color("c65cff"), 24)
 			game.kills += 1
 			game.spark(enemy.pos, game.PINK, 16)

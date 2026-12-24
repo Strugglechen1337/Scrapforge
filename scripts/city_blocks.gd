@@ -1,12 +1,13 @@
 class_name CityBlocks
 extends RefCounted
-## The last houses of the ruined city as part of the 2D simulation (50 units = 1 metre).
+## What the mech can run over, as part of the 2D simulation (50 units = 1 metre): the last houses of the
+## ruined city, containers and wagons in the freight yard, crates and machines in the hall.
 ## The mech tramples them. The swarm has to walk around them, a charging rammer or a boss does not.
 
 ## Must match ruins_ground.gdshader (metres).
 const BLOCK := Vector2(12.0, 10.0)
 const ROAD := 1.9
-## Footprints in metres, must match tools/blender/concept/houses.py.
+## Footprints in metres, must match tools/blender/concept/houses.py and grounds.py.
 const TYPES := {
 	"house_a": Vector2(2.7, 2.7),
 	"house_b": Vector2(3.6, 2.7),
@@ -15,7 +16,26 @@ const TYPES := {
 	"house_e": Vector2(1.8, 2.7),
 	"car_a": Vector2(1.15, 0.54),
 	"car_b": Vector2(1.15, 0.54),
+	"cont_a": Vector2(2.5, 2.2),
+	"cont_b": Vector2(2.5, 1.06),
+	"cont_c": Vector2(2.5, 1.06),
+	"cont_d": Vector2(2.5, 3.3),
+	"wagon": Vector2(4.5, 1.1),
+	"wagon_load": Vector2(4.5, 1.1),
+	"crane": Vector2(4.5, 3.8),
+	"crates": Vector2(1.45, 1.4),
+	"forklift": Vector2(1.5, 0.66),
+	"lamp": Vector2(0.4, 0.4),
+	"cases_a": Vector2(2.05, 1.35),
+	"cases_b": Vector2(1.6, 1.1),
+	"generator": Vector2(1.5, 1.95),
+	"stand": Vector2(2.5, 2.0),
+	"robot_arm": Vector2(0.85, 1.9),
+	"gripper": Vector2(3.5, 0.95),
+	"desk": Vector2(2.0, 0.6),
 }
+## These burst without slowing the mech down.
+const SMALL := ["car_a", "car_b", "crates", "forklift", "lamp", "cases_b", "desk"]
 const HOUSES := ["house_a", "house_b", "house_c", "house_d", "house_e"]
 const CARS := 24
 const GAP := 0.8
@@ -51,12 +71,15 @@ func clear() -> void:
 	slow_left = 0.0
 
 
-func build(seed_value: int) -> void:
+func build(seed_value: int, site := "ruins") -> void:
 	clear()
 	grid.resize(GRID.x * GRID.y)
 	grid.fill(-1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
+	if site != "ruins":
+		SiteLayouts.fill(self, site, rng)
+		return
 	for bx in range(-3, 3):
 		for bz in range(-2, 2):
 			var middle := Vector2((bx + 0.5) * BLOCK.x, (bz + 0.5) * BLOCK.y)
@@ -64,37 +87,44 @@ func build(seed_value: int) -> void:
 			for _try in 16:
 				var type: String = HOUSES[rng.randi() % HOUSES.size()]
 				var quarter := rng.randi() % 4
-				var half := _half(type, quarter)
+				var half := half_of(type, quarter)
 				var room := inner - half
 				if room.x < 0.0 or room.y < 0.0:
 					continue
-				_place(type, quarter, middle + Vector2(rng.randf_range(-room.x, room.x), rng.randf_range(-room.y, room.y)), half)
+				place(type, quarter, middle + Vector2(rng.randf_range(-room.x, room.x), rng.randf_range(-room.y, room.y)))
 	for _car in CARS:
 		var on_x := rng.randf() < 0.5
 		var lane := (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(0.7, 1.35)
 		var at := Vector2(rng.randf_range(-34, 34), rng.randi_range(-2, 2) * BLOCK.y + lane) if on_x else Vector2(rng.randi_range(-2, 2) * BLOCK.x + lane, rng.randf_range(-22, 22))
 		var turned := (0 if on_x else 1) + (2 if lane > 0.0 else 0)
 		var type := "car_a" if rng.randf() < 0.6 else "car_b"
-		_place(type, turned, at, _half(type, turned))
+		place(type, turned, at)
 
 
-static func _half(type: String, quarter: int) -> Vector2:
+static func half_of(type: String, quarter: int) -> Vector2:
 	var size: Vector2 = TYPES[type]
 	return (Vector2(size.y, size.x) if quarter % 2 == 1 else size) * 0.5
 
 
-func _place(type: String, quarter: int, metres: Vector2, half: Vector2) -> void:
+func count(type: String) -> int:
+	return houses.reduce(func(sum: int, house: Dictionary) -> int: return sum + int(house.type == type), 0)
+
+
+## Puts something down if there is room. Returns whether it stands.
+func place(type: String, quarter: int, metres: Vector2) -> bool:
+	var half := half_of(type, quarter)
 	if absf(metres.x) < START_CLEAR + half.x and absf(metres.y) < START_CLEAR + half.y:
-		return
+		return false
 	if absf(metres.x) + half.x > 35.0 or absf(metres.y) + half.y > 23.0:
-		return
+		return false
 	var mine := Rect2(metres - half, half * 2.0).grow(GAP)
 	for other in houses:
 		if mine.intersects(other.rect_m):
-			return
+			return false
 	var id := houses.size()
 	houses.append({"type": type, "quarter": quarter, "pos": metres * 50.0, "half": half * 50.0, "rect_m": Rect2(metres - half, half * 2.0), "standing": true, "hit": Vector2.ZERO})
 	_mark(id, id)
+	return true
 
 
 func _mark(id: int, value: int) -> void:
@@ -181,20 +211,20 @@ func collapse(game, id: int, from: Vector2, by_player: bool) -> void:
 		if houses[other].standing and ((houses[other].pos - house.pos).abs() - houses[other].half - house.half).max(Vector2.ZERO).length() < 2.0 * (SKIN + CELL):
 			_mark(other, other)
 	fallen.append(id)
-	var is_car: bool = house.type.begins_with("car")
+	var is_small: bool = house.type in SMALL
 	for enemy: Dictionary in game.enemies:
 		if gap_to(house, enemy.pos) < CRUSH_RADIUS and enemy.kind not in CameraFeedback.BOSS_KINDS:
-			enemy.hp -= CRUSH_DAMAGE * (0.5 if is_car else 1.0)
+			enemy.hp -= CRUSH_DAMAGE * (0.5 if is_small else 1.0)
 			enemy.flash = 0.14
 			SwarmPhysics.knock(enemy, enemy.pos - house.pos, 190.0)
-	game.play_sfx(&"explosion" if is_car else &"crumble", house.pos)
+	game.play_sfx(&"explosion" if is_small else &"crumble", house.pos)
 	if not by_player:
 		return
 	destroyed += 1
 	# People left something behind.
-	for i in (1 if is_car else 2):
+	for i in (1 if is_small else 2):
 		game.crystals.append(house.pos + Vector2.from_angle(id * 2.4 + i * PI) * 24.0)
-	if not is_car:
+	if not is_small:
 		WeaponLogic.drop_kit(game, house.pos, 0.10)
 		slow_left = SLOW_TIME
 		game.feedback("house")
