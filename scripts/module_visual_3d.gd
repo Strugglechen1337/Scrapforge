@@ -137,6 +137,36 @@ func build(id: String, level: int, gear: Dictionary) -> void:
 			if level >= 5:
 				primary_part.position.x = 0.17
 				add_comic("siege_mortar", "aux", 0.82, Vector3(-0.25, 0.16, 0.02))
+		"cryo":
+			primary_part = add_comic("cryo", id, grown)
+			if level >= 4:
+				add_comic("cryo", "aux", 0.6, Vector3(0.17, -0.05, 0.03))
+		"disc":
+			primary_part = add_comic("disc_launcher", id, grown * 0.92)
+			if level >= 5:
+				add_comic("disc_launcher", "aux", 0.6, Vector3(0.0, 0.19, 0.04))
+		"tesla":
+			primary_part = add_comic("tesla_coil", id, grown * 0.95, Vector3(0.30, 0.24, 0.02))
+			if level >= 4:
+				add_comic("tesla_coil", "aux", 0.62, Vector3(-0.34, 0.26, 0.02))
+		"mines":
+			primary_part = add_comic("mine_rack", id, grown * 0.95, Vector3(0, 0.02, 0.36))
+		"battery":
+			primary_part = add_comic("battery", id, 0.95 * grown, Vector3(0, -0.20, 0.14))
+			primary_part.rotation.y = PI
+			if level >= 4:
+				var second := add_comic("battery", "aux", 0.6, Vector3(0, -0.42, 0.12))
+				second.rotation.y = PI
+		"repair":
+			primary_part = add_comic("repair_unit", id, 0.85 * grown, Vector3(-0.36, 0.20, 0.10))
+			primary_part.rotation.y = PI
+		"breaker":
+			primary_part = add_comic("breaker", id, 0.85 * grown, Vector3(0.36, -0.10, 0.10))
+			primary_part.rotation.y = PI
+		"spikes":
+			primary_part = add_comic("spikes", id, 1.05 * grown, Vector3(0, 0.20, -0.02))
+			if level >= 3:
+				add_comic("spikes", "aux", 0.7, Vector3(0, -0.12, -0.02))
 		# Sensors and the radar share the head: one sits a little to the right, one to the left.
 		"sensor":
 			primary_part = add_comic("sensor", id, 0.88 * grown, Vector3(-0.10, 0.06, -0.02))
@@ -209,6 +239,9 @@ func build(id: String, level: int, gear: Dictionary) -> void:
 		"autocannon": Vector3(0.0, 0.0, -0.74),
 		"railgun": Vector3(0.0, 0.0, -0.74),
 		"mortar": Vector3(0.0, 0.46, -0.20),
+		"tesla": Vector3(0.0, 0.66, 0.0),
+		"cryo": Vector3(0.0, 0.0, -0.60),
+		"disc": Vector3(0.0, 0.0, -0.46),
 	}
 	if muzzle_offsets.has(id):
 		muzzle_marker = Marker3D.new()
@@ -252,6 +285,8 @@ func _process(delta: float) -> void:
 				primary_part.position.z = fire_recoil * 0.09
 				var pulse := 1.0 + glow_level * 0.06
 				primary_part.scale = Vector3.ONE * pulse * grown
+			"disc", "buzzstorm":
+				primary_part.position.z = fire_recoil * 0.12
 			"autocannon", "titan_cannon":
 				primary_part.position.z = fire_recoil * 0.14
 			"railgun", "gauss":

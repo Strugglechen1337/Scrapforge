@@ -41,6 +41,16 @@ const UPGRADES := {
 	},
 }
 
+## What the laboratory works on. More expensive, for scrap that is left over.
+const LAB_IDS := ["plates", "nanobots", "hunter", "analysis", "reserve"]
+const LAB := {
+	"plates": {"title": "VERBUNDPLATTEN", "desc": "-2 % erlittener Schaden pro Stufe", "max_level": 5, "base_cost": 60, "step_cost": 50},
+	"nanobots": {"title": "NANOBOTS", "desc": "+0,12 Hülle pro Sekunde und Stufe", "max_level": 5, "base_cost": 60, "step_cost": 50},
+	"hunter": {"title": "BOSSJÄGER", "desc": "+6 % Schaden gegen Bosse pro Stufe", "max_level": 5, "base_cost": 60, "step_cost": 50},
+	"analysis": {"title": "KAMPFANALYSE", "desc": "+5 % Erfahrung pro Stufe", "max_level": 5, "base_cost": 70, "step_cost": 55},
+	"reserve": {"title": "ERSATZTEILLAGER", "desc": "1× mehr neu würfeln pro Stufe", "max_level": 3, "base_cost": 90, "step_cost": 90},
+}
+
 ## Stages of the base. "cost" and "bosses" are what the step to this stage takes.
 const BASE := [
 	{},
@@ -51,12 +61,16 @@ const BASE := [
 const BASE_MAX := 3
 
 var base_stage := 1
+## Index into Difficulty.LEVELS.
+var difficulty := 0
 var scrap: int = 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
 var selected_arena: String = "ruins"
 ## What the player sits in right now, if it is not the mech from the hangar. Never saved.
 var worn := ""
+## Extra share of damage from the modules of the current run. Never saved.
+var boost := 0.0
 var selected_pilot := "rex"
 ## Outfit per pilot.
 var outfits := {}
@@ -182,6 +196,20 @@ func extend_base() -> bool:
 	return true
 
 
+## Short form for the button of a locked mech, with how far the player is.
+func unlock_progress(id: String) -> String:
+	match id:
+		"vanguard":
+			return "%d/50 ABSCHÜSSE" % mini(50, int(stats["total_kills"]))
+		"bastion_mech":
+			return "1 EVOLUTION"
+		"assault":
+			return "BASIS STUFE 2"
+		"artillery":
+			return "BASIS STUFE 3"
+	return ""
+
+
 ## How a locked mech is won.
 static func unlock_hint(id: String) -> String:
 	match id:
@@ -240,15 +268,19 @@ func level(id: String) -> int:
 	return int(levels.get(id, 0))
 
 
+static func upgrade_info(id: String) -> Dictionary:
+	return UPGRADES.get(id, LAB.get(id, {}))
+
+
 func cost(id: String) -> int:
-	var cfg: Dictionary = UPGRADES.get(id, {})
+	var cfg := upgrade_info(id)
 	if cfg.is_empty():
 		return 0
 	return int(cfg["base_cost"]) + level(id) * int(cfg["step_cost"])
 
 
 func can_buy(id: String) -> bool:
-	var cfg: Dictionary = UPGRADES.get(id, {})
+	var cfg := upgrade_info(id)
 	if cfg.is_empty():
 		return false
 	if level(id) >= int(cfg["max_level"]):
@@ -264,10 +296,10 @@ func buy(id: String) -> bool:
 	return true
 
 
-func reset_upgrades() -> int:
+func reset_upgrades(ids := UPGRADE_IDS) -> int:
 	var refunded := 0
-	for id: String in UPGRADE_IDS:
-		var cfg: Dictionary = UPGRADES[id]
+	for id: String in ids:
+		var cfg := upgrade_info(id)
 		var lv := level(id)
 		for i in range(lv):
 			refunded += int(cfg["base_cost"]) + i * int(cfg["step_cost"])
@@ -305,7 +337,7 @@ func max_hp_bonus() -> float:
 
 func damage_multiplier() -> float:
 	var own := pilot_level("aim") * 0.08 if worn == "pilot" else 0.0
-	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage") + own) * ChassisCatalog.factor(body(), "damage") * Mutations.factor(mutations, "damage")
+	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage") + own) * ChassisCatalog.factor(body(), "damage") * Mutations.factor(mutations, "damage") * (1.0 + boost)
 
 
 func speed_multiplier() -> float:
@@ -313,7 +345,11 @@ func speed_multiplier() -> float:
 
 
 func scrap_multiplier() -> float:
-	return 1.0 + float(level("scrap")) * 0.20 + perk("scrap") + Mutations.scrap_bonus(mutations)
+	return 1.0 + float(level("scrap")) * 0.20 + perk("scrap") + Mutations.scrap_bonus(mutations) + Difficulty.LEVELS[difficulty].scrap
+
+
+func xp_bonus() -> float:
+	return level("analysis") * 0.05
 
 
 func magnet_bonus() -> float:
@@ -324,6 +360,7 @@ func save(path: String = PROGRESS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "scrap", scrap)
 	cfg.set_value("progress", "base", base_stage)
+	cfg.set_value("progress", "difficulty", difficulty)
 	cfg.set_value("progress", "chassis", selected_chassis)
 	cfg.set_value("progress", "arena", selected_arena)
 	cfg.set_value("progress", "pilot", selected_pilot)
@@ -338,7 +375,7 @@ func save(path: String = PROGRESS_PATH) -> void:
 		cfg.set_value("ranks", id, rank_of(id))
 	for k: String in stats:
 		cfg.set_value("stats", k, int(stats[k]))
-	for id: String in UPGRADE_IDS:
+	for id: String in UPGRADE_IDS + LAB_IDS:
 		cfg.set_value("upgrades", id, level(id))
 	cfg.save(path)
 
@@ -349,6 +386,7 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 		return
 	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0)))
 	base_stage = clampi(int(cfg.get_value("progress", "base", 1)), 1, BASE_MAX)
+	difficulty = clampi(int(cfg.get_value("progress", "difficulty", 0)), 0, Difficulty.LEVELS.size() - 1)
 	var loaded_chassis := str(cfg.get_value("progress", "chassis", "colossus"))
 	selected_chassis = loaded_chassis if loaded_chassis in ChassisCatalog.CHASSIS_IDS else "colossus"
 	var loaded_arena := str(cfg.get_value("progress", "arena", "ruins"))
@@ -381,6 +419,6 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	for id: String in ChassisCatalog.CHASSIS_IDS:
 		var credit := mini(10, stats["runs_completed"]) if id == selected_chassis and not cfg.has_section("ranks") else 0
 		ranks[id] = clampi(int(cfg.get_value("ranks", id, credit)), 0, MAX_RANK)
-	for id: String in UPGRADE_IDS:
-		var max_lv := int(UPGRADES[id]["max_level"])
+	for id: String in UPGRADE_IDS + LAB_IDS:
+		var max_lv := int(upgrade_info(id)["max_level"])
 		levels[id] = clampi(int(cfg.get_value("upgrades", id, 0)), 0, max_lv)

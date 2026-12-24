@@ -48,7 +48,8 @@ static func _fire(game, id: String, level: int) -> bool:
 	var reach := ModuleStats.reach(game.state)
 	var way: Vector2 = target.pos - game.player
 	var dir := way.normalized()
-	if way.length() > (RANGE[id] if RANGE.has(id) else ModuleStats.weapon_range(id, level)) * reach + (30.0 if id == "knife" else 0.0):
+	var free: bool = game.manual_aim and id != "knife"
+	if not free and way.length() > (RANGE[id] if RANGE.has(id) else ModuleStats.weapon_range(id, level)) * reach + (30.0 if id == "knife" else 0.0):
 		return false
 	if id in PilotCatalog.GUNS:
 		game.pilot.busy = HOLD.get(id, 0.0)
@@ -114,6 +115,9 @@ static func _arc(game, level: int, target: Dictionary) -> void:
 	var origin: Vector3 = game.world_3d.actor().weapon_muzzle_world("arc_pistol", game.player, dir)
 	game.world_3d.actor().trigger_weapon_fire("arc_pistol", 1.0)
 	game.play_sfx(&"laser", game.player, 1.4)
+	if target.has("empty"):
+		game.world_3d.bolts.strike(origin, Vector3(target.pos.x / 50.0, 0.6, target.pos.y / 50.0))
+		return
 	var next := target
 	for i in ModuleStats.salvo("arc_pistol", level):
 		struck.append(next)

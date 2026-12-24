@@ -231,7 +231,7 @@ static func module_accent(id: String) -> Color:
 	if UpgradeState.EVOLUTIONS.has(id) or id == "laser":
 		return Color("c65cff")
 	match id:
-		"plasma", "shield", "thruster", "radar", "drone", "magnet", "cooldown", "railgun":
+		"plasma", "shield", "thruster", "radar", "drone", "magnet", "cooldown", "railgun", "tesla", "cryo", "battery", "repair":
 			return CYAN
 		_:
 			return ORANGE
@@ -332,11 +332,13 @@ class Glyph extends Control:
 
 ## Five slanted ticks for a module level; `next` highlights the level about to be gained.
 class LevelPips extends Control:
+	var count := 5
 	var level := 0
 	var next := 0
 	var tint := Color.WHITE
 
-	func _init(current := 0, gained := 0, color := Color.WHITE, min_size := Vector2(48, 5)) -> void:
+	func _init(current := 0, gained := 0, color := Color.WHITE, min_size := Vector2(48, 5), steps := 5) -> void:
+		count = steps
 		level = current
 		next = gained
 		tint = color
@@ -345,10 +347,10 @@ class LevelPips extends Control:
 
 	func _draw() -> void:
 		var gap := 3.0
-		var w := (size.x - gap * 4.0) / 5.0
+		var w := (size.x - gap * (count - 1)) / count
 		var h := custom_minimum_size.y
 		var lean := h * 0.5
-		for i in range(5):
+		for i in range(count):
 			var x := i * (w + gap)
 			var color := tint if i < level else (Color.WHITE if i < next else Color(0.62, 0.74, 0.86, 0.2))
 			draw_colored_polygon(PackedVector2Array([Vector2(x + lean, 0), Vector2(x + w, 0), Vector2(x + w - lean, h), Vector2(x, h)]), color)

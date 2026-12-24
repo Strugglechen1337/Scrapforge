@@ -6,9 +6,15 @@ extends Node3D
 const PUFFS := 14
 const PER_FRAME := 3
 const HOLES := 36
-const CRATERS := 22
+const CRATERS := 48
 const CRATER_TIME := 22.0
 const BURNS := 10
+## The phone renderer shows eight decals per object and no more; the floor needs none of them.
+const PHONE_HOLES := 6
+const PHONE_BURNS := 2
+## Marks that are about to be used again fade first. This many at a time, this much faster.
+const FADE_AHEAD := 0.25
+const FADE_FAST := 1.6
 ## Further from the view than this (metres) nothing is shown.
 const VIEW := 17.0
 const STONE := Color(0.62, 0.55, 0.46)
@@ -65,11 +71,11 @@ func _ready() -> void:
 			holder.add_child(system)
 			system.restart()
 		puffs.append({"node": holder, "systems": systems, "life": 0.0})
-	for i in HOLES:
+	for i in (PHONE_HOLES if Mark3D.needed() else HOLES):
 		holes.append({"node": _decal(hole_texture, CityRuins3D.WALL_LAYER), "house": -1})
 	for i in CRATERS:
 		craters.append({"node": _decal(crater_texture, CombatEffects3D.FLOOR_LAYER), "life": 0.0})
-	for i in BURNS:
+	for i in (PHONE_BURNS if Mark3D.needed() else BURNS):
 		burns.append({"node": _decal(load("res://assets/arena/soot.png"), CityRuins3D.WALL_LAYER), "house": -1})
 
 
@@ -99,12 +105,17 @@ static func _system(proc: ParticleProcessMaterial, mesh: Mesh, amount: int, life
 	return system
 
 
-func _decal(texture: Texture2D, layer: int) -> Decal:
-	var decal := Decal.new()
-	decal.texture_albedo = texture
-	decal.cull_mask = layer
-	decal.upper_fade = 0.1
-	decal.lower_fade = 0.1
+func _decal(texture: Texture2D, layer: int) -> Node3D:
+	var decal: Node3D
+	if layer == CombatEffects3D.FLOOR_LAYER:
+		decal = Mark3D.floor_mark(texture, layer)
+	else:
+		decal = Decal.new()
+		decal.texture_albedo = texture
+		decal.cull_mask = layer
+	if decal is Decal:
+		decal.upper_fade = 0.1
+		decal.lower_fade = 0.1
 	decal.visible = false
 	add_child(decal)
 	return decal
@@ -174,13 +185,15 @@ func wall(house: int, at: Vector2, normal: Vector2, y: float, size := 1.0) -> vo
 	var spot := Vector3(at.x / 50.0, clampf(y, 0.25, 2.1) + randf_range(-0.16, 0.16), at.y / 50.0) + Vector3(-out.z, 0, out.x) * randf_range(-0.12, 0.12)
 	_burst(spot + out * 0.08, out + Vector3(0, 0.45, 0), 0.85 * size)
 	var slot := holes[next_hole]
+	if _in_use(slot):
+		return
 	next_hole = (next_hole + 1) % holes.size()
 	slot.house = house
 	_place(slot.node, spot, out, randf_range(0.34, 0.52) * size, 0.7)
 
 
 ## The decal looks along -out into the surface.
-func _place(decal: Decal, at: Vector3, out: Vector3, width: float, depth: float) -> void:
+func _place(decal: Node3D, at: Vector3, out: Vector3, width: float, depth: float) -> void:
 	decal.position = at
 	decal.quaternion = Quaternion(Vector3.UP, out) if out.y > -0.99 else Quaternion.IDENTITY
 	decal.rotate_object_local(Vector3.UP, randf() * TAU)
@@ -197,6 +210,19 @@ func ground(at: Vector2, dir: Vector2) -> void:
 	_dent(at, randf_range(0.30, 0.46))
 
 
+## A mark that still shows never jumps to another place, that looks like flicker.
+static func _in_use(slot: Dictionary) -> bool:
+	return slot.node.visible and slot.node.modulate.a > 0.12
+
+
+## The oldest marks make room for the next ones in good time.
+static func _make_room(slots: Array[Dictionary], next: int, delta: float) -> void:
+	for i in maxi(1, int(slots.size() * FADE_AHEAD)):
+		var slot := slots[(next + i) % slots.size()]
+		if slot.node.visible:
+			slot.node.modulate.a = move_toward(slot.node.modulate.a, 0.0, delta * FADE_FAST)
+
+
 ## Rockets, shells and plasma leave a crater.
 func crater(at: Vector2, radius: float) -> void:
 	if _far(at):
@@ -207,6 +233,8 @@ func crater(at: Vector2, radius: float) -> void:
 
 func _dent(at: Vector2, width: float) -> void:
 	var slot := craters[next_crater]
+	if _in_use(slot):
+		return
 	next_crater = (next_crater + 1) % craters.size()
 	slot.life = CRATER_TIME
 	_place(slot.node, Vector3(at.x / 50.0, 0.0, at.y / 50.0), Vector3.UP, width, 0.5)
@@ -223,6 +251,8 @@ func burn(house: Dictionary, from: Vector2, radius: float) -> void:
 		if slot.house == id and slot.node.position.distance_to(Vector3(spot[0].x / 50.0, 0.8, spot[0].y / 50.0)) < 0.8:
 			return
 	var slot := burns[next_burn]
+	if _in_use(slot):
+		return
 	next_burn = (next_burn + 1) % burns.size()
 	slot.house = id
 	_place(slot.node, Vector3(spot[0].x / 50.0, 0.8, spot[0].y / 50.0), out, clampf(radius / 28.0, 1.5, 3.2), 0.9)
@@ -248,6 +278,9 @@ func update(value: CityBlocks, middle: Vector2, delta: float) -> void:
 		clear()
 	for slot in puffs:
 		slot.life = maxf(0.0, slot.life - delta)
+	_make_room(holes, next_hole, delta)
+	_make_room(craters, next_crater, delta)
+	_make_room(burns, next_burn, delta)
 	for slot in holes + burns:
 		if slot.house >= 0 and not city.houses[slot.house].standing:
 			slot.house = -1
@@ -255,6 +288,6 @@ func update(value: CityBlocks, middle: Vector2, delta: float) -> void:
 	for slot in craters:
 		if slot.life > 0.0:
 			slot.life -= delta
-			slot.node.modulate.a = clampf(slot.life / 4.0, 0.0, 1.0)
+			slot.node.modulate.a = minf(slot.node.modulate.a, clampf(slot.life / 4.0, 0.0, 1.0))
 			if slot.life <= 0.0:
 				slot.node.visible = false

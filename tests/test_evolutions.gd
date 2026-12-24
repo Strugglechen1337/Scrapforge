@@ -5,7 +5,7 @@ func _initialize() -> void:
 
 func run_tests() -> void:
 	# 1. All evolution recipes exist, have valid definitions, and evolve cleanly.
-	assert(UpgradeState.EVOLUTIONS.size() == 11)
+	assert(UpgradeState.EVOLUTIONS.size() == 15)
 	for evo_id: String in UpgradeState.EVOLUTIONS:
 		var definition := load("res://data/" + evo_id + ".tres")
 		assert(definition != null and definition.values.size() == 5)

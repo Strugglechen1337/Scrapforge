@@ -3,6 +3,7 @@ import os
 import random
 import struct
 import subprocess
+import sys
 import wave
 
 SAMPLE_RATE = 44100
@@ -345,7 +346,70 @@ def synth_nuke() -> list[float]:
     return out
 
 
+def synth_zap() -> list[float]:
+    """Discharge of the coil: a dry crack and a torn mains hum."""
+    rng = random.Random(911)
+    out, held = [], 0.0
+    for i in range(int(SAMPLE_RATE * 0.34)):
+        t = i / SAMPLE_RATE
+        if i % 9 == 0:
+            held = rng.uniform(-1.0, 1.0)
+        crack = rng.uniform(-1.0, 1.0) * math.exp(-t * 95.0) * 1.3
+        buzz = math.copysign(1.0, math.sin(2.0 * math.pi * (118.0 + 30.0 * math.sin(t * 160.0)) * t))
+        gate = 1.0 if math.sin(2.0 * math.pi * 41.0 * t + 2.0 * math.sin(t * 90.0)) > -0.2 else 0.15
+        out.append(math.tanh((crack + (held * 0.7 + buzz * 0.35) * gate * math.exp(-t * 13.0)) * 1.4))
+    return out
+
+
+def synth_frost() -> list[float]:
+    """One puff of cold gas; many of them overlap into a jet."""
+    rng = random.Random(912)
+    out, lp, prev = [], 0.0, 0.0
+    dur = 0.36
+    for i in range(int(SAMPLE_RATE * dur)):
+        t = i / SAMPLE_RATE
+        white = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.55 + white * 0.45
+        high = lp - prev
+        prev = lp
+        shape = math.sin(math.pi * min(1.0, t / dur)) ** 0.7
+        out.append((high * 1.2 + lp * 0.25 + math.sin(2.0 * math.pi * 2650.0 * t) * 0.03) * shape)
+    return out
+
+
+def synth_mine() -> list[float]:
+    """A mine drops from the rack: metal clack, then the arming beep."""
+    rng = random.Random(913)
+    out = []
+    for i in range(int(SAMPLE_RATE * 0.30)):
+        t = i / SAMPLE_RATE
+        clack = (rng.uniform(-1.0, 1.0) * 0.6 + math.sin(2.0 * math.pi * 410.0 * t) + 0.5 * math.sin(2.0 * math.pi * 1130.0 * t)) * math.exp(-t * 60.0)
+        beep = math.sin(2.0 * math.pi * 1480.0 * t) * 0.35 * (1.0 if 0.15 < t < 0.23 else 0.0)
+        out.append(clack + beep)
+    return out
+
+
+def synth_disc() -> list[float]:
+    """The launcher kicks and the blade sings away."""
+    rng = random.Random(914)
+    out, phase = [], 0.0
+    for i in range(int(SAMPLE_RATE * 0.46)):
+        t = i / SAMPLE_RATE
+        phase += (980.0 - 520.0 * t) / SAMPLE_RATE
+        kick = math.sin(2.0 * math.pi * (70.0 + 120.0 * math.exp(-t * 45.0)) * t) * math.exp(-t * 24.0) * 1.2
+        sing = (math.sin(2.0 * math.pi * phase) + 0.6 * math.sin(2.0 * math.pi * phase * 1.51)) * (0.6 + 0.4 * math.sin(2.0 * math.pi * 33.0 * t)) * math.exp(-t * 7.0) * 0.45
+        out.append(math.tanh((kick + sing + rng.uniform(-1.0, 1.0) * math.exp(-t * 80.0) * 0.7) * 1.3))
+    return out
+
+
+NEWER = {"zap": synth_zap, "frost": synth_frost, "mine": synth_mine, "disc": synth_disc}
+
+
 def main() -> None:
+    for name, make in NEWER.items():
+        write_ogg(name, make())
+    if "newer" in sys.argv:
+        return
     write_ogg("minigun_0", synth_minigun(101, 108.0))
     write_ogg("minigun_1", synth_minigun(102, 102.0))
     for i, hz in enumerate((830.0, 960.0, 720.0)):
@@ -368,7 +432,7 @@ def main() -> None:
     write_ogg("railgun", synth_railgun())
     write_ogg("mortar", synth_mortar())
     write_ogg("nuke", synth_nuke())
-    print("Generated 24 SFX OGG files in", OUT_DIR)
+    print("Generated 28 SFX OGG files in", OUT_DIR)
 
 
 if __name__ == "__main__":

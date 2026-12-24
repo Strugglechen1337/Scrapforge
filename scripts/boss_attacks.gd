@@ -14,6 +14,9 @@ const NAMES := {
 	HELLBRINGER: "HELLBRINGER", IRON_SWARM: "IRON SWARM",
 }
 
+## How many come to help when a layer of armour is gone.
+const GUARD := 10
+
 const JUMP_RADIUS := 100.0
 const JUMP_TIME := 1.1
 
@@ -73,6 +76,16 @@ static func _step_stages(game, boss: Dictionary, delta: float) -> void:
 	if (lost == 0 and health < 0.70) or (lost == 1 and health < 0.35):
 		boss["stage_lost"] = lost + 1
 		_slam(game, boss.pos, 1)
+		SwarmPhysics.knock_area(game.enemies, boss.pos, 260.0, 380.0)
+		_call_guard(game, boss)
+
+
+## Every lost layer of armour calls a ring of brutes and one elite.
+static func _call_guard(game, boss: Dictionary) -> void:
+	for i in GUARD:
+		var kind := CameraFeedback.KIND_BRUTE if i % 2 == 0 else 0
+		var spot: Vector2 = boss.pos + Vector2.from_angle(TAU * i / GUARD) * 190.0
+		game.reinforcements.append(RunSimulation.toughen(game, RunSimulation.make_enemy(kind, spot, i == 0)))
 
 
 static func _slam(game, at: Vector2, size: int) -> void:

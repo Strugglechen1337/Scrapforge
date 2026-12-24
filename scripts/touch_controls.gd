@@ -12,6 +12,10 @@ var shown := phone()
 var active_id := -1
 var origin := Vector2.ZERO
 var direction := Vector2.ZERO
+## Second thumb, only while the player aims by hand.
+var aim_id := -1
+var aim_origin := Vector2.ZERO
+var aim := Vector2.ZERO
 
 static func phone() -> bool:
 	return simulate_phone or OS.has_feature("mobile")
@@ -59,6 +63,13 @@ func rest_center() -> Vector2:
 	var safe := safe_rect()
 	return Vector2(safe.position.x + RADIUS + 56.0, safe.end.y - RADIUS - 150.0)
 
+## The stick for aiming waits above the dash button.
+func aim_center() -> Vector2:
+	return dash_center() + Vector2(-RADIUS * 0.4, -DASH_RADIUS - RADIUS - 44.0)
+
+func aims() -> bool:
+	return game != null and "manual_aim" in game and game.manual_aim
+
 func show_buttons(value: bool) -> void:
 	if shown == value: return
 	shown = value
@@ -66,6 +77,8 @@ func show_buttons(value: bool) -> void:
 
 func cancel() -> void:
 	active_id = -1
+	aim_id = -1
+	aim = Vector2.ZERO
 	set_direction(Vector2.ZERO)
 
 func _input(event: InputEvent) -> void:
@@ -77,7 +90,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch and event.pressed: show_buttons(true)
 	if not game or game.mode != "playing" or (game.updater and is_instance_valid(game.updater.overlay)):
-		if active_id != -1: cancel()
+		if active_id != -1 or aim_id != -1: cancel()
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and "pilot" in game and game.pilot.falling():
@@ -90,22 +103,32 @@ func _input(event: InputEvent) -> void:
 			var safe := safe_rect()
 			origin = event.position.clamp(safe.position + Vector2.ONE * RADIUS, safe.end - Vector2.ONE * RADIUS)
 			set_direction(Vector2.ZERO)
-		elif not event.pressed and event.index == active_id: cancel()
+		elif event.pressed and aims() and aim_id == -1 and event.position.x >= size.x * 0.5:
+			aim_id = event.index
+			aim_origin = event.position
+			aim = Vector2.ZERO
+		elif not event.pressed and event.index == active_id:
+			active_id = -1
+			set_direction(Vector2.ZERO)
+		elif not event.pressed and event.index == aim_id:
+			aim_id = -1
+			aim = Vector2.ZERO
 	elif event is InputEventScreenDrag and event.index == active_id:
 		set_direction(direction_for(event.position - origin))
+	elif event is InputEventScreenDrag and event.index == aim_id:
+		aim = direction_for(event.position - aim_origin)
 
 func _process(_delta: float) -> void:
-	if active_id != -1 and game and (game.mode != "playing" or (game.updater and is_instance_valid(game.updater.overlay))): cancel()
+	if (active_id != -1 or aim_id != -1) and game and (game.mode != "playing" or (game.updater and is_instance_valid(game.updater.overlay))): cancel()
 	if shown: queue_redraw()
 
 func _draw() -> void:
 	if not shown or not game or game.mode != "playing" or not "dash" in game: return
-	_draw_stick()
+	_draw_stick(active_id != -1, origin if active_id != -1 else rest_center(), direction)
+	if aims(): _draw_stick(aim_id != -1, aim_origin if aim_id != -1 else aim_center(), aim)
 	_draw_dash()
 
-func _draw_stick() -> void:
-	var held := active_id != -1
-	var center := origin if held else rest_center()
+func _draw_stick(held: bool, center: Vector2, way_of: Vector2) -> void:
 	var strength := 1.0 if held else 0.6
 	draw_circle(center, RADIUS, Color(0.05, 0.045, 0.04, 0.55 * strength), true, -1.0, true)
 	draw_arc(center, RADIUS, 0, TAU, 64, Color(0.02, 0.025, 0.035, 0.8 * strength), 8.0, true)
@@ -115,7 +138,7 @@ func _draw_stick() -> void:
 		var side := way.orthogonal() * 9.0
 		var tip := center + way * (RADIUS - 11.0)
 		draw_colored_polygon(PackedVector2Array([tip, tip - way * 11.0 + side, tip - way * 11.0 - side]), Color("ffc873", 0.85 * strength))
-	var knob := center + (direction * (RADIUS - 28.0) if held else Vector2.ZERO)
+	var knob := center + (way_of * (RADIUS - 28.0) if held else Vector2.ZERO)
 	draw_circle(knob, 32.0, Color(0.02, 0.025, 0.035, 0.8 * strength), true, -1.0, true)
 	draw_circle(knob, 28.0, Color("e8743a", 0.9 * strength), true, -1.0, true)
 	draw_circle(knob - Vector2(0, 3), 21.0, Color("ffb45c", 0.55 * strength), true, -1.0, true)

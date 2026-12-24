@@ -7,7 +7,7 @@ const GAIN := Color("7be06a")
 
 
 static func rerolls(progress: ProgressState) -> int:
-	return REROLLS + int(progress.perk("rerolls"))
+	return REROLLS + int(progress.perk("rerolls")) + progress.level("reserve")
 
 
 static func choose(game, force_show := false) -> void:
@@ -58,7 +58,7 @@ static func choose(game, force_show := false) -> void:
 		game.upgrade_cards[0].grab_focus()
 
 
-## Random order in which parts of a build already started come up more often. With eighteen
+## Random order in which parts of a build already started come up more often. With twenty-six
 ## modules and three cards a build would otherwise rarely come together before the boss.
 static func _draw_order(state: UpgradeState, candidates: Array) -> Array:
 	var keys := {}
@@ -71,11 +71,11 @@ static func _draw_order(state: UpgradeState, candidates: Array) -> Array:
 
 static func draw_weight(state: UpgradeState, id: String) -> float:
 	if state.level(id) > 0:
-		return 2.2
+		return 3.4
 	for evo_id: String in UpgradeState.EVOLUTIONS:
 		var recipe: Dictionary = UpgradeState.EVOLUTIONS[evo_id]
 		if recipe["support"] == id and state.level(recipe["weapon"]) > 0:
-			return 1.8
+			return 2.6
 	return 1.0
 
 

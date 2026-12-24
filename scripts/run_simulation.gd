@@ -1,7 +1,6 @@
 class_name RunSimulation
 extends RefCounted
 
-## A run ends after this many seconds. Only a boss kill counts as victory.
 ## A run only ends with the pilot dead or the boss beaten. Whoever takes longer than this meets
 ## an ever tougher swarm.
 const PATIENCE := 600.0
@@ -63,8 +62,9 @@ static func threat(game) -> float:
 ## Applies the endless curve and the mutations of the run to a new enemy.
 static func toughen(game, enemy: Dictionary) -> Dictionary:
 	var danger := threat(game)
-	var scale := danger
-	if enemy.kind in CameraFeedback.BOSS_KINDS:
+	var is_boss: bool = enemy.kind in CameraFeedback.BOSS_KINDS
+	var scale := danger * Difficulty.toughness(game, is_boss)
+	if is_boss:
 		scale *= Mutations.factor(game.progress.mutations, "boss_hp")
 	if scale != 1.0:
 		enemy.max_hp = maxi(1, roundi(enemy.max_hp * scale))
@@ -124,7 +124,7 @@ static func spawn_waves(game, delta: float) -> void:
 		var elite_kind := 1 if randi() % 2 == 0 else 2
 		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true)))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
-	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * Mutations.factor(game.progress.mutations, "spawns"))
+	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
 	for w in range(wave_count):
 		var roll := randi() % 100
 		var kind := 0
@@ -163,12 +163,14 @@ static func update_enemies(game, delta: float) -> void:
 	var city: bool = game.city.active()
 	game.swarm_physics.separate(game.enemies, game.player, delta)
 	var touching := 0
+	var spike_level: int = game.state.level("spikes")
+	var spikes: float = game.definitions["spikes"].values[spike_level - 1] * game.progress.damage_multiplier() if spike_level > 0 else 0.0
 	# A pilot is smaller than a mech, a tank larger.
 	var bulk: float = game.pilot.bulk()
 	var body_range := BODY_RANGE * bulk
 	var flying: bool = game.pilot.leap > 0.0
 	for enemy in game.enemies:
-		var walk: float = SwarmPhysics.step(enemy, delta)
+		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta)
 		var diff: Vector2 = game.player - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
@@ -219,6 +221,11 @@ static func update_enemies(game, delta: float) -> void:
 		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
 		if diff.length() < TOUCH_RANGE * bulk and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			touching += 1
+			if spikes > 0.0:
+				enemy.hp -= spikes * delta
+				if enemy.flash <= 0.0:
+					enemy.flash = 0.14
+					SwarmPhysics.knock(enemy, -diff, 120.0)
 	if touching > 0:
 		game.weapons.damage(game, delta * TOUCH_DPS * crowd(touching))
 		game.hit_flash = 0.4
@@ -231,8 +238,20 @@ static func crowd(touching: int) -> float:
 	return minf(1.0 + CROWD_SHARE * (touching - 1), CROWD_MAX) if touching > 0 else 0.0
 
 
+## Adds the bonus against bosses and elites to whatever they lost in this frame, no matter how.
+static func break_armor(game) -> void:
+	var bonus := ModuleStats.boss_bonus(game.state, game.progress)
+	if bonus <= 0.0:
+		return
+	for enemy in game.enemies:
+		if enemy.get("elite", false) or enemy.kind in CameraFeedback.BOSS_KINDS:
+			enemy.hp -= maxf(0.0, float(enemy.get("seen_hp", enemy.max_hp)) - enemy.hp) * bonus
+			enemy["seen_hp"] = enemy.hp
+
+
 static func process_deaths(game) -> void:
 	EnemyTraits.detonate(game)
+	break_armor(game)
 	for enemy in game.enemies:
 		if enemy.hp <= 0:
 			game.motes.drop(enemy.pos, enemy.kind == CameraFeedback.KIND_BRUTE, enemy.get("elite", false))

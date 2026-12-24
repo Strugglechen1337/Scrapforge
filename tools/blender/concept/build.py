@@ -1,6 +1,6 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses titans parts loot mechs squad weapons arsenal rounds city grounds hangar camp fort stations noise"""
+Groups: swarm bosses titans parts loot mechs squad weapons arsenal gadgets rounds city grounds hangar camp fort stations noise"""
 import os
 import sys
 
@@ -9,6 +9,7 @@ sys.path.insert(0, HERE)
 import arsenal
 import base
 import enemies
+import gadgets
 import grounds
 import hangar
 import houses
@@ -94,6 +95,9 @@ def main():
     if "arsenal" in groups:
         for name, model in (("autocannon", "autocannon"), ("railgun", "railgun"), ("siege_mortar", "mortar")):
             single(name, getattr(arsenal, model)(), distance=.2, ground=False, strength=.8)
+    if "gadgets" in groups:
+        for name, make in gadgets.ALL.items():
+            single(name, make(), distance=.2, ground=False, strength=.8)
     if "rounds" in groups:
         for name, make in rounds.ALL.items():
             single(name, make(), distance=.15, ground=False, strength=.7)

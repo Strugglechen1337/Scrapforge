@@ -15,6 +15,7 @@ var tank: Tank3D
 var tank_wreck: Tank3D
 var smoke: MechDamage
 var marks: TrackMarks3D
+var gadgets: Gadgets3D
 var bolts: Bolts3D
 var spots: Array[Dictionary] = []
 var zoom := 1.0
@@ -23,6 +24,8 @@ var zoom := 1.0
 func _ready() -> void:
 	marks = TrackMarks3D.new()
 	add_child(marks)
+	gadgets = Gadgets3D.new()
+	add_child(gadgets)
 	bolts = Bolts3D.new()
 	add_child(bolts)
 

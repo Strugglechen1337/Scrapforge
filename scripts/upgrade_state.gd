@@ -8,7 +8,7 @@ var pool: Array = []
 func level(id: String) -> int:
 	return int(levels.get(id, 0))
 
-const ARM_WEAPONS = ["minigun", "laser", "flamethrower", "plasma", "autocannon", "railgun"]
+const ARM_WEAPONS = ["minigun", "laser", "flamethrower", "plasma", "autocannon", "railgun", "cryo", "disc"]
 const EVOLVED_ARM_WEAPONS = {
 	"vulcan": "minigun",
 	"prism_laser": "laser",
@@ -16,6 +16,8 @@ const EVOLVED_ARM_WEAPONS = {
 	"singularity": "plasma",
 	"titan_cannon": "autocannon",
 	"gauss": "railgun",
+	"blizzard": "cryo",
+	"buzzstorm": "disc",
 }
 ## The weapon must be complete, its partner only this far.
 const EVOLUTION_SUPPORT_LEVEL := 3
@@ -31,6 +33,10 @@ const EVOLUTIONS = {
 	"titan_cannon": {"weapon": "autocannon", "support": "armor"},
 	"gauss": {"weapon": "railgun", "support": "radar"},
 	"barrage": {"weapon": "mortar", "support": "sensor"},
+	"storm": {"weapon": "tesla", "support": "battery"},
+	"blizzard": {"weapon": "cryo", "support": "repair"},
+	"minefield": {"weapon": "mines", "support": "breaker"},
+	"buzzstorm": {"weapon": "disc", "support": "spikes"},
 }
 
 

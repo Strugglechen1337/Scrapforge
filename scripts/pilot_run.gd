@@ -18,9 +18,11 @@ const BLAST_DAMAGE := 240.0
 ## Hulls on the map.
 const REACH := 74.0
 const ENTER := 1.0
-const FIRST_HULL := 9.0
-const NEXT_HULL := Vector2(17.0, 27.0)
-const MAX_HULLS := 3
+const FIRST_HULL := 14.0
+const NEXT_HULL := Vector2(34.0, 50.0)
+const MAX_HULLS := 2
+## Tanks are something special: one at a time, and not another one for this many seconds.
+const TANK_REST := 110.0
 const HULL_NEAR := 480.0
 const HULL_FAR := 950.0
 
@@ -37,6 +39,7 @@ var foot := {}
 var wreck := {}
 var hulls: Array[Dictionary] = []
 var next_hull := 0.0
+var tank_rest := 0.0
 var drive := TankDrive.new()
 ## Body kept over the screen between the victory and the endless fight.
 var body := ""
@@ -232,7 +235,8 @@ func update(game, delta: float) -> void:
 
 ## Now and then another hull turns up somewhere in the ruins.
 func _scatter(game, delta: float) -> void:
-	next_hull -= delta * (1.0 if phase == FOOT else 0.5)
+	tank_rest = maxf(0.0, tank_rest - delta)
+	next_hull -= delta * (1.0 if phase == FOOT else 0.35)
 	if next_hull > 0.0:
 		return
 	next_hull = randf_range(NEXT_HULL.x, NEXT_HULL.y) * (1.0 - 0.07 * game.progress.pilot_level("salvage"))
@@ -245,7 +249,10 @@ func _scatter(game, delta: float) -> void:
 		if far.is_empty():
 			return
 		hulls.erase(far)
-	place(game, PilotCatalog.draw_hull(game.progress.pilot_level("salvage") * 2.0))
+	var id := PilotCatalog.draw_hull(game.progress.pilot_level("salvage") * 2.0, -1.0, tank_rest <= 0.0 and phase == FOOT)
+	if PilotCatalog.is_tank(id):
+		tank_rest = TANK_REST
+	place(game, id)
 
 
 func place(game, id: String, at := Vector2.INF) -> Dictionary:

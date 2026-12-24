@@ -55,7 +55,7 @@ func run_tests() -> void:
 	scene.next_boss = BossAttacks.GOLIATH
 	RunSimulation.spawn_boss(scene)
 	assert(scene.enemies.size() == 1 and scene.enemies[0]["kind"] == 5)
-	assert(scene.enemies[0]["max_hp"] == 2600)
+	assert(scene.enemies[0]["max_hp"] == roundi(2600 * Difficulty.toughness(scene, true)))
 
 	# Hangar & Unlocks UI
 	scene.show_hangar()

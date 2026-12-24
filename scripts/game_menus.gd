@@ -173,15 +173,17 @@ static func show_hangar(game) -> void:
 	box.add_child(heading("DEIN HANGAR", 34, Color.WHITE))
 	var focus_controls: Array[Control] = []
 	var for_pilot: bool = game.hangar_tab == "pilot"
+	var for_lab: bool = game.hangar_tab == "lab"
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
-	for tab: Array in [["mech", "MECH"], ["pilot", "PILOT"]]:
+	for tab: Array in [["mech", "MECH"], ["pilot", "PILOT"], ["lab", "LABOR"]]:
 		var is_open: bool = game.hangar_tab == tab[0]
 		var tb := button(game, tab[1], func():
 			game.hangar_tab = tab[0]
 			game.show_hangar()
-		, ScrapUI.CYAN if is_open else ScrapUI.ORANGE, Vector2(152, 44))
+		, ScrapUI.CYAN if is_open else ScrapUI.ORANGE, Vector2(99, 44))
+		_tight(tb)
 		_mark_selected(tb, is_open)
 		tb.set_meta("hangar_tab", tab[0])
 		tabs.add_child(tb)
@@ -215,11 +217,13 @@ static func show_hangar(game) -> void:
 	var ubox := VBoxContainer.new()
 	ubox.add_theme_constant_override("separation", 7)
 	upg_frame.add_child(ubox)
-	ubox.add_child(heading("PILOTENTRAINING" if for_pilot else "DAUERHAFTE UPGRADES", 26, Color.WHITE))
+	ubox.add_child(heading("PILOTENTRAINING" if for_pilot else ("FORSCHUNGSLABOR" if for_lab else "DAUERHAFTE UPGRADES"), 26, Color.WHITE))
 	ubox.add_child(heading("SCHROTT-KONTO: %d" % game.progress.scrap, 15, ScrapUI.CYAN))
 	var rank: int = game.progress.rank
 	if for_pilot:
 		ubox.add_child(heading("GILT FÜR REX UND NOVA", 15, Color("ffc873")))
+	elif for_lab:
+		ubox.add_child(heading("GILT FÜR ALLE MECHS UND PILOTEN", 15, Color("ffc873")))
 	else:
 		ubox.add_child(heading("%s  ·  RANG %d  ·  +%d HÜLLE  ·  +%d %% SCHADEN" % [ChassisCatalog.get_def(game.progress.selected_chassis).title.get_slice(" ", 0), rank, roundi(rank * ProgressState.RANK_HULL), roundi(rank * ProgressState.RANK_DAMAGE * 100.0)], 15, Color("ffc873")))
 
@@ -229,8 +233,8 @@ static func show_hangar(game) -> void:
 	ubox.add_child(usep)
 
 	var any_bought := false
-	for uid: String in (ProgressState.PILOT_UPGRADE_IDS if for_pilot else ProgressState.UPGRADE_IDS):
-		var cfg: Dictionary = (ProgressState.PILOT_UPGRADES if for_pilot else ProgressState.UPGRADES)[uid]
+	for uid: String in (ProgressState.PILOT_UPGRADE_IDS if for_pilot else (ProgressState.LAB_IDS if for_lab else ProgressState.UPGRADE_IDS)):
+		var cfg: Dictionary = ProgressState.PILOT_UPGRADES[uid] if for_pilot else ProgressState.upgrade_info(uid)
 		var lv: int = game.progress.pilot_level(uid) if for_pilot else game.progress.level(uid)
 		var max_lv: int = int(cfg["max_level"])
 		if lv > 0:
@@ -251,7 +255,7 @@ static func show_hangar(game) -> void:
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.custom_minimum_size = Vector2(152, 0)
 		info.add_child(d_lbl)
-		info.add_child(ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6)))
+		info.add_child(ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6), max_lv))
 		hbox.add_child(info)
 		var can_buy: bool = game.progress.can_train(uid) if for_pilot else game.progress.can_buy(uid)
 		var btn_txt := "MAX" if lv >= max_lv else str(game.progress.pilot_cost(uid) if for_pilot else game.progress.cost(uid))
@@ -280,7 +284,7 @@ static func show_hangar(game) -> void:
 	ubox.add_child(uspacer)
 
 	var reset_btn := button(game, "ALLE ZURÜCKSETZEN (100 %)", func():
-		if (game.progress.reset_training() if for_pilot else game.progress.reset_upgrades()) > 0:
+		if (game.progress.reset_training() if for_pilot else game.progress.reset_upgrades(ProgressState.LAB_IDS if for_lab else ProgressState.UPGRADE_IDS)) > 0:
 			game.progress.save()
 			game.play_sfx(&"upgrade")
 			game.show_hangar()
@@ -319,17 +323,18 @@ static func _mech_choice(game, box: VBoxContainer, focus_controls: Array[Control
 		var unlocked: bool = game.progress.is_chassis_unlocked(cid)
 		var is_sel: bool = (game.progress.selected_chassis == cid)
 		var label_txt: String = cdef["title"].split(" ")[0]
-		var cb := button(game, label_txt, func():
+		var cb := button(game, label_txt if unlocked else "%s\n%s" % [label_txt, game.progress.unlock_progress(cid)], func():
 			if unlocked:
 				game.progress.selected_chassis = cid
 				game.progress.save()
 				game.show_hangar()
-		, ScrapUI.CYAN if is_sel else (ScrapUI.ORANGE if unlocked else ScrapUI.BORDER_STEEL), Vector2(99, 36))
-		cb.add_theme_font_size_override("font_size", 14 if label_txt.length() < 10 else 12)
+		, ScrapUI.CYAN if is_sel else (ScrapUI.ORANGE if unlocked else ScrapUI.BORDER_STEEL), Vector2(99, 42))
+		cb.add_theme_font_size_override("font_size", (10 if cid == "vanguard" else 11) if not unlocked else (14 if label_txt.length() < 10 else 12))
 		_tight(cb)
 		_mark_selected(cb, is_sel)
 		cb.clip_text = true
 		cb.disabled = not unlocked
+		cb.add_theme_color_override("font_disabled_color", Color("d8b478"))
 		cb.tooltip_text = "%s\n%s\nRang %d" % [cdef["role"], cdef["desc"], game.progress.rank_of(cid)] if unlocked else "Freischalten: " + ProgressState.unlock_hint(cid)
 		cb.set_meta("chassis_id", cid)
 		chassis_row.add_child(cb)
@@ -616,6 +621,19 @@ static func show_settings(game) -> void:
 		box.add_child(row)
 		focus_controls.append(slider)
 
+	var aim_button := CheckButton.new()
+	aim_button.text = "SELBST ZIELEN (RECHTER STICK)" if TouchControls.phone() else "SELBST ZIELEN (RECHTER STICK / MAUS)"
+	aim_button.button_pressed = game.manual_aim
+	aim_button.custom_minimum_size = Vector2(480, 52)
+	aim_button.set_meta("manual_aim", true)
+	aim_button.toggled.connect(func(v: bool):
+		game.ui_confirmed.emit(aim_button)
+		game.manual_aim = v
+		game.save_settings()
+	)
+	box.add_child(aim_button)
+	focus_controls.append(aim_button)
+
 	var shake_button := CheckButton.new()
 	shake_button.text = "BILDSCHIRMWACKELN UND TREFFERSTOPP"
 	shake_button.button_pressed = game.shake_enabled
@@ -641,19 +659,22 @@ static func show_settings(game) -> void:
 	box.add_child(fullscreen)
 	focus_controls.append(fullscreen)
 
-	if not OS.has_feature("mobile"):
-		var quality_button := OptionButton.new()
-		quality_button.custom_minimum_size = Vector2(480, 48)
-		for label in ["GRAFIK: HOCH", "GRAFIK: MITTEL", "GRAFIK: NIEDRIG"]:
-			quality_button.add_item(label)
-		quality_button.select(["hoch", "mittel", "niedrig"].find(game.graphics_quality))
-		quality_button.item_selected.connect(func(index: int):
-			game.graphics_quality = ["hoch", "mittel", "niedrig"][index]
-			game.world_3d.apply_quality(game.graphics_quality)
-			game.save_settings()
-		)
-		box.add_child(quality_button)
-		focus_controls.append(quality_button)
+	var on_phone := OS.has_feature("mobile")
+	fullscreen.visible = not on_phone
+	if on_phone:
+		focus_controls.erase(fullscreen)
+	var quality_button := OptionButton.new()
+	quality_button.custom_minimum_size = Vector2(480, 48)
+	for label in (["GRAFIK: HOCH", "GRAFIK: OHNE LEUCHTEN", "GRAFIK: OHNE LEUCHTEN UND SCHATTEN"] if on_phone else ["GRAFIK: HOCH", "GRAFIK: MITTEL", "GRAFIK: NIEDRIG"]):
+		quality_button.add_item(label)
+	quality_button.select(["hoch", "mittel", "niedrig"].find(game.graphics_quality))
+	quality_button.item_selected.connect(func(index: int):
+		game.graphics_quality = ["hoch", "mittel", "niedrig"][index]
+		game.world_3d.apply_quality(game.graphics_quality)
+		game.save_settings()
+	)
+	box.add_child(quality_button)
+	focus_controls.append(quality_button)
 
 	var lang_btn := button(game, "SPRACHE: DEUTSCH", func():
 		game.language = "de"

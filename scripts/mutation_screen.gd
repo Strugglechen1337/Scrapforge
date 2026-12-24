@@ -1,6 +1,6 @@
 class_name MutationScreen
 extends RefCounted
-## Between menu and run: which handicaps the player takes on for more scrap.
+## Between menu and run: how hard it gets and which handicaps the player takes on for more scrap.
 
 const CARD := Vector2(278, 222)
 
@@ -14,16 +14,36 @@ static func show(game, focus_on := -1) -> void:
 	shade.color = Color(0.012, 0.016, 0.024, 0.74)
 	game.panel.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var head := ForgeTitle.new("MUTATIONEN", 84, "steel")
-	head.position = Vector2(240, 22)
-	head.size = Vector2(800, 96)
+	var head := ForgeTitle.new("EINSATZ PLANEN", 62, "steel")
+	head.position = Vector2(240, 6)
+	head.size = Vector2(800, 70)
 	game.panel.add_child(head)
 	ScrapUI.anchor_horizontal(head, 0.5)
-	var about: Label = game.heading("Erschwere dir den Einsatz und bring mehr Schrott nach Hause. Bis zu %d zugleich, keine ist auch in Ordnung." % Mutations.MAX_ACTIVE, 19, Color("c9d3dc"), HORIZONTAL_ALIGNMENT_CENTER)
-	about.position = Vector2(140, 122)
+	var about: Label = game.heading("%s  Dazu bis zu %d Mutationen für mehr Schrott." % [Difficulty.of(game).hint, Mutations.MAX_ACTIVE], 18, Color("c9d3dc"), HORIZONTAL_ALIGNMENT_CENTER)
+	about.position = Vector2(140, 130)
 	about.custom_minimum_size = Vector2(1000, 0)
 	game.panel.add_child(about)
 	ScrapUI.anchor_horizontal(about, 0.5)
+
+	var stages := HBoxContainer.new()
+	stages.position = Vector2(330, 78)
+	stages.add_theme_constant_override("separation", 10)
+	game.panel.add_child(stages)
+	ScrapUI.anchor_horizontal(stages, 0.5)
+	game.difficulty_buttons.clear()
+	for i in Difficulty.LEVELS.size():
+		var stage: Dictionary = Difficulty.LEVELS[i]
+		var chosen: bool = game.progress.difficulty == i
+		var pick: Button = game.button(stage.title + ("" if stage.scrap == 0.0 else "  +%d %%" % roundi(stage.scrap * 100.0)), func():
+			game.progress.difficulty = i
+			game.progress.save()
+			show(game, -2 - i)
+		, ScrapUI.CYAN if chosen else ScrapUI.ORANGE, Vector2(200, 46))
+		GameMenus._mark_selected(pick, chosen)
+		pick.add_theme_font_size_override("font_size", 19)
+		pick.set_meta("difficulty", i)
+		stages.add_child(pick)
+		game.difficulty_buttons.append(pick)
 
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -38,7 +58,7 @@ static func show(game, focus_on := -1) -> void:
 		grid.add_child(card)
 		game.mutation_buttons.append(card)
 
-	var bonus: Label = game.heading("SCHROTT-BONUS  +%d %%" % roundi(Mutations.scrap_bonus(active) * 100.0), 27, ScrapUI.CYAN if not active.is_empty() else ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var bonus: Label = game.heading("SCHROTT-BONUS  +%d %%" % roundi((Mutations.scrap_bonus(active) + Difficulty.of(game).scrap) * 100.0), 27, ScrapUI.CYAN if not active.is_empty() or game.progress.difficulty > 0 else ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	bonus.position = Vector2(440, 640)
 	bonus.custom_minimum_size = Vector2(400, 0)
 	bonus.add_theme_font_override("font", ScrapUI.font(700, 1))
@@ -57,7 +77,7 @@ static func show(game, focus_on := -1) -> void:
 	ScrapUI.anchor_horizontal(back, 0.5)
 	var row: Array[Button] = [back, start]
 	game.wire_horizontal_focus(row)
-	(start if focus_on < 0 else game.mutation_buttons[focus_on]).grab_focus()
+	(start if focus_on == -1 else (game.difficulty_buttons[-2 - focus_on] if focus_on < 0 else game.mutation_buttons[focus_on])).grab_focus()
 	if is_instance_valid(game.world_3d):
 		game.world_3d.update_view()
 	game.queue_redraw()
