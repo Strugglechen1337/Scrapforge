@@ -1,6 +1,6 @@
 class_name ModuleRender
 extends RefCounted
-## Product shots of the real module models for cards and HUD slots (PC only).
+## Product shots of the real module models for cards and HUD slots (not on phones without Vulkan).
 ## Every module gets one small viewport that renders exactly once.
 
 const SIZE := Vector2i(320, 224)
@@ -8,7 +8,7 @@ static var views := {}
 
 
 static func available() -> bool:
-	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+	return RenderingServer.get_rendering_device() != null and DisplayServer.get_name() != "headless"
 
 
 static func texture(id: String) -> Texture2D:

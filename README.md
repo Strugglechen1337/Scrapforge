@@ -23,7 +23,7 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 - Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs. Beim Aufstieg würfelt R die Karten neu, zweimal je Lauf.
 - Controller: linker Stick bewegt den Mech, X oder RB löst den Schub aus, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert. Y würfelt die Aufstiegskarten neu.
 - Der Schub ist ein kurzer Ausfallschritt mit 2,5 Sekunden Abklingzeit. Währenddessen nimmt der Mech keinen Schaden und drängt Gegner zur Seite.
-- Touch: links den virtuellen Stick ziehen, rechts unten die Schub-Schaltfläche antippen; Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
+- Touch: links den Stick ziehen, rechts unten SCHUB antippen (die Tasten verschwinden, sobald ein Controller benutzt wird); Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
 
 ## Entwicklung und Plattformen
 

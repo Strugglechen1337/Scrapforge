@@ -418,10 +418,11 @@ static func show_unlocks(game) -> void:
 	var style := ScrapUI.make_chamfer_style(Color(0.045, 0.068, 0.105, 0.94), ScrapUI.CYAN, 2, 12, 6)
 	style.content_margin_left = 28
 	style.content_margin_right = 28
-	style.content_margin_top = 22
-	style.content_margin_bottom = 22
+	style.content_margin_top = 18
+	style.content_margin_bottom = 18
 	frame.add_theme_stylebox_override("panel", style)
-	frame.position = Vector2(50, 40)
+	# The type of Android runs taller, so the list needs the height.
+	frame.position = Vector2(50, 22)
 	frame.custom_minimum_size = Vector2(1180, 0)
 	game.panel.add_child(frame)
 	ScrapUI.anchor_horizontal(frame, 0.5)
@@ -456,7 +457,8 @@ static func show_unlocks(game) -> void:
 		left.add_child(heading(cfg["title"], 18, Color.WHITE))
 		left.add_child(heading(cfg["desc"], 15, Color("c9d3dc")))
 		left.add_child(heading("DAUERHAFT: " + cfg["perk_text"], 15, UpgradeScreen.GAIN if done else Color("ffc873")))
-		left.add_child(heading(cfg["reward"], 13, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
+		if cfg["reward"] != "":
+			left.add_child(heading(cfg["reward"], 13, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
 		hbox.add_child(left)
 		var status_txt := "FREIGESCHALTET" if done else ("%d / %d" % [mini(cur, target), target])
 		hbox.add_child(heading(status_txt, 17, ScrapUI.CYAN if done else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT))
