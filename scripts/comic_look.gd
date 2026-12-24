@@ -29,6 +29,32 @@ static func shader_material(shader: String, params := {}) -> ShaderMaterial:
 	return mat
 
 
+const SCULPTS := "res://assets/sculpt/"
+
+
+## Material of a sculpted model. Every model has its own three textures.
+static func sculpt(model: String, params := {}) -> ShaderMaterial:
+	var mat := shader_material("sculpt", params)
+	mat.set_shader_parameter("colour", load(SCULPTS + model + "_a.webp"))
+	mat.set_shader_parameter("relief", load(SCULPTS + model + "_n.webp"))
+	mat.set_shader_parameter("mask", load(SCULPTS + model + "_m.webp"))
+	return mat
+
+
+## Gives a mech's material the textures of its body.
+static func sculpt_mech(mat: ShaderMaterial, model: String) -> void:
+	for entry: Array in [["colour", "_a"], ["relief", "_n"], ["mask", "_m"], ["zones", "_z"]]:
+		mat.set_shader_parameter(entry[0], load(SCULPTS + model + entry[1] + ".webp"))
+
+
+static func sculpt_scene(model: String, mat: Material = null) -> Node3D:
+	var node := (load(SCULPTS + model + ".glb") as PackedScene).instantiate() as Node3D
+	if mat:
+		for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			part.material_override = mat
+	return node
+
+
 static func scene(model: String) -> Node3D:
 	return (load(DIR + model + ".glb") as PackedScene).instantiate() as Node3D
 
@@ -47,9 +73,13 @@ static func mesh(model: String) -> Mesh:
 static func apply_skin(mat: ShaderMaterial, skin: Resource) -> void:
 	var armour: Color = skin.armor_color if skin else OLIVE
 	mat.set_shader_parameter("paint", armour)
-	mat.set_shader_parameter("camo", armour.darkened(0.34).lerp(Color("4a5236"), 0.25))
-	mat.set_shader_parameter("camo_light", armour.lerp(Color("a89a72"), 0.55))
-	mat.set_shader_parameter("camo_amount", 1.0 if skin == null or skin.camouflage else 0.0)
+	var own: bool = skin != null and skin.camo_color.a > 0.0
+	mat.set_shader_parameter("camo", skin.camo_color if own else armour.darkened(0.34).lerp(Color("4a5236"), 0.25))
+	mat.set_shader_parameter("camo_light", skin.camo_light_color if own else armour.lerp(Color("a89a72"), 0.55))
+	mat.set_shader_parameter("camo_amount", 0.0 if skin and not skin.camouflage else skin.camo_amount if skin else 1.0)
+	mat.set_shader_parameter("camo_size", skin.camo_size if skin else 0.8)
+	mat.set_shader_parameter("second", skin.second_color if skin and skin.second_color.a > 0.0 else armour.darkened(0.12))
+	mat.set_shader_parameter("lights", skin.light_color if skin else Color(0.36, 0.9, 0.97, 0.0))
 	mat.set_shader_parameter("accent", skin.accent_color if skin else Color("c56a24"))
 
 

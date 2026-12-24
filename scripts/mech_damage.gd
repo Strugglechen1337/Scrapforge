@@ -47,6 +47,7 @@ func update(damage: float, chassis: Dictionary, hand: Node3D, delta: float) -> v
 	ember.position = home * hand.global_transform * Vector3(0, 0.14, -0.22)
 	ember.emitting = damage > BURNS_FROM + 0.06
 	sparks.position = home * (chassis["torso"] as Node3D).global_transform * TORN
+	cables = cables.filter(func(node): return is_instance_valid(node))
 	if damage > CABLES_FROM and cables.is_empty():
 		_hang_cables(chassis, hand)
 	for i in cables.size():
@@ -63,6 +64,17 @@ func update(damage: float, chassis: Dictionary, hand: Node3D, delta: float) -> v
 		sparks.emitting = true
 
 
+## The same for something without arms and shoulders: a tank. `at` is a place in the world.
+func burn_at(at: Vector3, damage: float) -> void:
+	position = at
+	for system: GPUParticles3D in [smoke, fire, ember, sparks]:
+		system.position = Vector3.ZERO
+	smoke.emitting = damage > SMOKES_FROM
+	smoke.amount_ratio = clampf((damage - SMOKES_FROM) * 2.2 + 0.3, 0.0, 1.0)
+	fire.emitting = damage > BURNS_FROM
+	ember.emitting = false
+
+
 ## Torn cables below the left arm, the breast plate and one knee.
 func _hang_cables(chassis: Dictionary, hand: Node3D) -> void:
 	for spot: Array in [["forearm_l", 0.95], ["torso", 0.85], ["thigh_r", 0.60]]:
@@ -77,7 +89,7 @@ func _hang_cables(chassis: Dictionary, hand: Node3D) -> void:
 		node.scale = Vector3.ONE * float(spot[1])
 		part.add_child(node)
 		for mesh in node.find_children("*", "MeshInstance3D", true, false):
-			mesh.material_override = part.material_override
+			mesh.material_override = ComicLook.shader_material("comic", {"rust": 0.25})
 			mesh.layers = part.layers
 		cables.append(node)
 

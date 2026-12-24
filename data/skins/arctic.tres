@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkinDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skin_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Arktis"
+armor_color = Color(0.7686, 0.7961, 0.8157, 1)
+accent_color = Color(0.4784, 0.5255, 0.5569, 1)
+camouflage = true
+pattern = "camo"
+unit_number = "21"
+second_color = Color(0.6627, 0.6980, 0.7255, 1)
+camo_color = Color(0.5529, 0.5961, 0.6235, 1)
+camo_light_color = Color(0.8745, 0.8941, 0.9020, 1)
+camo_size = 1.5
+camo_amount = 1.0
+light_color = Color(0.3608, 0.9255, 1.0000, 1)
+extras = PackedStringArray("wraps")

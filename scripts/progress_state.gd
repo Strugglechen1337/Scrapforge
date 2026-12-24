@@ -55,6 +55,20 @@ var scrap: int = 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
 var selected_arena: String = "ruins"
+## What the player sits in right now, if it is not the mech from the hangar. Never saved.
+var worn := ""
+var selected_pilot := "rex"
+## Outfit per pilot.
+var outfits := {}
+## Training of both pilots, bought in the hangar.
+var pilot_levels := {}
+const PILOT_UPGRADE_IDS := ["suit", "aim", "training", "salvage"]
+const PILOT_UPGRADES := {
+	"suit": {"title": "KAMPFANZUG", "desc": "+12 Leben zu Fuß pro Stufe", "max_level": 5, "base_cost": 15, "step_cost": 15},
+	"aim": {"title": "SCHIESSTRAINING", "desc": "+8 % Schaden zu Fuß pro Stufe", "max_level": 5, "base_cost": 20, "step_cost": 15},
+	"training": {"title": "FELDERFAHRUNG", "desc": "Steigt mit 1 Upgrade mehr aus", "max_level": 5, "base_cost": 25, "step_cost": 25},
+	"salvage": {"title": "SPÜRNASE", "desc": "Mehr Hüllen, öfter legendäre", "max_level": 5, "base_cost": 25, "step_cost": 25},
+}
 var stats: Dictionary = {
 	"total_kills": 0,
 	"runs_completed": 0,
@@ -64,6 +78,9 @@ var stats: Dictionary = {
 	"best_endless": 0,
 	"mutation_wins": 0,
 	"wrecks": 0,
+	"ejections": 0,
+	"hulls": 0,
+	"legends": 0,
 }
 ## Every real run and every boss raises the rank of the mech that fought by one, for good.
 const MAX_RANK := 40
@@ -81,6 +98,40 @@ var rank: int:
 ## Handicaps of the next run, see Mutations.
 var mutations: Array[String] = []
 var unlocked_goals: Array[String] = []
+
+
+func body() -> String:
+	return worn if not worn.is_empty() else selected_chassis
+
+
+func outfit(pilot := "") -> String:
+	var id := str(outfits.get(pilot if not pilot.is_empty() else selected_pilot, "standard"))
+	return id if is_livery_unlocked(id) else "standard"
+
+
+func pilot_level(id: String) -> int:
+	return int(pilot_levels.get(id, 0))
+
+
+func pilot_cost(id: String) -> int:
+	return int(PILOT_UPGRADES[id]["base_cost"]) + pilot_level(id) * int(PILOT_UPGRADES[id]["step_cost"])
+
+
+func can_train(id: String) -> bool:
+	return PILOT_UPGRADES.has(id) and pilot_level(id) < int(PILOT_UPGRADES[id]["max_level"]) and scrap >= pilot_cost(id)
+
+
+func train(id: String) -> bool:
+	if not can_train(id):
+		return false
+	scrap -= pilot_cost(id)
+	pilot_levels[id] = pilot_level(id) + 1
+	return true
+
+
+## Paint for the mech and the matching outfit are won together.
+func is_livery_unlocked(id: String) -> bool:
+	return not UnlockCatalog.LIVERIES.has(id) or UnlockCatalog.LIVERIES[id] in unlocked_goals
 
 
 func is_chassis_unlocked(id: String) -> bool:
@@ -225,10 +276,27 @@ func reset_upgrades() -> int:
 	return refunded
 
 
+func reset_training() -> int:
+	var refunded := 0
+	for id: String in PILOT_UPGRADE_IDS:
+		for i in pilot_level(id):
+			refunded += int(PILOT_UPGRADES[id]["base_cost"]) + i * int(PILOT_UPGRADES[id]["step_cost"])
+		pilot_levels[id] = 0
+	scrap += refunded
+	return refunded
+
+
 func add_run_scrap(base_scrap: int) -> int:
 	var gained := int(round(float(maxi(0, base_scrap)) * scrap_multiplier()))
 	scrap += gained
 	return gained
+
+
+## What the body of the moment brings on top of its own hull.
+func body_bonus() -> float:
+	if worn == "pilot":
+		return pilot_level("suit") * 12.0 + float(PilotCatalog.get_def(selected_pilot).hp) + perk("hull") * 0.5
+	return max_hp_bonus()
 
 
 func max_hp_bonus() -> float:
@@ -236,11 +304,12 @@ func max_hp_bonus() -> float:
 
 
 func damage_multiplier() -> float:
-	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage")) * ChassisCatalog.factor(selected_chassis, "damage") * Mutations.factor(mutations, "damage")
+	var own := pilot_level("aim") * 0.08 if worn == "pilot" else 0.0
+	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage") + own) * ChassisCatalog.factor(body(), "damage") * Mutations.factor(mutations, "damage")
 
 
 func speed_multiplier() -> float:
-	return 1.0 + float(level("speed")) * 0.06 + perk("speed")
+	return 1.0 + float(level("speed")) * 0.06 + perk("speed") + (float(PilotCatalog.get_def(selected_pilot).speed) if worn == "pilot" else 0.0)
 
 
 func scrap_multiplier() -> float:
@@ -257,6 +326,11 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "base", base_stage)
 	cfg.set_value("progress", "chassis", selected_chassis)
 	cfg.set_value("progress", "arena", selected_arena)
+	cfg.set_value("progress", "pilot", selected_pilot)
+	for id: String in PilotCatalog.IDS:
+		cfg.set_value("outfits", id, str(outfits.get(id, "standard")))
+	for id: String in PILOT_UPGRADE_IDS:
+		cfg.set_value("training", id, pilot_level(id))
 	cfg.set_value("progress", "city_known", true)
 	cfg.set_value("progress", "unlocked", unlocked_goals)
 	cfg.set_value("progress", "mutations", mutations)
@@ -282,6 +356,13 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	if not cfg.has_section_key("progress", "city_known"):
 		loaded_arena = "ruins"
 	selected_arena = loaded_arena if loaded_arena in ArenaCatalog.ARENA_IDS else "ruins"
+	var loaded_pilot := str(cfg.get_value("progress", "pilot", "rex"))
+	selected_pilot = loaded_pilot if loaded_pilot in PilotCatalog.IDS else "rex"
+	for id: String in PilotCatalog.IDS:
+		var loaded_outfit := str(cfg.get_value("outfits", id, "standard"))
+		outfits[id] = loaded_outfit if loaded_outfit in PilotCatalog.OUTFITS else "standard"
+	for id: String in PILOT_UPGRADE_IDS:
+		pilot_levels[id] = clampi(int(cfg.get_value("training", id, 0)), 0, int(PILOT_UPGRADES[id]["max_level"]))
 	var loaded_unlocks = cfg.get_value("progress", "unlocked", [])
 	unlocked_goals.clear()
 	if loaded_unlocks is Array:

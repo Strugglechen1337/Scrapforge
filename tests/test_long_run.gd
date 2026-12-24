@@ -268,6 +268,8 @@ func _endless(game: Node) -> void:
 	game.total_scrap = 65
 	game.hp = 0.0
 	game._process(STEP)
+	for i in 40:
+		game._process(0.1)
 	check(game.mode == "end", "Der Tod beendet den Endloskampf")
 	check(progress.scrap == banked + 25, "Nur neuer Schrott kommt dazu: %d statt %d" % [progress.scrap, banked + 25])
 	check(progress.stats["bosses_defeated"] == 2 and progress.stats["runs_completed"] == 1, "Ein Einsatz, zwei Bosse")
@@ -277,6 +279,8 @@ func _endless(game: Node) -> void:
 	setup(game)
 	game.hp = 0.0
 	game._process(STEP)
+	for i in 40:
+		game._process(0.1)
 	check(game.mode == "end" and button_with(game, "go_endless") == null, "Nach einer Niederlage kein Endloskampf")
 
 

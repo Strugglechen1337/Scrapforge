@@ -25,6 +25,8 @@ const LOOKS := {
 	"shell": ["shell", 1.5, FIRE, 0.22, 0.40, 0.9, 2.0],
 	"plasma": ["", 1.0, PLASMA, 1.15, -0.45, 2.5, 1.9],
 	"orb": ["", 1.0, [], 2.3, 0.0, 0.0, 2.0],
+	"spark": ["round_gun", 0.85, TRACER, 0.10, 0.08, 0.95, 2.4],
+	"grenade": ["*gun_grenade", 1.7, FIRE, 0.09, 0.10, 0.7, 1.6],
 	"enemy": ["", 1.0, DANGER, 0.38, -0.25, 1.5, 1.7],
 }
 
@@ -37,7 +39,12 @@ func _ready() -> void:
 	var paint := ComicLook.shader_material("comic", {"paint": Color("6d7446"), "glow": 2.6, "rust": 0.05, "detail": 2.2})
 	for kind: String in LOOKS:
 		var look: Array = LOOKS[kind]
-		if look[0] != "":
+		if str(look[0]).begins_with("*"):
+			# A sculpted model with textures of its own.
+			var from := ComicLook.sculpt_scene(str(look[0]).substr(1))
+			bodies[kind] = _batch((from.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh, ComicLook.sculpt(str(look[0]).substr(1)), kind + "Body")
+			from.free()
+		elif look[0] != "":
 			bodies[kind] = _batch(ComicLook.mesh(look[0]), paint, kind + "Body")
 		if kind == "orb":
 			var quad := QuadMesh.new()

@@ -58,6 +58,9 @@ func run_tests() -> void:
 	game.start_game()
 	game.hp = 0
 	game._process(0.01)
+	# There is time to bail out; whoever lets it pass has lost.
+	assert(game.mode == "playing" and game.pilot.falling())
+	for frame in range(40): game._process(0.1)
 	assert(game.mode == "end" and not game.won)
 	game.start_game()
 	for frame in range(80): game._process(0.1)

@@ -198,6 +198,23 @@ func steer(enemy: Dictionary, goal: Vector2, delta: float) -> void:
 		enemy.pos[along] += (-1.0 if cost_a < cost_b else 1.0) * step * 1.3
 
 
+## Pushes somebody who cannot walk through walls out of them. Returns the free spot.
+func outside(pos: Vector2, radius: float) -> Vector2:
+	for i in 2:
+		var id := near(pos)
+		if id < 0:
+			return pos
+		var house := houses[id]
+		var half: Vector2 = house.half + Vector2.ONE * radius
+		var offset: Vector2 = pos - house.pos
+		var inside := half - offset.abs()
+		if inside.x <= 0.0 or inside.y <= 0.0:
+			return pos
+		var axis := 0 if inside.x < inside.y else 1
+		pos[axis] = house.pos[axis] + half[axis] * (signf(offset[axis]) if offset[axis] != 0.0 else 1.0)
+	return pos
+
+
 ## Brings down everything within `reach` of `pos`. Returns how many houses fell.
 func trample(game, pos: Vector2, reach: float, by_player := false) -> int:
 	var count := 0

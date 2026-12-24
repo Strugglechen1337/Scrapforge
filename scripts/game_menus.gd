@@ -171,9 +171,144 @@ static func show_hangar(game) -> void:
 	frame.add_child(box)
 
 	box.add_child(heading("DEIN HANGAR", 34, Color.WHITE))
-	box.add_child(heading("CHASSIS · ARENA · LACKIERUNG", 13, ScrapUI.CYAN))
-
 	var focus_controls: Array[Control] = []
+	var for_pilot: bool = game.hangar_tab == "pilot"
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	box.add_child(tabs)
+	for tab: Array in [["mech", "MECH"], ["pilot", "PILOT"]]:
+		var is_open: bool = game.hangar_tab == tab[0]
+		var tb := button(game, tab[1], func():
+			game.hangar_tab = tab[0]
+			game.show_hangar()
+		, ScrapUI.CYAN if is_open else ScrapUI.ORANGE, Vector2(152, 44))
+		_mark_selected(tb, is_open)
+		tb.set_meta("hangar_tab", tab[0])
+		tabs.add_child(tb)
+		focus_controls.append(tb)
+	if for_pilot:
+		_pilot_choice(game, box, focus_controls)
+	else:
+		_mech_choice(game, box, focus_controls)
+
+	var unlocks_btn := button(game, "ZIELE & FREISCHALTUNGEN", game.show_unlocks, ScrapUI.CYAN, Vector2(310, 42))
+	unlocks_btn.set_meta("open_unlocks", true)
+	box.add_child(unlocks_btn)
+	focus_controls.append(unlocks_btn)
+
+	var back := button(game, "ZURÜCK ZUM HAUPTMENÜ", game.show_menu, ScrapUI.ORANGE, Vector2(310, 44))
+	box.add_child(back)
+	focus_controls.append(back)
+
+	# Right panel: permanent Hangar upgrades
+	var upg_frame := PanelContainer.new()
+	var upg_style := ScrapUI.make_chamfer_style(Color(0.045, 0.068, 0.105, 0.90), ScrapUI.ORANGE, 2, 12, 6)
+	upg_style.content_margin_left = 14
+	upg_style.content_margin_right = 14
+	upg_style.content_margin_top = 16
+	upg_style.content_margin_bottom = 16
+	upg_frame.add_theme_stylebox_override("panel", upg_style)
+	upg_frame.custom_minimum_size = Vector2(360, 0)
+	upg_frame.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	game.panel.add_child(upg_frame)
+
+	var ubox := VBoxContainer.new()
+	ubox.add_theme_constant_override("separation", 7)
+	upg_frame.add_child(ubox)
+	ubox.add_child(heading("PILOTENTRAINING" if for_pilot else "DAUERHAFTE UPGRADES", 26, Color.WHITE))
+	ubox.add_child(heading("SCHROTT-KONTO: %d" % game.progress.scrap, 15, ScrapUI.CYAN))
+	var rank: int = game.progress.rank
+	if for_pilot:
+		ubox.add_child(heading("GILT FÜR REX UND NOVA", 15, Color("ffc873")))
+	else:
+		ubox.add_child(heading("%s  ·  RANG %d  ·  +%d HÜLLE  ·  +%d %% SCHADEN" % [ChassisCatalog.get_def(game.progress.selected_chassis).title.get_slice(" ", 0), rank, roundi(rank * ProgressState.RANK_HULL), roundi(rank * ProgressState.RANK_DAMAGE * 100.0)], 15, Color("ffc873")))
+
+	var usep := ColorRect.new()
+	usep.custom_minimum_size = Vector2(0, 2)
+	usep.color = Color(0.20, 0.96, 1.0, 0.45)
+	ubox.add_child(usep)
+
+	var any_bought := false
+	for uid: String in (ProgressState.PILOT_UPGRADE_IDS if for_pilot else ProgressState.UPGRADE_IDS):
+		var cfg: Dictionary = (ProgressState.PILOT_UPGRADES if for_pilot else ProgressState.UPGRADES)[uid]
+		var lv: int = game.progress.pilot_level(uid) if for_pilot else game.progress.level(uid)
+		var max_lv: int = int(cfg["max_level"])
+		if lv > 0:
+			any_bought = true
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.03, 0.048, 0.08, 0.92), ScrapUI.CYAN if lv > 0 else ScrapUI.BORDER_STEEL, 1, 8))
+		ubox.add_child(row)
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 8)
+		row.add_child(hbox)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 2)
+		var t_lbl := heading(cfg["title"], 17, Color.WHITE)
+		t_lbl.custom_minimum_size = Vector2(152, 0)
+		info.add_child(t_lbl)
+		var d_lbl := heading(cfg["desc"], 14, ScrapUI.TEXT_MUTED)
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d_lbl.custom_minimum_size = Vector2(152, 0)
+		info.add_child(d_lbl)
+		info.add_child(ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6)))
+		hbox.add_child(info)
+		var can_buy: bool = game.progress.can_train(uid) if for_pilot else game.progress.can_buy(uid)
+		var btn_txt := "MAX" if lv >= max_lv else str(game.progress.pilot_cost(uid) if for_pilot else game.progress.cost(uid))
+		var buy_btn := button(game, btn_txt, func():
+			if game.progress.train(uid) if for_pilot else game.progress.buy(uid):
+				game.progress.save()
+				game.play_sfx(&"upgrade")
+				game.show_hangar()
+		, ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, Vector2(84, 44))
+		buy_btn.disabled = not can_buy
+		buy_btn.set_meta("pilot_buy_id" if for_pilot else "progress_buy_id", uid)
+		if lv < max_lv:
+			buy_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_tight(buy_btn)
+			buy_btn.get_theme_stylebox("normal").content_margin_right = 16
+			for state in ["hover", "focus", "pressed", "disabled"]:
+				buy_btn.get_theme_stylebox(state).content_margin_right = 16
+			var coin := ScrapUI.Glyph.new("scrap", ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, 20)
+			coin.position = Vector2(12, 12)
+			buy_btn.add_child(coin)
+		hbox.add_child(buy_btn)
+		focus_controls.append(buy_btn)
+
+	var uspacer := Control.new()
+	uspacer.custom_minimum_size = Vector2(0, 8)
+	ubox.add_child(uspacer)
+
+	var reset_btn := button(game, "ALLE ZURÜCKSETZEN (100 %)", func():
+		if (game.progress.reset_training() if for_pilot else game.progress.reset_upgrades()) > 0:
+			game.progress.save()
+			game.play_sfx(&"upgrade")
+			game.show_hangar()
+	, ScrapUI.ORANGE, Vector2(316, 40))
+	reset_btn.disabled = not any_bought
+	reset_btn.set_meta("progress_reset", true)
+	ubox.add_child(reset_btn)
+	focus_controls.append(reset_btn)
+
+	upg_frame.position = Vector2(ScrapUI.DESIGN_SIZE.x - 20.0 - upg_frame.get_combined_minimum_size().x, 36.0)
+	ScrapUI.anchor_horizontal(upg_frame, 1.0)
+
+	if not for_pilot:
+		_base_plate(game, focus_controls)
+	wire_vertical_focus(focus_controls)
+
+	if for_pilot:
+		focus_controls[1].grab_focus()
+	else:
+		game.hangar_buttons[maxi(0, game.SKIN_IDS.find(game.selected_skin))].grab_focus()
+	if is_instance_valid(game.world_3d):
+		game.world_3d.update_view()
+	game.queue_redraw()
+
+
+## Chassis, arena and paint.
+static func _mech_choice(game, box: VBoxContainer, focus_controls: Array[Control]) -> void:
+	box.add_child(heading("CHASSIS", 13, ScrapUI.CYAN))
 	var chassis_row := GridContainer.new()
 	chassis_row.columns = 3
 	chassis_row.add_theme_constant_override("h_separation", 6)
@@ -200,6 +335,7 @@ static func show_hangar(game) -> void:
 		chassis_row.add_child(cb)
 		focus_controls.append(cb)
 
+	box.add_child(heading("ARENA", 13, ScrapUI.CYAN))
 	var arena_row := HBoxContainer.new()
 	arena_row.add_theme_constant_override("separation", 6)
 	box.add_child(arena_row)
@@ -224,147 +360,94 @@ static func show_hangar(game) -> void:
 		arena_row.add_child(ab)
 		focus_controls.append(ab)
 
-	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 2)
-	sep.color = Color(1.0, 0.48, 0.10, 0.65)
-	box.add_child(sep)
-
+	box.add_child(heading("LACKIERUNG", 13, ScrapUI.CYAN))
+	var paints := _tile_grid(box)
 	for skin_id: String in game.SKIN_IDS:
-		var skin_def: SkinDefinition = game.skins[skin_id]
-		var is_active: bool = (skin_id == game.selected_skin)
-		var suffix: String = "  ·  AKTIV" if is_active else ("  ·  TARN" if skin_def.camouflage else "")
-		var b := button(game, "      " + skin_def.title.to_upper() + suffix, func():
+		var open: bool = game.progress.is_livery_unlocked(skin_id)
+		var def: SkinDefinition = game.skins[skin_id]
+		var tile := _paint_tile(game, def, def.title, skin_id == game.selected_skin, open, _livery_hint(skin_id), func():
 			game.select_skin(skin_id)
+			game.show_hangar())
+		tile.set_meta("skin_id", skin_id)
+		if open:
+			tile.focus_entered.connect(func(): game.select_skin(skin_id))
+		paints.add_child(tile)
+		game.hangar_buttons.append(tile)
+		focus_controls.append(tile)
+
+
+## Who climbs in, and what they wear.
+static func _pilot_choice(game, box: VBoxContainer, focus_controls: Array[Control]) -> void:
+	var progress: ProgressState = game.progress
+	box.add_child(heading("PILOT", 13, ScrapUI.CYAN))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	for id: String in PilotCatalog.IDS:
+		var chosen: bool = progress.selected_pilot == id
+		var b := button(game, PilotCatalog.get_def(id).title, func():
+			progress.selected_pilot = id
+			progress.save()
 			game.show_hangar()
-		, ScrapUI.CYAN if is_active else ScrapUI.ORANGE, Vector2(310, 42))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		# Color swatches inside button
-		var swatch_armor := ColorRect.new()
-		swatch_armor.color = skin_def.armor_color
-		swatch_armor.position = Vector2(18, 9)
-		swatch_armor.size = Vector2(20, 26)
-		swatch_armor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(swatch_armor)
-		var swatch_accent := ColorRect.new()
-		swatch_accent.color = skin_def.accent_color
-		swatch_accent.position = Vector2(38, 9)
-		swatch_accent.size = Vector2(12, 26)
-		swatch_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(swatch_accent)
-		b.focus_entered.connect(func():
-			game.select_skin(skin_id)
-		)
-		box.add_child(b)
-		game.hangar_buttons.append(b)
+		, ScrapUI.CYAN if chosen else ScrapUI.ORANGE, Vector2(152, 48))
+		_mark_selected(b, chosen)
+		b.set_meta("pilot_id", id)
+		row.add_child(b)
 		focus_controls.append(b)
+	var about := heading(PilotCatalog.get_def(progress.selected_pilot).desc, 14, Color("c9d3dc"))
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size = Vector2(310, 0)
+	box.add_child(about)
+	box.add_child(heading("OUTFIT", 13, ScrapUI.CYAN))
+	var grid := _tile_grid(box)
+	for id: String in PilotCatalog.OUTFITS:
+		var tile := _paint_tile(game, game.skins[id], PilotCatalog.OUTFIT_TITLES[id], progress.outfit() == id, progress.is_livery_unlocked(id), _livery_hint(id), func():
+			progress.outfits[progress.selected_pilot] = id
+			progress.save()
+			game.show_hangar())
+		tile.set_meta("outfit_id", id)
+		grid.add_child(tile)
+		focus_controls.append(tile)
+	var note := heading("Outfits und Lackierungen schaltest du zusammen über Ziele frei. Im Einsatz trägt der Pilot immer Helm.", 13, ScrapUI.TEXT_MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(310, 0)
+	box.add_child(note)
 
-	var unlocks_btn := button(game, "ZIELE & FREISCHALTUNGEN", game.show_unlocks, ScrapUI.CYAN, Vector2(310, 42))
-	unlocks_btn.set_meta("open_unlocks", true)
-	box.add_child(unlocks_btn)
-	focus_controls.append(unlocks_btn)
 
-	var back := button(game, "ZURÜCK ZUM HAUPTMENÜ", game.show_menu, ScrapUI.ORANGE, Vector2(310, 44))
-	box.add_child(back)
-	focus_controls.append(back)
+static func _tile_grid(box: VBoxContainer) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+	return grid
 
-	# Right panel: permanent Hangar upgrades
-	var upg_frame := PanelContainer.new()
-	var upg_style := ScrapUI.make_chamfer_style(Color(0.045, 0.068, 0.105, 0.90), ScrapUI.ORANGE, 2, 12, 6)
-	upg_style.content_margin_left = 14
-	upg_style.content_margin_right = 14
-	upg_style.content_margin_top = 16
-	upg_style.content_margin_bottom = 16
-	upg_frame.add_theme_stylebox_override("panel", upg_style)
-	upg_frame.custom_minimum_size = Vector2(360, 0)
-	upg_frame.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	game.panel.add_child(upg_frame)
 
-	var ubox := VBoxContainer.new()
-	ubox.add_theme_constant_override("separation", 7)
-	upg_frame.add_child(ubox)
-	ubox.add_child(heading("DAUERHAFTE UPGRADES", 26, Color.WHITE))
-	ubox.add_child(heading("SCHROTT-KONTO: %d" % game.progress.scrap, 15, ScrapUI.CYAN))
-	var rank: int = game.progress.rank
-	ubox.add_child(heading("%s  ·  RANG %d  ·  +%d HÜLLE  ·  +%d %% SCHADEN" % [ChassisCatalog.get_def(game.progress.selected_chassis).title.get_slice(" ", 0), rank, roundi(rank * ProgressState.RANK_HULL), roundi(rank * ProgressState.RANK_DAMAGE * 100.0)], 15, Color("ffc873")))
+static func _livery_hint(id: String) -> String:
+	return UnlockCatalog.GOALS[UnlockCatalog.LIVERIES[id]].desc if UnlockCatalog.LIVERIES.has(id) else ""
 
-	var usep := ColorRect.new()
-	usep.custom_minimum_size = Vector2(0, 2)
-	usep.color = Color(0.20, 0.96, 1.0, 0.45)
-	ubox.add_child(usep)
 
-	var any_bought := false
-	for uid: String in ProgressState.UPGRADE_IDS:
-		var cfg: Dictionary = ProgressState.UPGRADES[uid]
-		var lv: int = game.progress.level(uid)
-		var max_lv: int = int(cfg["max_level"])
-		if lv > 0:
-			any_bought = true
-		var row := PanelContainer.new()
-		row.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.03, 0.048, 0.08, 0.92), ScrapUI.CYAN if lv > 0 else ScrapUI.BORDER_STEEL, 1, 8))
-		ubox.add_child(row)
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		row.add_child(hbox)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation", 2)
-		var t_lbl := heading(cfg["title"], 17, Color.WHITE)
-		t_lbl.custom_minimum_size = Vector2(152, 0)
-		info.add_child(t_lbl)
-		var d_lbl := heading(cfg["desc"], 14, ScrapUI.TEXT_MUTED)
-		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d_lbl.custom_minimum_size = Vector2(152, 0)
-		info.add_child(d_lbl)
-		info.add_child(ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6)))
-		hbox.add_child(info)
-		var can_buy: bool = game.progress.can_buy(uid)
-		var btn_txt := "MAX" if lv >= max_lv else str(game.progress.cost(uid))
-		var buy_btn := button(game, btn_txt, func():
-			if game.progress.buy(uid):
-				game.progress.save()
-				game.play_sfx(&"upgrade")
-				game.show_hangar()
-		, ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, Vector2(84, 44))
-		buy_btn.disabled = not can_buy
-		buy_btn.set_meta("progress_buy_id", uid)
-		if lv < max_lv:
-			buy_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			_tight(buy_btn)
-			buy_btn.get_theme_stylebox("normal").content_margin_right = 16
-			for state in ["hover", "focus", "pressed", "disabled"]:
-				buy_btn.get_theme_stylebox(state).content_margin_right = 16
-			var coin := ScrapUI.Glyph.new("scrap", ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, 20)
-			coin.position = Vector2(12, 12)
-			buy_btn.add_child(coin)
-		hbox.add_child(buy_btn)
-		focus_controls.append(buy_btn)
-
-	var uspacer := Control.new()
-	uspacer.custom_minimum_size = Vector2(0, 8)
-	ubox.add_child(uspacer)
-
-	var reset_btn := button(game, "ALLE ZURÜCKSETZEN (100 %)", func():
-		if game.progress.reset_upgrades() > 0:
-			game.progress.save()
-			game.play_sfx(&"upgrade")
-			game.show_hangar()
-	, ScrapUI.ORANGE, Vector2(316, 40))
-	reset_btn.disabled = not any_bought
-	reset_btn.set_meta("progress_reset", true)
-	ubox.add_child(reset_btn)
-	focus_controls.append(reset_btn)
-
-	upg_frame.position = Vector2(ScrapUI.DESIGN_SIZE.x - 20.0 - upg_frame.get_combined_minimum_size().x, 36.0)
-	ScrapUI.anchor_horizontal(upg_frame, 1.0)
-
-	_base_plate(game, focus_controls)
-	wire_vertical_focus(focus_controls)
-
-	var active_idx := maxi(0, game.SKIN_IDS.find(game.selected_skin))
-	game.hangar_buttons[active_idx].grab_focus()
-	if is_instance_valid(game.world_3d):
-		game.world_3d.update_view()
-	game.queue_redraw()
+## A tile with the colours of a paint. Locked ones say what they cost.
+static func _paint_tile(game, def: SkinDefinition, title: String, active: bool, open: bool, hint: String, pressed: Callable) -> Button:
+	var b := button(game, "", pressed, ScrapUI.CYAN if active else (ScrapUI.ORANGE if open else ScrapUI.BORDER_STEEL), Vector2(99, 58))
+	_mark_selected(b, active)
+	b.disabled = not open
+	b.tooltip_text = title if open else "%s\nFreischalten: %s" % [title, hint]
+	var colors := [def.armor_color, def.second_color if def.second_color.a > 0.0 else def.armor_color.darkened(0.45), def.accent_color]
+	for i in 3:
+		var swatch := ColorRect.new()
+		swatch.color = colors[i] if open else (colors[i] as Color).darkened(0.62)
+		swatch.position = Vector2(15 + i * 24, 10)
+		swatch.size = Vector2(22, 17)
+		swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(swatch)
+	var text := heading(title.to_upper() if open else "GESPERRT", 12, Color.WHITE if open else ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	text.position = Vector2(3, 32)
+	text.size = Vector2(93, 18)
+	text.clip_text = true
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(text)
+	return b
 
 
 ## Bottom of the hangar: the stage of the base and the next extension.
@@ -433,8 +516,8 @@ static func show_unlocks(game) -> void:
 	box.add_child(heading("FREISCHALT-ZIELE", 38, Color.WHITE))
 	box.add_child(heading("JEDES ZIEL GIBT DEINEM MECH EIN DAUERHAFTES UPGRADE", 15, ScrapUI.CYAN))
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
 	box.add_child(grid)
 
@@ -446,22 +529,26 @@ static func show_unlocks(game) -> void:
 		var row := PanelContainer.new()
 		row.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.03, 0.048, 0.08, 0.92), ScrapUI.CYAN if done else ScrapUI.BORDER_STEEL, 2 if done else 1, 8))
 		row.set_meta("unlock_goal_id", gid)
-		row.custom_minimum_size = Vector2(555, 0)
+		row.custom_minimum_size = Vector2(366, 0)
 		grid.add_child(row)
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 14)
-		row.add_child(hbox)
 		var left := VBoxContainer.new()
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		left.add_theme_constant_override("separation", 2)
-		left.add_child(heading(cfg["title"], 18, Color.WHITE))
-		left.add_child(heading(cfg["desc"], 15, Color("c9d3dc")))
+		row.add_child(left)
+		var top := HBoxContainer.new()
+		left.add_child(top)
+		var title := heading(cfg["title"], 18, Color.WHITE)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(title)
+		var status_txt := "ERREICHT" if done else ("%d / %d" % [mini(cur, target), target])
+		top.add_child(heading(status_txt, 16, ScrapUI.CYAN if done else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT))
+		var task := heading(cfg["desc"], 14, Color("c9d3dc"))
+		task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		task.custom_minimum_size = Vector2(330, 0)
+		left.add_child(task)
 		left.add_child(heading("DAUERHAFT: " + cfg["perk_text"], 15, UpgradeScreen.GAIN if done else Color("ffc873")))
 		if cfg["reward"] != "":
 			left.add_child(heading(cfg["reward"], 13, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
-		hbox.add_child(left)
-		var status_txt := "FREIGESCHALTET" if done else ("%d / %d" % [mini(cur, target), target])
-		hbox.add_child(heading(status_txt, 17, ScrapUI.CYAN if done else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT))
 
 	game.unlocks_back = "hangar"
 	var back := button(game, "ZURÜCK", game.leave_unlocks, ScrapUI.ORANGE, Vector2(360, 52))
@@ -691,7 +778,10 @@ static func show_end(game, victory: bool) -> void:
 	stats_grid.add_theme_constant_override("v_separation", 6)
 	stats_panel.add_child(stats_grid)
 
-	var equipped_ids: Array = (game.EVO_IDS + game.IDS).filter(func(id): return game.state.level(id) > 0)
+	var mech_state: UpgradeState = game.pilot.mech_state(game)
+	var levels := mech_state.levels.duplicate()
+	levels.merge(game.state.levels)
+	var equipped_ids: Array = (game.EVO_IDS + game.IDS + PilotCatalog.GEAR).filter(func(id): return int(levels.get(id, 0)) > 0)
 	for pair in [
 		["ZEIT", "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60], ScrapUI.TEXT_LIGHT],
 		["ABSCHÜSSE", str(game.kills), ScrapUI.ORANGE],
@@ -735,7 +825,7 @@ static func show_end(game, victory: bool) -> void:
 
 	for id: String in equipped_ids:
 		var def: UpgradeDefinition = game.definitions[id]
-		var lv: int = game.state.level(id)
+		var lv: int = int(levels.get(id, 0))
 		var mcard := PanelContainer.new()
 		var maccent := ScrapUI.module_accent(id)
 		var mstyle := ScrapUI.make_chamfer_style(Color(0.035, 0.055, 0.088, 0.92), maccent, 1, 6, 3)

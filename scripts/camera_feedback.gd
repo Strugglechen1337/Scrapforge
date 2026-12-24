@@ -17,6 +17,7 @@ const SHAKE := {
 	"stomp": 1.8,
 	"house": 2.0,
 	"boss_death": 4.5,
+	"mech_down": 5.0,
 	"nuke_launch": 2.0,
 	"nuke": 7.0,
 }
@@ -26,6 +27,7 @@ const HITSTOP := {
 	"boss_hit": 0.035,
 	"brute_death": 0.05,
 	"boss_death": 0.12,
+	"mech_down": 0.12,
 	"nuke": 0.12,
 }
 

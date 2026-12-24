@@ -10,12 +10,12 @@ func run_tests() -> void:
 		assert(robot.chassis.get(part) is MeshInstance3D, "Missing part: " + part)
 	for socket in ["left_arm", "right_arm", "left_shoulder", "right_shoulder", "head", "back", "legs", "core"]:
 		assert(robot.sockets.get(socket) is Marker3D, "Missing socket: " + socket)
-	for skin_id in ["standard", "red", "green", "yellow", "blue"]:
+	for skin_id in ["standard", "red", "green", "yellow", "blue", "desert", "hazard", "arctic", "blackops"]:
 		var s := load("res://data/skins/%s.tres" % skin_id) as SkinDefinition
 		robot.set_skin(s)
 		assert(robot.body_material.get_shader_parameter("paint") == s.armor_color)
 		assert(robot.body_material.get_shader_parameter("accent") == s.accent_color)
-		assert(robot.body_material.get_shader_parameter("camo_amount") == (1.0 if s.camouflage else 0.0))
+		assert(robot.body_material.get_shader_parameter("camo_amount") == (s.camo_amount if s.camouflage else 0.0))
 	# Every chassis has the same skeleton, so weapons and animation fit all of them.
 	for id in ChassisCatalog.CHASSIS_IDS:
 		robot.set_chassis(id)

@@ -29,6 +29,7 @@ func run() -> void:
 	var shots := {
 		"gun": {}, "drone": {"visual": "drone"}, "turret": {"visual": "turret"}, "cannon": {"visual": "cannon"}, "rocket": {"rocket": true},
 		"swarm": {"visual": "swarm"}, "shell": {"visual": "shell", "flight": 1.0}, "plasma": {"plasma": true}, "orb": {"plasma": true, "singularity": true},
+		"spark": {"visual": "spark"}, "grenade": {"visual": "grenade", "flight": 1.0},
 	}
 	game.bullets.clear()
 	for kind: String in shots:

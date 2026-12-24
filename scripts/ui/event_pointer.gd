@@ -13,16 +13,32 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
-	var wanted: bool = game != null and game.mode == "playing" and (game.ride.offered() or (game.events.active() and game.events.target != Vector2.INF))
+	var wanted: bool = game != null and game.mode == "playing" and not _targets().is_empty()
 	if wanted or shown:
 		shown = wanted
 		queue_redraw()
 
 
+## Where to go, and in which colour.
+func _targets() -> Array:
+	var out := []
+	if game.ride.offered():
+		out.append([game.ride.at, ScrapUI.CYAN])
+	elif game.events.active() and game.events.target != Vector2.INF:
+		out.append([game.events.target, ScrapUI.CYAN])
+	var hull: Dictionary = game.pilot.beacon(game) if not game.pilot.hulls.is_empty() else {}
+	if not hull.is_empty():
+		out.append([hull.pos, BodyStage3D.GOLD if hull.id in PilotCatalog.LEGENDARY else Color("ff9a4a")])
+	return out
+
+
 func _draw() -> void:
-	if not shown:
-		return
-	var target: Vector2 = game.ride.at if game.ride.offered() else game.events.target
+	if shown:
+		for target: Array in _targets():
+			_arrow(target[0], target[1])
+
+
+func _arrow(target: Vector2, tint: Color) -> void:
 	var camera: Camera3D = game.world_3d.camera
 	var world := Vector3(target.x / 50.0, 0.4, target.y / 50.0)
 	if camera.is_position_behind(world):
@@ -37,7 +53,7 @@ func _draw() -> void:
 	var tip := center + direction * reach
 	var side := direction.orthogonal()
 	var arrow := PackedVector2Array([tip + direction * 17.0, tip - direction * 10.0 + side * 15.0, tip - direction * 4.0, tip - direction * 10.0 - side * 15.0])
-	draw_colored_polygon(arrow, ScrapUI.CYAN)
+	draw_colored_polygon(arrow, tint)
 	arrow.append(arrow[0])
 	draw_polyline(arrow, Color(0.02, 0.04, 0.05, 0.9), 2.0, true)
 	var metres := "%d M" % roundi(game.player.distance_to(target) / 50.0)

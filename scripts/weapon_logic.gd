@@ -18,7 +18,11 @@ const SINK := 1.7
 const RECOIL := {
 	"minigun": 0.24, "rocket": 1.0, "swarm": 0.55, "laser": 0.35, "plasma": 0.75,
 	"turret": 0.5, "autocannon": 1.0, "railgun": 1.7, "mortar": 1.25,
+	"smg": 0.05, "carbine": 0.1, "sniper": 0.8, "shotgun": 0.7, "launcher": 0.9, "arc_pistol": 0.2,
+	"tank_twin": 0.45, "tank_howitzer": 1.8, "tank_plasma": 0.7,
 }
+## Sound and flash at the barrel that the guns of pilots and tanks share with those of a mech.
+const FLASH_OF := {"vulcan": "minigun", "carbine": "minigun", "smg": "minigun", "coax": "minigun", "sniper": "railgun", "shotgun": "turret", "launcher": "rocket", "tank_twin": "autocannon", "tank_howitzer": "autocannon", "tank_plasma": "plasma"}
 ## How close a shot has to pass. Bosses are too large for a point.
 const HIT_RADIUS := 22.0
 const BOSS_HIT_RADIUS := 40.0
@@ -29,8 +33,11 @@ const BLAST_REACH := 105.0
 
 
 static func update_player_fire(game, delta: float) -> void:
+	PilotWeapons.update(game, delta)
+	if game.pilot.phase != PilotRun.SEATED:
+		return
 	game.weapons.update(game, delta)
-	game.fire_clock -= delta * game.combo.rate() * ChassisCatalog.factor(game.progress.selected_chassis, "fire")
+	game.fire_clock -= delta * game.combo.rate() * ChassisCatalog.factor(game.progress.body(), "fire")
 	if game.fire_clock > 0 or game.enemies.is_empty():
 		return
 	var state: UpgradeState = game.state
@@ -60,18 +67,21 @@ static func update_player_fire(game, delta: float) -> void:
 ## Fires one salvo of a mounted weapon. Returns the muzzle position.
 static func launch(game, id: String, level: int, dir: Vector2, spread: float, speed: float, extra: Dictionary, target := {}) -> Vector2:
 	var world := Vector3(game.player.x / 50.0 + dir.x * 0.40, 0.85, game.player.y / 50.0 + dir.y * 0.40)
+	var quiet: bool = extra.get("quiet", false)
 	if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
-		if id != "swarm":
-			game.world_3d.robot.trigger_weapon_fire(id, 1.15 if id == "rocket" else 0.75)
-		world = game.world_3d.robot.weapon_muzzle_world(id, game.player, dir)
+		var actor: Node3D = game.world_3d.actor()
+		world = actor.weapon_muzzle_world(id, game.player, dir)
+		if id != "swarm" and not quiet:
+			actor.trigger_weapon_fire(id, 1.15 if id == "rocket" else (0.75 if game.pilot.phase == PilotRun.SEATED else 1.0))
 	var pos := Vector2(world.x * 50.0, world.z * 50.0)
-	if ComicLook.lite():
-		game.world_3d.effects_3d.burst(pos, "muzzle")
-	else:
-		game.world_3d.effects_3d.muzzle(pos, dir, "minigun" if id == "vulcan" else id, world, Vector3(game.move_vel.x, 0, game.move_vel.y) / 50.0)
-	game.recoil(dir, RECOIL.get(UpgradeState.base_of(id), 0.0))
+	if not quiet:
+		if ComicLook.lite():
+			game.world_3d.effects_3d.burst(pos, "muzzle")
+		else:
+			game.world_3d.effects_3d.muzzle(pos, dir, FLASH_OF.get(id, id), world, Vector3(game.move_vel.x, 0, game.move_vel.y) / 50.0)
+		game.recoil(dir, RECOIL.get(UpgradeState.base_of(id), 0.0))
 	var damage := int(round(game.definitions[id].values[level - 1] * game.progress.damage_multiplier()))
-	var count := ModuleStats.salvo(id, level)
+	var count := 1 if extra.get("one", false) else ModuleStats.salvo(id, level)
 	var way := aim(pos, target.pos if not target.is_empty() else Vector2.INF, dir)
 	for i in range(count):
 		var bullet := {
@@ -87,7 +97,7 @@ static func launch(game, id: String, level: int, dir: Vector2, spread: float, sp
 			"pierce": ModuleStats.pierce(id, level),
 			"rocket_radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state),
 		}
-		bullet.merge(extra)
+		bullet.merge(extra, true)
 		if not target.is_empty():
 			guide(bullet, target)
 		game.bullets.append(bullet)

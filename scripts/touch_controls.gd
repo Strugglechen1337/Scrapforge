@@ -80,6 +80,9 @@ func _input(event: InputEvent) -> void:
 		if active_id != -1: cancel()
 		return
 	if event is InputEventScreenTouch:
+		if event.pressed and "pilot" in game and game.pilot.falling():
+			if game.pilot.window < PilotRun.WINDOW - 0.25: game.try_eject()
+			return
 		if event.pressed and event.position.distance_to(dash_center()) < DASH_RADIUS * 1.35:
 			if game.has_method("try_dash"): game.try_dash()
 		elif event.pressed and active_id == -1 and event.position.x < size.x * 0.5:
@@ -133,5 +136,6 @@ func _draw_dash() -> void:
 	for x in [-19.0, 1.0]:
 		draw_polyline(PackedVector2Array([center + Vector2(x, -29), center + Vector2(x + 18, -12), center + Vector2(x, 5)]), tint, 7.0, true)
 	var face := ScrapUI.font(700, 0)
-	draw_string_outline(face, center + Vector2(-50, 30), "SCHUB", HORIZONTAL_ALIGNMENT_CENTER, 100, 19, 5, Color(0.02, 0.025, 0.035, 0.9))
-	draw_string(face, center + Vector2(-50, 30), "SCHUB", HORIZONTAL_ALIGNMENT_CENTER, 100, 19, tint)
+	var word: String = GameHUD.dash_word(game)
+	draw_string_outline(face, center + Vector2(-50, 30), word, HORIZONTAL_ALIGNMENT_CENTER, 100, 19, 5, Color(0.02, 0.025, 0.035, 0.9))
+	draw_string(face, center + Vector2(-50, 30), word, HORIZONTAL_ALIGNMENT_CENTER, 100, 19, tint)

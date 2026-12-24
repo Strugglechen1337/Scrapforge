@@ -5,7 +5,7 @@ signal ui_confirmed(control: Control)
 
 const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone", "autocannon", "railgun", "mortar"]
 const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder", "titan_cannon", "gauss", "barrage"]
-const SKIN_IDS = ["standard", "red", "green", "yellow", "blue"]
+const SKIN_IDS = ["standard", "red", "green", "yellow", "blue", "desert", "hazard", "arctic", "blackops"]
 const SETTINGS_PATH = "user://settings.cfg"
 const BG = Color("080f1c")
 const CYAN = Color("33f5ff")
@@ -54,6 +54,10 @@ var next_elite_at := 28.0
 var events := RunEvents.new()
 var combo := ComboMeter.new()
 var ride := WreckRide.new()
+## Who sits in what: the way out of a burning mech, life on foot, tanks and found mechs.
+var pilot := PilotRun.new()
+## Which side of the hangar is open: "mech" or "pilot".
+var hangar_tab := "mech"
 ## When the next boss arrives.
 var boss_at := RunSimulation.BOSS_AT
 var bosses_down := 0
@@ -165,11 +169,15 @@ func _ready() -> void:
 		definitions[id] = load("res://data/" + id + ".tres")
 	for evo_id in EVO_IDS:
 		definitions[evo_id] = load("res://data/" + evo_id + ".tres")
+	for gear_id in PilotCatalog.GEAR:
+		definitions[gear_id] = load("res://data/" + gear_id + ".tres")
 	for skin_id in SKIN_IDS:
 		skins[skin_id] = load("res://data/skins/" + skin_id + ".tres")
 	load_settings()
 	if DisplayServer.get_name() != "headless":
 		progress.load_from()
+		if not progress.is_livery_unlocked(selected_skin):
+			selected_skin = "standard"
 	if fullscreen_enabled:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	if "--showcase" in OS.get_cmdline_user_args():
@@ -228,6 +236,7 @@ func _ready() -> void:
 		jb.button_index = joy_bind[1]
 		InputMap.action_add_event(joy_bind[0], jb)
 	setup_dash_action()
+	setup_eject_action()
 	autoplay = "--autoplay" in OS.get_cmdline_user_args()
 	shot_menu = "--shot-menu" in OS.get_cmdline_user_args()
 	if "--arena-overview" in OS.get_cmdline_user_args():
@@ -250,6 +259,25 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_update_safe_layout)
 
 
+func setup_eject_action() -> void:
+	if InputMap.has_action("eject"):
+		return
+	InputMap.add_action("eject")
+	for code in [KEY_SPACE, KEY_E, KEY_ENTER, KEY_SHIFT]:
+		var key := InputEventKey.new()
+		key.physical_keycode = code
+		InputMap.action_add_event("eject", key)
+	for joy_button in [JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER]:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = joy_button
+		InputMap.action_add_event("eject", jb)
+
+
+## Out of the burning mech. Returns whether there was anything to get out of.
+func try_eject() -> bool:
+	return mode == "playing" and pilot.eject(self)
+
+
 func setup_dash_action() -> void:
 	if InputMap.has_action("dash"):
 		return
@@ -265,7 +293,13 @@ func setup_dash_action() -> void:
 
 ## Dashes in the movement direction, or straight ahead when the mech stands still.
 func try_dash() -> bool:
-	if mode != "playing" or not dash.try_start(move_dir if move_dir.length_squared() > 0.01 else facing):
+	if mode != "playing" or pilot.falling() or pilot.leap > 0.0:
+		return false
+	var way := move_dir if move_dir.length_squared() > 0.01 else facing
+	if pilot.driving() and not ride.riding() and not ChassisCatalog.get_def(progress.body()).get("hover", false):
+		# Tracks only roll along the hull.
+		way = pilot.drive.heading * (-1.0 if pilot.drive.heading.dot(way) < -0.3 else 1.0)
+	if not dash.try_start(way):
 		return false
 	play_sfx(&"dash", player)
 	world_3d.effects_3d.dash(player, dash.direction)
@@ -303,7 +337,7 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 
 
 func select_skin(skin_id: String, path: String = SETTINGS_PATH) -> void:
-	if skin_id not in SKIN_IDS:
+	if skin_id not in SKIN_IDS or not progress.is_livery_unlocked(skin_id):
 		return
 	selected_skin = skin_id
 	save_settings(path)
@@ -387,7 +421,7 @@ func show_pause() -> void:
 
 
 func max_hp() -> float:
-	return (ChassisCatalog.base_hp(progress.selected_chassis) + progress.max_hp_bonus()) * Mutations.factor(progress.mutations, "hull")
+	return (ChassisCatalog.base_hp(progress.body()) + progress.body_bonus() + ModuleStats.extra_hull(state)) * Mutations.factor(progress.mutations, "hull")
 
 
 func show_mutations() -> void:
@@ -396,7 +430,7 @@ func show_mutations() -> void:
 
 func has_any_evolution() -> bool:
 	for evo_id: String in EVO_IDS:
-		if state.level(evo_id) > 0:
+		if pilot.mech_state(self).level(evo_id) > 0:
 			return true
 	return false
 
@@ -418,6 +452,10 @@ func show_end(victory: bool) -> void:
 	if not run_scrap_banked and not autoplay:
 		run_scrap_banked = true
 		_bank_run(victory)
+	# In the hangar the chosen mech counts again. The body of this run may still go on after a victory.
+	if not progress.worn.is_empty():
+		pilot.body = progress.worn
+		progress.worn = ""
 	GameMenus.show_end(self, victory)
 
 
@@ -425,7 +463,7 @@ func show_end(victory: bool) -> void:
 func _bank_run(victory: bool) -> void:
 	var evo_count := 0
 	for evo_id: String in EVO_IDS:
-		if state.level(evo_id) > 0:
+		if pilot.mech_state(self).level(evo_id) > 0:
 			evo_count += 1
 	last_banked_scrap += progress.add_run_scrap(total_scrap - int(booked.get("scrap", 0)))
 	progress.record_best("best_combo", combo.best)
@@ -446,6 +484,7 @@ func _bank_run(victory: bool) -> void:
 
 ## The victory is banked; the same run goes on until the mech falls.
 func go_endless() -> void:
+	progress.worn = pilot.body
 	won = false
 	endless = true
 	endless_from = elapsed
@@ -509,6 +548,11 @@ func play_music(which: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(updater) and is_instance_valid(updater.overlay):
 		return
+	if mode == "playing" and pilot.falling() and pilot.window < PilotRun.WINDOW - 0.25:
+		if event.is_action_pressed("eject") or (event is InputEventMouseButton and event.pressed):
+			try_eject()
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("dash") and mode == "playing":
 		try_dash()
 		get_viewport().set_input_as_handled()
@@ -578,6 +622,8 @@ func spark(at: Vector2, color: Color, count: int) -> void:
 func start_game() -> void:
 	AudioManager.play_music("combat")
 	weapons = preload("res://scripts/weapons_3d.gd").new()
+	pilot = PilotRun.new()
+	progress.worn = ""
 	state = UpgradeState.new()
 	state.upgrade(ChassisCatalog.start_weapon(progress.selected_chassis))
 	player = Vector2.ZERO
@@ -639,6 +685,7 @@ func start_game() -> void:
 	if is_instance_valid(world_3d):
 		if is_instance_valid(world_3d.robot):
 			world_3d.robot.rest()
+		world_3d.stage.reset()
 		world_3d.update_view()
 
 
@@ -799,6 +846,11 @@ func _process(delta: float) -> void:
 	if mode != "playing":
 		queue_redraw()
 		return
+	if pilot.falling():
+		pilot.count_down(self, delta)
+		if mode != "playing":
+			return
+		delta *= PilotRun.SLOWED
 	elapsed += delta
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
 	white_flash = maxf(0.0, white_flash - delta * 1.7)
@@ -828,34 +880,46 @@ func _process(delta: float) -> void:
 		direction = Vector2(cos(elapsed * 0.4), sin(elapsed * 0.4))
 		if demo_stage in [2, 4]:
 			direction = Vector2.ZERO
-	var base_spd: float = ChassisCatalog.base_speed(progress.selected_chassis)
-	move_dir = direction.limit_length(1.0)
+	var body := progress.body()
+	var base_spd: float = ChassisCatalog.base_speed(body)
+	move_dir = direction.limit_length(1.0) if not pilot.falling() and pilot.leap <= 0.0 else Vector2.ZERO
 	if move_dir.length_squared() > 0.01:
 		facing = move_dir.normalized()
-	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster")) / ChassisCatalog.factor(progress.selected_chassis, "dash")
+	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / ChassisCatalog.factor(body, "dash")
 	if dash.active():
 		player += dash.step(delta)
 		move_vel = dash.direction * base_spd
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
-		if not dash.active():
+		if not dash.active() and (ride.riding() or pilot.phase == PilotRun.SEATED):
 			Stomp.land(self, 1.5 if ride.riding() else 1.0)
+	elif pilot.driving() and not ride.riding():
+		dash.step(delta)
+		player += pilot.roll(self, delta)
+		move_vel = pilot.drive.velocity
 	else:
 		dash.step(delta)
-		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * city.drag(delta) * (1.0 - LIMP_SLOWS * limp())
+		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * city.drag(delta) * (1.0 - LIMP_SLOWS * limp())
 		var wanted := move_dir * speed
 		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE)
 		var fade := exp(-grip * delta)
 		player += wanted * delta + (move_vel - wanted) * (1.0 - fade) / grip
 		move_vel = wanted + (move_vel - wanted) * fade
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
-	city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
+	if pilot.on_foot() and not ride.riding():
+		if pilot.leap <= 0.0:
+			player = city.outside(player, 17.0)
+	elif not pilot.falling():
+		city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
+	pilot.update(self, delta)
+	if pilot.driving() and not ride.riding():
+		pilot.crush(self, delta)
 	RunSimulation.spawn_waves(self, delta)
 	if not autoplay:
 		events.update(self, delta)
 	AudioManager.set_listener(player)
 	combo.update(delta)
 	ride.update(self, delta)
-	if not ride.riding():
+	if not ride.riding() and not pilot.falling():
 		WeaponLogic.update_player_fire(self, delta)
 	RunSimulation.update_enemies(self, delta)
 	WeaponLogic.update_bullets(self, delta)
@@ -865,7 +929,8 @@ func _process(delta: float) -> void:
 	if ride.riding():
 		hit_flash = 0.0
 	RunSimulation.process_deaths(self)
-	WeaponLogic.update_pickups(self, delta)
+	if not pilot.falling():
+		WeaponLogic.update_pickups(self, delta)
 	if autoplay:
 		hp = max_hp()
 	update_hud()

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkinDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skin_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Black Ops"
+armor_color = Color(0.2275, 0.2314, 0.2510, 1)
+accent_color = Color(0.5490, 0.1020, 0.0784, 1)
+camouflage = true
+pattern = "camo"
+unit_number = "00"
+second_color = Color(0.1804, 0.1843, 0.2000, 1)
+camo_color = Color(0.1647, 0.1686, 0.1843, 1)
+camo_light_color = Color(0.2941, 0.3020, 0.3216, 1)
+camo_size = 1.2
+camo_amount = 1.0
+light_color = Color(1.0000, 0.1412, 0.0941, 1)
+extras = PackedStringArray()

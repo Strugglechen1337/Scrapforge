@@ -29,6 +29,6 @@ static func land(game, size := 1.0) -> void:
 	game.city.blast(game, game.player, radius * 0.8, hit)
 	game.world_3d.impacts.crater(game.player, radius * 0.5)
 	game.world_3d.effects_3d.shock_ring(game.player, radius)
-	game.world_3d.robot.land()
+	game.world_3d.actor().land()
 	game.play_sfx(&"explosion", game.player, 0.62)
 	game.feedback("stomp")

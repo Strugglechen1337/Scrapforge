@@ -65,6 +65,11 @@ var stage_lit := -1
 var small_things: ShaderMaterial
 var city_view: CityRuins3D
 var impacts: Impacts3D
+var stage: BodyStage3D
+var bolts: Bolts3D:
+	get: return stage.bolts
+var player_light: OmniLight3D
+var hangar_pilot: Pilot3D
 var outline: MeshInstance3D
 
 func _ready() -> void:
@@ -145,13 +150,17 @@ func _ready() -> void:
 	robot = Robot3D.new()
 	robot.size = MECH_SIZE
 	add_child(robot)
-	var player_light := OmniLight3D.new()
+	player_light = OmniLight3D.new()
 	player_light.position = Vector3(-0.8, 2.2, 1.2)
 	player_light.light_color = Color("dae6ff") if OS.has_feature("mobile") else Color("fff2df")
 	player_light.light_energy = 2.8 if OS.has_feature("mobile") else 1.1
 	player_light.omni_range = 4.5
 	player_light.light_cull_mask = 2
-	robot.add_child(player_light)
+	add_child(player_light)
+	stage = BodyStage3D.new()
+	stage.name = "Bodies"
+	stage.world = self
+	add_child(stage)
 	collection_ring = MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 1.15
@@ -213,8 +222,17 @@ func _ready() -> void:
 		outline = ComicLook.outline()
 		add_child(outline)
 
+## Whatever the player moves right now: mech, pilot or tank.
+func actor() -> Node3D:
+	return stage.actor()
+
+
+func change_body() -> void:
+	stage.change_body()
+
+
 func disable_environment_shadows(node: Node) -> void:
-	if node is Robot3D:
+	if node is Robot3D or node is Pilot3D:
 		return
 	if node is GeometryInstance3D:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -234,12 +252,17 @@ func build_hangar_stage() -> void:
 	hangar_stage.add_child(hangar_robot)
 	hangar_robot.animation.pause()
 	hangar_robot.animation.seek(0.18, true)
+	hangar_pilot = Pilot3D.new()
+	hangar_pilot.size = BodyStage3D.PILOT_SIZE / MECH_SIZE
+	hangar_pilot.showing = true
+	hangar_pilot.helmeted = false
+	hangar_stage.add_child(hangar_pilot)
 	if not OS.has_feature("mobile"):
 		return
 	var key_light := OmniLight3D.new()
 	key_light.position = Vector3(-1.4, 2.5, 2.4)
 	key_light.light_color = Color("fff0e0")
-	key_light.light_energy = 1.75
+	key_light.light_energy = 1.1
 	key_light.omni_range = 6.5
 	key_light.light_cull_mask = 2
 	hangar_stage.add_child(key_light)
@@ -263,6 +286,16 @@ func update_base() -> void:
 	base_set.name = "Base"
 	hangar_stage.add_child(base_set)
 	HangarSet.build(base_set, game.progress, robot.skin if is_instance_valid(robot) else null)
+
+## The pilot stands next to the machine; in front of it while the pilot is being fitted out.
+func _show_pilot() -> void:
+	var progress: ProgressState = game.progress
+	hangar_pilot.dress(PilotCatalog.model(progress.selected_pilot), progress.outfit())
+	var close: bool = game.mode == "hangar" and game.hangar_tab == "pilot"
+	hangar_pilot.visible = game.mode != "end"
+	hangar_pilot.position = Vector3(-0.04, 0.0, 1.15) if close else (Vector3(0.80, 0.0, 0.98) if game.mode == "hangar" else Vector3(0.58, 0.0, 0.66))
+	hangar_pilot.rotation.y = 0.22 + 0.10 * sin(Time.get_ticks_msec() * 0.0004) if close else -0.30
+
 
 func build_mobile_hangar() -> void:
 	var hall_dark := StandardMaterial3D.new()
@@ -577,7 +610,7 @@ func update_view() -> void:
 				hangar_robot.set_skin(skin_res)
 	var chassis_id: String = game.progress.selected_chassis
 	if is_instance_valid(robot):
-		robot.set_chassis(chassis_id)
+		robot.set_chassis(game.pilot.wreck.body if not game.pilot.wreck.is_empty() and not game.pilot.wreck.tank else (game.progress.body() if game.pilot.phase == PilotRun.SEATED else robot.chassis_id))
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
 	apply_arena(game.progress.selected_arena)
@@ -590,7 +623,14 @@ func update_view() -> void:
 	if is_instance_valid(hangar_stage):
 		hangar_stage.visible = in_hangar
 		hangar_robot.set_process(in_hangar)
-	robot.visible = not in_hangar and not game.ride.riding()
+		if in_hangar:
+			_show_pilot()
+	stage.visible = not in_hangar
+	player_light.visible = not in_hangar
+	if in_hangar:
+		robot.visible = false
+		if stage.pilot:
+			stage.pilot.visible = false
 	collection_ring.visible = not in_hangar
 	entities.visible = not in_hangar
 	swarm.visible = not in_hangar
@@ -604,9 +644,9 @@ func update_view() -> void:
 		if game.mode != "end":
 			menu_state.levels = ChassisCatalog.show_gear(chassis_id)
 		hangar_robot.definitions = game.definitions
-		hangar_robot.state = game.state if game.mode == "end" else menu_state
+		hangar_robot.state = game.pilot.mech_state(game) if game.mode == "end" else menu_state
 		# After a defeat the wreck stands on the platform.
-		hangar_robot.destroyed = game.mode == "end" and game.hp <= 0.0
+		hangar_robot.destroyed = game.mode == "end" and (game.hp <= 0.0 or game.pilot.phase != PilotRun.SEATED)
 		hangar_robot.refresh()
 		hangar_angle += delta * 0.42
 		hangar_robot.rotation.y = hangar_angle
@@ -619,6 +659,9 @@ func update_view() -> void:
 		if game.mode == "end":
 			camera.position = base_pos + Vector3(2.05, 2.0, 7.8)
 			camera.look_at(base_pos + Vector3(2.05, 1.00, 0.0))
+		elif game.mode == "hangar" and game.hangar_tab == "pilot":
+			camera.position = base_pos + Vector3(-0.04, 0.78, 3.75)
+			camera.look_at(base_pos + Vector3(-0.04, 0.50, 0.0))
 		elif game.mode == "hangar":
 			camera.position = base_pos + Vector3(-0.08, 1.55, 7.2)
 			camera.look_at(base_pos + Vector3(-0.08, 0.98, 0.0))
@@ -627,12 +670,14 @@ func update_view() -> void:
 			camera.look_at(base_pos + Vector3(-0.80, 1.06, 0.0))
 		return
 	camera.fov = 40
-	robot.state = game.state
+	robot.state = game.pilot.mech_state(game)
 	robot.definitions = game.definitions
 	var center := Vector3(game.player.x / 50.0, 0, game.player.y / 50.0)
-	robot.position = center
+	stage.update(delta)
+	player_light.position = center + Vector3(-0.8, 2.2, 1.2)
 	collection_ring.position = center + Vector3(0, 0.03, 0)
-	collection_ring.scale = Vector3.ONE * (1.0 + game.state.level("magnet") * 0.2)
+	collection_ring.scale = Vector3.ONE * (1.0 + game.state.level("magnet") * 0.2) * (0.7 if game.pilot.on_foot() else 1.0)
+	collection_ring.visible = not game.pilot.falling()
 	var cam_mode: String = game.camera_shot_mode if "camera_shot_mode" in game else ""
 	if cam_mode == "overview":
 		camera.fov = 48
@@ -654,7 +699,7 @@ func update_view() -> void:
 			var follow := Springs.damp(camera_center, camera_speed, center + lead, CAMERA_FOLLOW, delta)
 			camera_center = follow[0]
 			camera_speed = follow[1]
-		camera.position = camera_center + Vector3(6, 15.5, 10.3)
+		camera.position = camera_center + Vector3(6, 15.5, 10.3) * stage.zoom
 		camera.look_at(camera_center + Vector3(0, 0.7, 0))
 		if game.shake_enabled and game.shake > 0.0:
 			camera.position += camera.basis * Vector3(game.shake_offset.x, game.shake_offset.y, 0) * 0.05
@@ -663,7 +708,7 @@ func update_view() -> void:
 		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
-	robot.set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
+	actor().set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
 	if prewarm_frames == 0:

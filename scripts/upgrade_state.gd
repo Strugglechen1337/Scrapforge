@@ -2,6 +2,8 @@ extends RefCounted
 class_name UpgradeState
 
 var levels: Dictionary = {}
+## What a pilot or a tank can learn. Empty for a mech, which can carry every module.
+var pool: Array = []
 
 func level(id: String) -> int:
 	return int(levels.get(id, 0))
@@ -49,6 +51,12 @@ func arm_socket(id: String) -> String:
 	return "right_arm" if index == 0 else "left_arm"
 
 func can_upgrade(id: String) -> bool:
+	if not pool.is_empty():
+		if id not in pool or level(id) >= 5:
+			return false
+		if id in PilotCatalog.GUNS and level(id) == 0:
+			return PilotCatalog.GUNS.filter(func(gun): return level(gun) > 0).size() < PilotCatalog.MAX_GUNS
+		return true
 	for evo_id in EVOLUTIONS:
 		if EVOLUTIONS[evo_id]["weapon"] == id and level(evo_id) > 0:
 			return false
@@ -72,7 +80,7 @@ func upgrade(id: String) -> bool:
 	return true
 
 func can_evolve_id(evo_id: String) -> bool:
-	if not EVOLUTIONS.has(evo_id) or level(evo_id) > 0:
+	if not pool.is_empty() or not EVOLUTIONS.has(evo_id) or level(evo_id) > 0:
 		return false
 	var recipe: Dictionary = EVOLUTIONS[evo_id]
 	return level(recipe["weapon"]) == 5 and level(recipe["support"]) >= EVOLUTION_SUPPORT_LEVEL
