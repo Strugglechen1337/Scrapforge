@@ -88,7 +88,7 @@ func start(game, which: String) -> void:
 	target = Vector2.INF
 	result_time = 0.0
 	next_at = game.elapsed + GAP
-	game.play_sfx(&"boss", Vector2.INF, 1.35)
+	game.play_sfx(&"alarm")
 	match which:
 		"hauler":
 			var hauler := RunSimulation.make_enemy(EnemyTraits.HAULER, _spot(game, 330.0))

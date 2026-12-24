@@ -22,6 +22,14 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 | **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
 | ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
 
+## Neu in Phase 23
+
+- **Zielen von Hand:** In den Einstellungen lässt sich `SELBST ZIELEN` einschalten. Dann bestimmt der rechte Stick (oder die Maus, am Handy ein zweiter Stick rechts), wohin geschossen wird; ausgeschaltet zielt der Mech von selbst. Ein Druck auf den rechten Stick wechselt mitten im Einsatz.
+- **Schwierigkeit:** Vor dem Einsatz stehen NORMAL, HART (+50 % Schrott) und ALBTRAUM (+100 % Schrott) zur Wahl. Bosse halten deutlich mehr aus und rufen Helfer, Panzer sind selten geworden.
+- **Neue Waffen:** Blitzspule, Kältewerfer, Minenleger und Scheibenwerfer, jede mit eigener Evolution, dazu die Module Energiezelle, Nanowerkstatt, Panzerbrecher und Stachelpanzer.
+- **Labor:** Der dritte Reiter im Hangar bietet fünf weitere dauerhafte Verbesserungen.
+- **Klang:** Alle Effekte und die Musik sind neu. Die Kampfmusik hat zwei Schichten, die zweite setzt ein, wenn es eng wird. Beides entsteht per Skript in [tools/audio/](tools/audio/).
+
 ## Steuerung
 
 - Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs. Beim Aufstieg würfelt R die Karten neu, zweimal je Lauf.

@@ -546,6 +546,13 @@ func play_sfx(id: StringName, pos := Vector2.INF, pitch := 0.0) -> void:
 		am.play(id, pos, pitch)
 
 
+## How hot the fight is, from 0 to 1: many enemies, an event running or little hull left.
+func tension() -> float:
+	var crowd := clampf((enemies.size() - 12) / 30.0, 0.0, 1.0)
+	var danger := 1.0 if hp < max_hp() * 0.35 else 0.0
+	return maxf(crowd, maxf(danger, 0.8 if events.type != "" else 0.0))
+
+
 func play_music(which: String) -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
@@ -859,6 +866,7 @@ func _process(delta: float) -> void:
 		return
 	robot.visible = false
 	world_3d.update_view()
+	AudioManager.muffled = AudioManager.current_music != "menu" and (mode != "playing" or pilot.falling())
 	if mode != "playing":
 		queue_redraw()
 		return
@@ -868,6 +876,7 @@ func _process(delta: float) -> void:
 			return
 		delta *= PilotRun.SLOWED
 	elapsed += delta
+	AudioManager.tension = tension()
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
 	white_flash = maxf(0.0, white_flash - delta * 1.7)
 	GameHUD.settle(self, delta)

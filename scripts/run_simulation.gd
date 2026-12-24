@@ -214,6 +214,7 @@ static func update_enemies(game, delta: float) -> void:
 				enemy.hp -= delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player)
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
+					game.play_sfx(&"saw", enemy.pos)
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)

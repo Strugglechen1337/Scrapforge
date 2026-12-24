@@ -61,7 +61,7 @@ func kill(game, heating := true) -> void:
 		heat = 1.0
 		full = OVERHEAT_TIME + game.progress.perk("overheat")
 		overheat = full
-		game.play_sfx(&"boss", game.player, 1.7)
+		game.play_sfx(&"alarm", game.player, 1.3)
 		if Mutations.has(game, "reactor"):
 			game.hp = maxf(1.0, game.hp - REACTOR_DAMAGE)
 			game.hit_flash = 0.4
