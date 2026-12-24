@@ -34,7 +34,7 @@ const OUTFIT_TITLES := {"standard": "STANDARD", "desert": "WÜSTE", "hazard": "G
 const VISORS := {"blackops": Color(1.0, 0.14, 0.08, 1.0), "desert": Color(1.0, 0.50, 0.12, 1.0), "hazard": Color(1.0, 0.80, 0.25, 1.0)}
 
 ## What lies around on the map, and how often.
-const HULLS := {"tank_recon": 7, "tank_siege": 4, "tank_hover": 4, "salvaged": 40, "prototype": 3, "titan": 3}
+const HULLS := {"tank_recon": 14, "tank_siege": 8, "tank_hover": 8, "salvaged": 80, "prototype": 3, "titan": 3}
 const LEGENDARY := ["prototype", "titan"]
 
 
