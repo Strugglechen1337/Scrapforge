@@ -35,6 +35,8 @@ const LABEL_MERGE_RADIUS := 1.4
 ## The small screen of a phone gets fewer numbers at once.
 const PHONE_LABELS := 10
 const LABEL_POP := 0.09
+## Damage numbers can be switched off in the settings.
+static var numbers := true
 var orange := StandardMaterial3D.new()
 var hot_core := StandardMaterial3D.new()
 var cyan := StandardMaterial3D.new()
@@ -1135,6 +1137,8 @@ static func number_size(value: int, strong := false) -> float:
 # PC: outlined numbers, white normal / gold strong (rocket, plasma, critical).
 # Hits on the same spot within a short time are merged into one label.
 func damage(p: Vector2, value: int, strong := false) -> void:
+	if not numbers:
+		return
 	if ComicLook.lite():
 		for slot in label_pool:
 			if not slot.active:

@@ -11,6 +11,14 @@ const ELITE_GAP := 28.0
 ## Waves pause here. The renderer draws EnemySwarm3D.CAPACITY enemies; the gap keeps room
 ## for elites and the boss, so nothing invisible can ever deal damage.
 const MAX_WAVE_ENEMIES := 560
+## Between two events the swarm comes in one push from one side, with a breather after it.
+const SURGE_FIRST := 76.0
+const SURGE_EVERY := RunEvents.GAP
+const SURGE_TIME := 8.0
+const SURGE_PUSH := 2.7
+const SURGE_WIDTH := 0.55
+const LULL_TIME := 7.0
+const LULL := 0.35
 const BOSS_SWARM := 0.5
 ## A boss flattens houses within this distance.
 const BOSS_REACH := 60.0
@@ -85,6 +93,7 @@ static func spawn_boss(game) -> void:
 		b_kind = CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind).pick_random()
 	var boss := toughen(game, make_enemy(b_kind, game.player + Vector2(215, 25)))
 	boss["intro"] = 1.35
+	RunBanner.say(game, BossAttacks.NAMES[b_kind], "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
 	game.enemies.append(boss)
 
 
@@ -97,11 +106,43 @@ static func shoot_enemy(game, origin: Vector2, direction: Vector2, speed := 240.
 ## Enemies per second. Rises in one smooth curve up to the boss, without a sudden wall.
 ## During the boss fight the swarm thins out, so the boss stays the main threat.
 static func spawn_rate(elapsed: float, boss_fight := false) -> float:
-	var rate := lerpf(0.9, 8.8, pow(clampf(elapsed / 300.0, 0.0, 1.0), 2.0))
+	var rate := lerpf(1.35, 8.8, pow(clampf(elapsed / 300.0, 0.0, 1.0), 1.8))
 	return rate * BOSS_SWARM if boss_fight else rate
 
 
+## Seconds since the last push began, or -1 when there is none.
+static func surge_age(game) -> float:
+	if game.elapsed < SURGE_FIRST or game.boss_spawned:
+		return -1.0
+	return fmod(game.elapsed - SURGE_FIRST, SURGE_EVERY)
+
+
+static func surging(game) -> bool:
+	var age := surge_age(game)
+	return age >= 0.0 and age < SURGE_TIME
+
+
+## How much faster or slower than usual enemies arrive right now.
+static func pace(game) -> float:
+	var age := surge_age(game)
+	if age < 0.0 or age >= SURGE_TIME + LULL_TIME:
+		return 1.0
+	return SURGE_PUSH if age < SURGE_TIME else LULL
+
+
+static func _announce_surge(game) -> void:
+	var number := int((game.elapsed - SURGE_FIRST) / SURGE_EVERY)
+	if not surging(game) or game.surge == number:
+		return
+	game.surge = number
+	game.surge_side = randf() * TAU
+	RunBanner.say(game, "SCHWARMWELLE", "Sie kommen von einer Seite", RunBanner.RED, true)
+	game.play_sfx(&"alarm")
+
+
 static func spawn_waves(game, delta: float) -> void:
+	if not game.autoplay:
+		_announce_surge(game)
 	game.spawn_clock -= delta
 	if game.spawn_clock > 0:
 		return
@@ -124,7 +165,7 @@ static func spawn_waves(game, delta: float) -> void:
 		var elite_kind := 1 if randi() % 2 == 0 else 2
 		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true)))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
-	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
+	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * pace(game) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
 	for w in range(wave_count):
 		var roll := randi() % 100
 		var kind := 0
@@ -139,7 +180,7 @@ static func spawn_waves(game, delta: float) -> void:
 			kind = special
 		if Mutations.has(game, "mines") and game.elapsed >= 15.0 and randf() < Mutations.DEFS.mines.bombers:
 			kind = EnemyTraits.BOMBER
-		var angle := randf() * TAU
+		var angle: float = game.surge_side + randf_range(-SURGE_WIDTH, SURGE_WIDTH) if surging(game) else randf() * TAU
 		var spawn_dist := 280.0 if game.elapsed < 5.0 else 580.0
 		game.enemies.append(toughen(game, make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist)))
 

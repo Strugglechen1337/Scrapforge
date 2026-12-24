@@ -409,6 +409,7 @@ static func update_pickups(game, delta: float) -> void:
 	for i in range(game.magnets.size() - 1, -1, -1):
 		if game.player.distance_to(game.magnets[i]) < CRATE_RADIUS:
 			game.motes.call_in()
+			RunBanner.say(game, "MAGNET", "Alle Erfahrung kommt zu dir", ScrapUI.CYAN, false, 1.5)
 			game.world_3d.effects_3d.shock_ring(game.magnets[i], 210.0, true)
 			game.play_sfx(&"upgrade", game.magnets[i])
 			game.magnets.remove_at(i)

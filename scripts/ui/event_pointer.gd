@@ -29,6 +29,10 @@ func _targets() -> Array:
 	var hull: Dictionary = game.pilot.beacon(game) if not game.pilot.hulls.is_empty() else {}
 	if not hull.is_empty():
 		out.append([hull.pos, BodyStage3D.GOLD if hull.id in PilotCatalog.LEGENDARY else Color("ff9a4a")])
+	if not game.magnets.is_empty():
+		out.append([game.magnets[0], ScrapUI.CYAN])
+	if RunSimulation.surging(game):
+		out.append([game.player + Vector2.from_angle(game.surge_side) * 900.0, RunBanner.RED])
 	return out
 
 

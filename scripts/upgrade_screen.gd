@@ -120,7 +120,7 @@ static func _begin(game, title: String, subtitle: String, look: String, badge :=
 	var shade := ColorRect.new()
 	shade.color = Color(0.012, 0.016, 0.024, 0.66)
 	game.panel.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ScrapUI.cover(shade)
 	var head := ForgeTitle.new(title, 92, look)
 	head.position = Vector2(240, 26)
 	head.size = Vector2(800, 104)
@@ -161,20 +161,22 @@ static func _footer(game) -> void:
 	ScrapUI.anchor_horizontal(bar, 0.5)
 	bar.add(HudParts.points([-26, 24, 0, 0, 460, 0, 486, 24, 506, 60, -46, 60]), 3.0, Color(0, 0, 0, 0), {"steel": Color("565f57")})
 	bar.add(HudParts.points([24, -2, 436, -2, 462, 60, -2, 60]), 3.0)
-	GameHUD._on(bar, "KLICKE ZUM AUSWÄHLEN  •  [ENTER] BESTÄTIGEN", Vector2(0, 11), 17, Color("a9b4bb"), 460, HORIZONTAL_ALIGNMENT_CENTER)
+	InputHints.follow(GameHUD._on(bar, "", Vector2(0, 9), 19, Color("d3dbe0"), 460, HORIZONTAL_ALIGNMENT_CENTER), "KLICKEN  ODER  [ENTER]", "[A]  AUSWÄHLEN", "TIPPE AUF EINE KARTE")
 
 
 ## Twice per run the three cards can be thrown back.
 static func _reroll_button(game, force_show: bool) -> void:
-	var button: Button = game.button("      NEU WÜRFELN (%d/%d)" % [game.rerolls, rerolls(game.progress)], func(): reroll(game, force_show), ScrapUI.CYAN, Vector2(212, 46))
+	var words := "      NEU WÜRFELN (%d/%d)" % [game.rerolls, rerolls(game.progress)]
+	var button: Button = game.button(words, func(): reroll(game, force_show), ScrapUI.CYAN, Vector2(252, 50))
+	InputHints.follow(button, words + "  [R]", words + "  [Y]", words)
 	button.set_meta("reroll", true)
 	button.add_theme_font_size_override("font_size", 16)
 	button.disabled = game.rerolls <= 0
-	button.position = Vector2(1048, 740)
+	button.position = Vector2(1008, 736)
 	game.panel.add_child(button)
 	ScrapUI.anchor_horizontal(button, 1.0)
 	var dice := ScrapUI.Glyph.new("dice", Color("e6edf0") if game.rerolls > 0 else Color("5d666e"), 24)
-	dice.position = Vector2(16, 11)
+	dice.position = Vector2(16, 13)
 	dice.size = Vector2(24, 24)
 	button.add_child(dice)
 	var shortcut := Shortcut.new()
@@ -305,8 +307,8 @@ static func _add_stats(game, info: VBoxContainer, id: String, level: int, about:
 		body.max_lines_visible = 2 if rows == 2 else 3
 		body.custom_minimum_size = Vector2(info.custom_minimum_size.x, 0)
 		body.add_theme_font_override("font", ScrapUI.font(500, 0))
-		body.add_theme_font_size_override("font_size", 15)
-		body.add_theme_color_override("font_color", Color("aab6bd"))
+		body.add_theme_font_size_override("font_size", 17)
+		body.add_theme_color_override("font_color", Color("c3cdd3"))
 		info.add_child(body)
 
 
@@ -323,11 +325,11 @@ static func _add_evolution(game, card: Button, id: String) -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
-	row.position = Vector2(30, card.custom_minimum_size.y - 47)
-	row.custom_minimum_size = Vector2(card.custom_minimum_size.x - 60, 0)
+	row.position = Vector2(20, card.custom_minimum_size.y - 50)
+	row.custom_minimum_size = Vector2(card.custom_minimum_size.x - 40, 0)
 	card.add_child(row)
-	row.add_child(game.heading(game.definitions[evo_id].title.to_upper(), 13, ScrapUI.VIOLET.lightened(0.25)))
-	row.add_child(game.heading("+ %s %d/%d" % [game.definitions[partner].title.to_upper(), owned, needed], 13, Color.WHITE if owned > 0 else ScrapUI.TEXT_MUTED))
+	row.add_child(game.heading(game.definitions[evo_id].title.to_upper(), 15, ScrapUI.VIOLET.lightened(0.3)))
+	row.add_child(game.heading("+ %s %d/%d" % [game.definitions[partner].title.to_upper(), owned, needed], 15, Color.WHITE if owned > 0 else Color("a9b4bb")))
 
 
 # Cards rise into place one after another, each well under a quarter second.

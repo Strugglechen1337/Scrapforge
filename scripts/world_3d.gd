@@ -652,7 +652,7 @@ func update_view() -> void:
 	if in_hangar:
 		update_base()
 		if game.mode != "end":
-			menu_state.levels = ChassisCatalog.show_gear(chassis_id)
+			menu_state.levels = {} if game.mode == "hangar" and game.hangar_tab == "pilot" else ChassisCatalog.show_gear(chassis_id)
 		hangar_robot.definitions = game.definitions
 		hangar_robot.state = game.pilot.mech_state(game) if game.mode == "end" else menu_state
 		# After a defeat the wreck stands on the platform.
@@ -660,6 +660,11 @@ func update_view() -> void:
 		hangar_robot.refresh()
 		hangar_angle += delta * 0.42
 		hangar_robot.rotation.y = hangar_angle
+		# Behind the pilot the mech stands back and unarmed, so nothing sticks out behind the head.
+		var backdrop: bool = game.mode == "hangar" and game.hangar_tab == "pilot"
+		hangar_robot.position = Vector3(0.0, 0.0, -1.7) if backdrop else Vector3.ZERO
+		if backdrop:
+			hangar_robot.rotation.y = -0.30
 		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations"]:
 			# On the title picture the mech stands turned towards the plate and only sways a little.
 			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)

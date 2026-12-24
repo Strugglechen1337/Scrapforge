@@ -61,7 +61,7 @@ static func show_menu(game) -> void:
 	game.menu_buttons.clear()
 	var plate := MenuPlate.new()
 	game.panel.add_child(plate)
-	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ScrapUI.cover(plate)
 	var corners := MenuPlate.Corners.new()
 	game.panel.add_child(corners)
 	corners.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,8 +103,10 @@ static func show_menu(game) -> void:
 	wire_vertical_focus(focus_controls)
 
 	var version := "V" + str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
-	for entry in [[version, 34.0, HORIZONTAL_ALIGNMENT_LEFT], ["MOBILE EDITION" if OS.has_feature("mobile") else "PC EDITION", 126.0, HORIZONTAL_ALIGNMENT_LEFT], ["DRÜCKE [ENTER]", 244.0, HORIZONTAL_ALIGNMENT_RIGHT]]:
+	for entry in [[version, 34.0, HORIZONTAL_ALIGNMENT_LEFT], ["MOBILE EDITION" if OS.has_feature("mobile") else "PC EDITION", 126.0, HORIZONTAL_ALIGNMENT_LEFT], ["", 244.0, HORIZONTAL_ALIGNMENT_RIGHT]]:
 		var line := heading(entry[0], 14, ScrapUI.TEXT_MUTED, entry[2])
+		if entry[0] == "":
+			InputHints.follow(line, "[ENTER]  WÄHLEN", "[A]  WÄHLEN", "")
 		line.custom_minimum_size = Vector2(200 if entry[1] > 200.0 else 90, 20)
 		line.position = Vector2(entry[1], -44)
 		game.panel.add_child(line)
@@ -116,6 +118,30 @@ static func show_menu(game) -> void:
 	if is_instance_valid(game.world_3d):
 		game.world_3d.update_view()
 	game.queue_redraw()
+
+
+## The credits file is written in Markdown; here it becomes headings, names and small print.
+static func credits_text(source: String) -> String:
+	var link := RegEx.create_from_string("\\[([^\\]]+)\\]\\((https?://[^)]+)\\)")
+	var bold := RegEx.create_from_string("\\*\\*(.+?)\\*\\*")
+	var address := RegEx.create_from_string("https?://[^\\s,;)]+")
+	var out := PackedStringArray()
+	for raw: String in source.split("\n"):
+		var line := raw.strip_edges()
+		if line.is_empty():
+			if not out.is_empty() and out[-1] != "":
+				out.append("")
+			continue
+		if line.begins_with("#"):
+			out.append("[font_size=25][color=#33f5ff]%s[/color][/font_size]" % line.lstrip("# ").to_upper())
+			continue
+		line = link.sub(line, "$1 $2", true).replace("`", "")
+		# Square brackets of the text itself are no tags.
+		line = line.replace("[", "[lb]")
+		line = address.sub(line, "[color=#6f8794][font_size=14]$0[/font_size][/color]", true)
+		line = bold.sub(line, "[b][color=#ffc873]$1[/color][/b]", true)
+		out.append(("•  " + line.substr(2)) if line.begins_with("- ") else line)
+	return "\n".join(out)
 
 
 static func show_credits(game) -> void:
@@ -134,14 +160,19 @@ static func show_credits(game) -> void:
 	credits.custom_minimum_size = Vector2(1000, 560)
 	credits.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	credits.scroll_active = true
-	credits.text = FileAccess.get_file_as_string("res://CREDITS.md")
+	credits.bbcode_enabled = true
+	credits.text = credits_text(FileAccess.get_file_as_string("res://CREDITS.md"))
 	credits.add_theme_font_size_override("normal_font_size", 18)
+	credits.add_theme_font_size_override("bold_font_size", 20)
+	credits.add_theme_font_override("bold_font", ScrapUI.font(700, 1))
+	credits.add_theme_constant_override("line_separation", 4)
 	box.add_child(credits)
 	var controls := HBoxContainer.new()
 	box.add_child(controls)
 	var up := button(game, "▲", func(): credits.get_v_scroll_bar().value -= 180, ScrapUI.CYAN, Vector2(90, 52))
 	var down := button(game, "▼", func(): credits.get_v_scroll_bar().value += 180, ScrapUI.CYAN, Vector2(90, 52))
-	var back := button(game, "ZURÜCK (ESC / B)", game.show_menu, ScrapUI.ORANGE, Vector2(300, 52))
+	var back := button(game, "", game.show_menu, ScrapUI.ORANGE, Vector2(300, 52))
+	InputHints.follow(back, "ZURÜCK  [ESC]", "ZURÜCK  [B]", "ZURÜCK")
 	for control in [up, down, back]:
 		controls.add_child(control)
 	wire_horizontal_focus([up, down, back])
@@ -646,6 +677,20 @@ static func show_settings(game) -> void:
 	box.add_child(shake_button)
 	focus_controls.append(shake_button)
 
+	var numbers := CheckButton.new()
+	numbers.text = "SCHADENSZAHLEN"
+	numbers.button_pressed = game.numbers_enabled
+	numbers.custom_minimum_size = Vector2(480, 52)
+	numbers.set_meta("numbers", true)
+	numbers.toggled.connect(func(v: bool):
+		game.ui_confirmed.emit(numbers)
+		game.numbers_enabled = v
+		CombatEffects3D.numbers = v
+		game.save_settings()
+	)
+	box.add_child(numbers)
+	focus_controls.append(numbers)
+
 	var fullscreen := CheckButton.new()
 	fullscreen.text = "VOLLBILDMODUS"
 	fullscreen.button_pressed = game.fullscreen_enabled
@@ -676,19 +721,13 @@ static func show_settings(game) -> void:
 	box.add_child(quality_button)
 	focus_controls.append(quality_button)
 
-	var lang_btn := button(game, "SPRACHE: DEUTSCH", func():
-		game.language = "de"
-		game.save_settings()
-	, ScrapUI.CYAN, Vector2(480, 52))
-	box.add_child(lang_btn)
-	focus_controls.append(lang_btn)
-
 	var back_target := func():
 		if game.resume_mode == "pause":
 			game.show_pause()
 		else:
 			game.show_menu()
-	var back := button(game, "ZURÜCK (ESC / B)", back_target, ScrapUI.ORANGE, Vector2(480, 54))
+	var back := button(game, "", back_target, ScrapUI.ORANGE, Vector2(480, 54))
+	InputHints.follow(back, "ZURÜCK  [ESC]", "ZURÜCK  [B]", "ZURÜCK")
 	box.add_child(back)
 	focus_controls.append(back)
 
@@ -705,11 +744,14 @@ static func show_pause(game) -> void:
 	var shade := ColorRect.new()
 	shade.color = Color(0.015, 0.03, 0.055, 0.78)
 	game.panel.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ScrapUI.cover(shade)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	game.panel.add_child(center)
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	game.panel.add_child(middle)
+	var center := HBoxContainer.new()
+	center.add_theme_constant_override("separation", 26)
+	middle.add_child(center)
 
 	var frame := PanelContainer.new()
 	var style := ScrapUI.make_chamfer_style(Color(0.05, 0.075, 0.118, 0.95), ScrapUI.ORANGE, 2, 14)
@@ -739,7 +781,54 @@ static func show_pause(game) -> void:
 	box.add_child(b_settings)
 	box.add_child(b_quit)
 	wire_vertical_focus([b_resume, b_settings, b_quit])
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	center.add_child(_build_panel(game))
 	b_resume.grab_focus()
+
+
+## Next to the pause menu: what is mounted, what it adds up to and how far the evolutions are.
+static func _build_panel(game) -> PanelContainer:
+	var frame := PanelContainer.new()
+	var style := ScrapUI.make_chamfer_style(Color(0.05, 0.075, 0.118, 0.95), ScrapUI.CYAN, 2, 14)
+	style.content_margin_left = 24
+	style.content_margin_right = 24
+	style.content_margin_top = 20
+	style.content_margin_bottom = 22
+	frame.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	frame.add_child(box)
+	box.add_child(heading("DEIN AUFBAU", 26, Color.WHITE))
+	var sums := HBoxContainer.new()
+	sums.add_theme_constant_override("separation", 8)
+	box.add_child(sums)
+	var state: UpgradeState = game.state
+	var body: String = game.progress.body()
+	for entry: Array in [
+		["HÜLLE", "%d / %d" % [maxi(0, roundi(game.hp)), roundi(game.max_hp())], _hull_colour(game)],
+		["SCHADEN", "%+d %%" % roundi((game.progress.damage_multiplier() - 1.0) * 100.0), Color("ffc873")],
+		["FEUERRATE", "+%d %%" % roundi((ModuleStats.fire_rate(state) - 1.0) * 100.0), Color("ffc873")],
+		["KRITISCH", "%d %%" % roundi(ModuleStats.crit_chance(state) * 100.0), Color("ffc873")],
+		["PANZERUNG", "%d %%" % roundi(ModuleStats.total_armor(state, ChassisCatalog.armor_bonus(body)) * 100.0), ScrapUI.CYAN],
+	]:
+		var cell := VBoxContainer.new()
+		cell.custom_minimum_size = Vector2(118, 0)
+		cell.add_theme_constant_override("separation", 0)
+		cell.add_child(heading(entry[0], 13, ScrapUI.TEXT_MUTED))
+		cell.add_child(heading(entry[1], 23, entry[2]))
+		sums.add_child(cell)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var list := BuildList.grid(game, state.levels, 2, 310.0, true)
+	var lines := ceili(list.get_child_count() / 2.0)
+	scroll.custom_minimum_size = Vector2(642, minf(lines * (BuildList.HIGH + 8.0) - 8.0, 460.0))
+	scroll.add_child(list)
+	box.add_child(scroll)
+	return frame
+
+
+static func _hull_colour(game) -> Color:
+	return GameHUD.HULL.lightened(0.2) if game.hp > game.max_hp() * 0.35 else GameHUD.HULL_LOW.lightened(0.15)
 
 
 static func show_end(game, victory: bool) -> void:
@@ -802,7 +891,6 @@ static func show_end(game, victory: bool) -> void:
 	var mech_state: UpgradeState = game.pilot.mech_state(game)
 	var levels := mech_state.levels.duplicate()
 	levels.merge(game.state.levels)
-	var equipped_ids: Array = (game.EVO_IDS + game.IDS + PilotCatalog.GEAR).filter(func(id): return int(levels.get(id, 0)) > 0)
 	for pair in [
 		["ZEIT", "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60], ScrapUI.TEXT_LIGHT],
 		["ABSCHÜSSE", str(game.kills), ScrapUI.ORANGE],
@@ -826,64 +914,50 @@ static func show_end(game, victory: bool) -> void:
 		box.add_child(heading("MECH-RANG %d ERREICHT  ·  DAUERHAFT +%d HÜLLE, +%d %% SCHADEN" % [game.progress.rank, roundi(game.new_ranks * ProgressState.RANK_HULL), roundi(game.new_ranks * ProgressState.RANK_DAMAGE * 100.0)], 17, Color("ffc873")))
 	for gid: String in game.new_goals.slice(0, 2):
 		var goal: Dictionary = UnlockCatalog.GOALS[gid]
-		box.add_child(heading("FREIGESCHALTET: %s  ·  DAUERHAFT %s" % [goal.title, goal.perk_text], 16, UpgradeScreen.GAIN))
+		box.add_child(heading("FREIGESCHALTET: %s  ·  DAUERHAFT %s" % [goal.title, str(goal.perk_text).to_upper()], 16, UpgradeScreen.GAIN))
 	if game.new_goals.size() > 2:
-		box.add_child(heading("und %d weitere Ziele, siehe Freischaltungen" % (game.new_goals.size() - 2), 15, UpgradeScreen.GAIN))
+		box.add_child(heading("UND %d WEITERE ZIELE  ·  SIEHE FREISCHALTUNGEN" % (game.new_goals.size() - 2), 15, UpgradeScreen.GAIN))
 
-	box.add_child(heading("INSTALLIERTE BAUTEILE (%d)" % equipped_ids.size(), 16, ScrapUI.CYAN))
+	var other := BuildList.others(game)
+	var caption := HBoxContainer.new()
+	box.add_child(caption)
+	var what := heading("SCHADEN JE WAFFE", 16, ScrapUI.CYAN)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.add_child(what)
+	if not other.is_empty():
+		caption.add_child(heading(other, 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
 
 	var module_scroll := ScrollContainer.new()
 	var may_go_on: bool = victory and not game.endless
 	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0)
-	module_scroll.custom_minimum_size = Vector2(0, maxf(56.0, (206 if may_go_on else 262) - news * 33))
+	module_scroll.custom_minimum_size = Vector2(0, maxf(124.0, (262 if may_go_on else 326) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	module_scroll.add_child(BuildList.grid(game, levels, 2, 298.0, false))
 	box.add_child(module_scroll)
-	var mod_grid := GridContainer.new()
-	mod_grid.columns = 2
-	mod_grid.add_theme_constant_override("h_separation", 10)
-	mod_grid.add_theme_constant_override("v_separation", 8)
-	module_scroll.add_child(mod_grid)
-
-	for id: String in equipped_ids:
-		var def: UpgradeDefinition = game.definitions[id]
-		var lv: int = int(levels.get(id, 0))
-		var mcard := PanelContainer.new()
-		var maccent := ScrapUI.module_accent(id)
-		var mstyle := ScrapUI.make_chamfer_style(Color(0.035, 0.055, 0.088, 0.92), maccent, 1, 6, 3)
-		mstyle.content_margin_left = 10
-		mstyle.content_margin_right = 10
-		mstyle.content_margin_top = 6
-		mstyle.content_margin_bottom = 6
-		mcard.add_theme_stylebox_override("panel", mstyle)
-		mcard.custom_minimum_size = Vector2(298, 52)
-		var mrow := HBoxContainer.new()
-		mrow.add_theme_constant_override("separation", 10)
-		mcard.add_child(mrow)
-		mrow.add_child(ScrapUI.ModuleIcon.new(id, true))
-		var mtxt := VBoxContainer.new()
-		mtxt.add_theme_constant_override("separation", 0)
-		mtxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		mtxt.add_child(heading(def.title.to_upper(), 15, ScrapUI.TEXT_LIGHT))
-		mtxt.add_child(heading(ScrapUI.socket_label(id, def.socket), 11, ScrapUI.TEXT_MUTED))
-		mrow.add_child(mtxt)
-		mrow.add_child(heading("EVO" if id in game.EVO_IDS else str(lv), 15, maccent, HORIZONTAL_ALIGNMENT_RIGHT))
-		mod_grid.add_child(mcard)
 
 	var saved := heading("", 14, ScrapUI.CYAN)
-	var btn_save := button(game, "SCREENSHOT SPEICHERN", func():
+	var small := HBoxContainer.new()
+	small.add_theme_constant_override("separation", 10)
+	var btn_save := button(game, "BILD SPEICHERN", func():
 		var path := "user://scrapforge-%d.png" % int(Time.get_unix_time_from_system())
 		game.save_image(path)
 		saved.text = "GESPEICHERT: " + ProjectSettings.globalize_path(path)
-	, ScrapUI.CYAN, Vector2(600, 52))
-	var btn_retry := button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(600, 52))
-	var btn_menu := button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(600, 52))
-	var choices: Array[Control] = [btn_retry, btn_menu, btn_save]
+	, ScrapUI.CYAN, Vector2(302, 50))
+	var btn_retry := button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(614, 54))
+	var btn_menu := button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
+	var choices: Array[Control] = [btn_retry, btn_menu]
 	if may_go_on:
-		var btn_on := button(game, "WEITERKÄMPFEN  ·  ÜBERNIMM DAS WRACK", game.go_endless, ScrapUI.ORANGE, Vector2(600, 52))
+		var btn_on := button(game, "WEITERKÄMPFEN  ·  ÜBERNIMM DAS WRACK", game.go_endless, ScrapUI.ORANGE, Vector2(614, 54))
 		btn_on.set_meta("go_endless", true)
 		choices.push_front(btn_on)
-	for choice in choices:
-		box.add_child(choice)
+		box.add_child(btn_on)
+	box.add_child(btn_retry)
+	small.add_child(btn_menu)
+	small.add_child(btn_save)
+	box.add_child(small)
 	box.add_child(saved)
+	wire_horizontal_focus([btn_menu, btn_save])
+	btn_save.focus_neighbor_top = btn_retry.get_path()
+	btn_save.focus_neighbor_bottom = choices[0].get_path()
 	wire_vertical_focus(choices)
 	choices[0].grab_focus()

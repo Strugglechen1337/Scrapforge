@@ -5,6 +5,7 @@ extends RefCounted
 ## close to that line. Switched on in the settings or by pressing the right stick.
 
 const DEAD := 0.28
+const WOBBLE := 0.16
 ## Cosine of the angle within which an enemy counts as aimed at, and how far beside the line at least.
 const CONE := 0.965
 const BESIDE := 34.0
@@ -36,10 +37,23 @@ static func walk(way: Vector2) -> Vector2:
 	return (side * way.x + back * way.y * view.length() / view.y).normalized() * way.length()
 
 
+## The left stick without its rest wobble, from a slow walk to full speed.
+static func left_stick() -> Vector2:
+	var way := _farthest(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	if way.length() < WOBBLE:
+		return Vector2.ZERO
+	return way.normalized() * clampf((way.length() - WOBBLE) / (0.92 - WOBBLE), 0.0, 1.0)
+
+
 static func stick() -> Vector2:
+	return _farthest(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+
+
+## Of all controllers the one that is held furthest.
+static func _farthest(across: JoyAxis, along: JoyAxis) -> Vector2:
 	var best := Vector2.ZERO
 	for pad in Input.get_connected_joypads():
-		var way := Vector2(Input.get_joy_axis(pad, JOY_AXIS_RIGHT_X), Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y))
+		var way := Vector2(Input.get_joy_axis(pad, across), Input.get_joy_axis(pad, along))
 		if way.length_squared() > best.length_squared():
 			best = way
 	return best

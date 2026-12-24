@@ -82,6 +82,7 @@ func cancel() -> void:
 	set_direction(Vector2.ZERO)
 
 func _input(event: InputEvent) -> void:
+	if InputHints.watch(event): InputHints.refresh(get_tree())
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		if event is InputEventJoypadMotion and absf(event.axis_value) < 0.2: return
 		# The back gesture of a phone arrives as a key and is no keyboard.

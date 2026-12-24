@@ -39,6 +39,24 @@ static func apply_safe_layout(control: Control) -> void:
 	control.size = layout.size / factor
 	control.scale = Vector2.ONE * factor
 
+## The whole window in the units of `inside`. The panel of a screen stays clear of notches and system
+## bars; shades and backgrounds must reach the edges of the glass all the same.
+static func window_in(inside: Control) -> Rect2:
+	if not inside.is_inside_tree():
+		return Rect2(Vector2.ZERO, inside.size)
+	var back := inside.get_global_transform().affine_inverse()
+	return Rect2(back * Vector2.ZERO, back.get_scale() * inside.get_viewport_rect().size)
+
+## Lets a control fill the window, even where its parent does not.
+static func cover(control: Control) -> void:
+	var parent := control.get_parent_control()
+	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var window := window_in(parent)
+	control.offset_left = minf(0.0, window.position.x)
+	control.offset_top = minf(0.0, window.position.y)
+	control.offset_right = maxf(0.0, window.end.x - parent.size.x)
+	control.offset_bottom = maxf(0.0, window.end.y - parent.size.y)
+
 static func anchor_horizontal(control: Control, fraction: float) -> void:
 	var original := control.position
 	var parent := control.get_parent_control()
@@ -86,6 +104,8 @@ static func _forge_theme(theme: Theme) -> void:
 		theme.set_color("font_hover_color", kind, Color.WHITE)
 		theme.set_color("font_focus_color", kind, Color.WHITE)
 		theme.set_color("font_pressed_color", kind, Color.WHITE)
+	for state: Array in [["checked", true, 1.0], ["unchecked", false, 1.0], ["checked_disabled", true, 0.4], ["unchecked_disabled", false, 0.4]]:
+		theme.set_icon(state[0], "CheckButton", _switch(state[1], state[2]))
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(0.02, 0.026, 0.036, 0.95)
 	track.content_margin_top = 3
@@ -97,6 +117,13 @@ static func _forge_theme(theme: Theme) -> void:
 	var lit := filled.duplicate() as StyleBoxFlat
 	lit.bg_color = CYAN
 	theme.set_stylebox("grabber_area_highlight", "HSlider", lit)
+
+## A switch that can be read from an arm's length.
+static func _switch(on: bool, alpha: float) -> Texture2D:
+	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='76' height='36' opacity='%s'><rect x='2' y='2' width='72' height='32' rx='16' fill='%s' stroke='%s' stroke-width='3'/><circle cx='%d' cy='18' r='11' fill='%s'/></svg>" % [alpha, "#0f7f92" if on else "#11161d", "#5fe9ff" if on else "#76828d", 58 if on else 18, "#ffffff" if on else "#8f9aa5"]
+	var image := Image.new()
+	image.load_svg_from_string(svg)
+	return ImageTexture.create_from_image(image)
 
 ## The one panel look of the game: a riveted steel frame. The accent lights the inner edge.
 static func make_chamfer_style(bg: Color, border: Color, border_w := 2, corner := 10, _accent_left := 0, glow_color := Color(0, 0, 0, 0), glow_size := 0) -> ForgeStyle:
@@ -203,6 +230,15 @@ static func edge_shade(parent: Control, side: Side, extent: float, strength := 0
 		SIDE_RIGHT: rect.offset_left = -extent
 		SIDE_TOP: rect.offset_bottom = extent
 		SIDE_BOTTOM: rect.offset_top = -extent
+	var window := window_in(parent)
+	if side != SIDE_RIGHT:
+		rect.offset_left = minf(0.0, window.position.x)
+	if side != SIDE_BOTTOM:
+		rect.offset_top = minf(0.0, window.position.y)
+	if side != SIDE_LEFT:
+		rect.offset_right = maxf(0.0, window.end.x - parent.size.x)
+	if side != SIDE_TOP:
+		rect.offset_bottom = maxf(0.0, window.end.y - parent.size.y)
 
 static func socket_label(id: String, socket: String) -> String:
 	if id == "swarm":

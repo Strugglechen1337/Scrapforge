@@ -52,6 +52,11 @@ var nuke := Nuke.new()
 var report := DamageReport.new()
 ## Magnets on the floor: they call in everything that lies around.
 var magnets: Array[Vector2] = []
+## What the words across the screen say, see run_banner.gd.
+var banner := {}
+## The push of the swarm that runs or ran last: its number and where it comes from.
+var surge := -1
+var surge_side := 0.0
 var next_magnet := WeaponLogic.MAGNET_FIRST
 ## Fades from 1 after a nuclear strike.
 var white_flash := 0.0
@@ -122,6 +127,7 @@ var world_3d: ScrapWorld3D
 var boss_spawned := false
 var won := false
 var shake_enabled := true
+var numbers_enabled := true
 ## The player points the weapons with the right stick, see Aiming.
 var manual_aim := false
 var shake := 0.0
@@ -326,6 +332,7 @@ func save_settings(path: String = SETTINGS_PATH) -> void:
 	cfg.load(path)
 	cfg.set_value("player", "skin", selected_skin)
 	cfg.set_value("display", "shake_enabled", shake_enabled)
+	cfg.set_value("display", "numbers", numbers_enabled)
 	cfg.set_value("controls", "manual_aim", manual_aim)
 	cfg.set_value("display", "language", language)
 	cfg.set_value("display", "fullscreen", fullscreen_enabled)
@@ -340,6 +347,8 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 		if loaded_skin in SKIN_IDS:
 			selected_skin = loaded_skin
 		shake_enabled = bool(cfg.get_value("display", "shake_enabled", true))
+		numbers_enabled = bool(cfg.get_value("display", "numbers", true))
+		CombatEffects3D.numbers = numbers_enabled
 		manual_aim = bool(cfg.get_value("controls", "manual_aim", false))
 		language = str(cfg.get_value("display", "language", "de"))
 		fullscreen_enabled = bool(cfg.get_value("display", "fullscreen", false))
@@ -666,6 +675,8 @@ func start_game() -> void:
 	nuke = Nuke.new()
 	report = DamageReport.new()
 	magnets.clear()
+	banner = {}
+	surge = -1
 	next_magnet = WeaponLogic.MAGNET_FIRST
 	white_flash = 0.0
 	rerolls = UpgradeScreen.rerolls(progress)
@@ -906,8 +917,9 @@ func _process(delta: float) -> void:
 	damage_texts = damage_texts.filter(func(d): return d.life > 0)
 	if elapsed >= boss_at and not boss_spawned:
 		spawn_boss()
-	var direction := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
-	direction += Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)).limit_length(1.0)
+	var direction := Aiming.left_stick()
+	if direction == Vector2.ZERO:
+		direction = Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
 	direction += Vector2(Input.get_action_strength("touch_right") - Input.get_action_strength("touch_left"), Input.get_action_strength("touch_down") - Input.get_action_strength("touch_up"))
 	direction = Aiming.walk(direction.limit_length(1.0))
 	if autoplay:
