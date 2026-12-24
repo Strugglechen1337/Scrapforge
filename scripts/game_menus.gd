@@ -174,31 +174,28 @@ static func show_hangar(game) -> void:
 	box.add_child(heading("CHASSIS · ARENA · LACKIERUNG", 13, ScrapUI.CYAN))
 
 	var focus_controls: Array[Control] = []
-	var chassis_row := HBoxContainer.new()
-	chassis_row.add_theme_constant_override("separation", 6)
+	var chassis_row := GridContainer.new()
+	chassis_row.columns = 3
+	chassis_row.add_theme_constant_override("h_separation", 6)
+	chassis_row.add_theme_constant_override("v_separation", 6)
 	box.add_child(chassis_row)
-	var visible_chassis: Array[String] = []
 	for cid: String in ChassisCatalog.CHASSIS_IDS:
-		if cid in ChassisCatalog.CHASSIS_IDS:
-			visible_chassis.append(cid)
-	var chassis_w := int((310 - 6 * maxi(0, visible_chassis.size() - 1)) / maxi(1, visible_chassis.size()))
-	for cid: String in visible_chassis:
 		var cdef: Dictionary = ChassisCatalog.get_def(cid)
 		var unlocked: bool = game.progress.is_chassis_unlocked(cid)
 		var is_sel: bool = (game.progress.selected_chassis == cid)
-		var label_txt: String = cdef["title"].split(" ")[0] if unlocked else (cdef["title"].split(" ")[0])
+		var label_txt: String = cdef["title"].split(" ")[0]
 		var cb := button(game, label_txt, func():
 			if unlocked:
 				game.progress.selected_chassis = cid
 				game.progress.save()
 				game.show_hangar()
-		, ScrapUI.CYAN if is_sel else (ScrapUI.ORANGE if unlocked else ScrapUI.BORDER_STEEL), Vector2(chassis_w, 38))
-		cb.add_theme_font_size_override("font_size", 15)
+		, ScrapUI.CYAN if is_sel else (ScrapUI.ORANGE if unlocked else ScrapUI.BORDER_STEEL), Vector2(99, 36))
+		cb.add_theme_font_size_override("font_size", 14 if label_txt.length() < 10 else 12)
 		_tight(cb)
 		_mark_selected(cb, is_sel)
 		cb.clip_text = true
 		cb.disabled = not unlocked
-		cb.tooltip_text = "Rang %d" % game.progress.rank_of(cid)
+		cb.tooltip_text = "%s\n%s\nRang %d" % [cdef["role"], cdef["desc"], game.progress.rank_of(cid)] if unlocked else "Freischalten: " + ProgressState.unlock_hint(cid)
 		cb.set_meta("chassis_id", cid)
 		chassis_row.add_child(cb)
 		focus_controls.append(cb)
@@ -360,6 +357,7 @@ static func show_hangar(game) -> void:
 	upg_frame.position = Vector2(ScrapUI.DESIGN_SIZE.x - 20.0 - upg_frame.get_combined_minimum_size().x, 36.0)
 	ScrapUI.anchor_horizontal(upg_frame, 1.0)
 
+	_base_plate(game, focus_controls)
 	wire_vertical_focus(focus_controls)
 
 	var active_idx := maxi(0, game.SKIN_IDS.find(game.selected_skin))
@@ -367,6 +365,50 @@ static func show_hangar(game) -> void:
 	if is_instance_valid(game.world_3d):
 		game.world_3d.update_view()
 	game.queue_redraw()
+
+
+## Bottom of the hangar: the stage of the base and the next extension.
+static func _base_plate(game, focus_controls: Array[Control]) -> void:
+	var stage: int = game.progress.base_stage
+	var frame := PanelContainer.new()
+	var style := ScrapUI.make_chamfer_style(Color(0.045, 0.068, 0.105, 0.90), ScrapUI.CYAN, 2, 12, 6)
+	style.content_margin_left = 18
+	style.content_margin_right = 14
+	style.content_margin_top = 10
+	style.content_margin_bottom = 10
+	frame.add_theme_stylebox_override("panel", style)
+	frame.custom_minimum_size = Vector2(540, 0)
+	game.panel.add_child(frame)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	frame.add_child(row)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 3)
+	row.add_child(info)
+	info.add_child(heading("BASIS STUFE %d  ·  %s" % [stage, ProgressState.BASE[stage].title], 20, Color.WHITE))
+	if stage < ProgressState.BASE_MAX:
+		var next: Dictionary = ProgressState.BASE[stage + 1]
+		info.add_child(heading("NÄCHSTE STUFE: " + next.title, 14, ScrapUI.CYAN))
+		var need := ""
+		if int(game.progress.stats["bosses_defeated"]) < next.bosses:
+			need = "  ·  ERST EINEN BOSS BESIEGEN"
+		info.add_child(heading(next.text + need, 14, Color("ffc873")))
+		var build := button(game, "AUSBAUEN  %d" % next.cost, func():
+			if game.progress.extend_base():
+				game.progress.save()
+				game.play_sfx(&"evolution")
+				game.show_hangar()
+		, ScrapUI.ORANGE if game.progress.can_extend_base() else ScrapUI.BORDER_STEEL, Vector2(170, 48))
+		build.disabled = not game.progress.can_extend_base()
+		build.set_meta("extend_base", true)
+		build.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(build)
+		focus_controls.append(build)
+	else:
+		info.add_child(heading("VOLL AUSGEBAUT", 14, Color("ffc873")))
+	frame.position = Vector2((ScrapUI.DESIGN_SIZE.x - 540.0) * 0.5 - 14.0, ScrapUI.DESIGN_SIZE.y - 24.0 - frame.get_combined_minimum_size().y)
+	ScrapUI.anchor_horizontal(frame, 0.5)
 
 
 static func show_unlocks(game) -> void:

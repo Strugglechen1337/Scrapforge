@@ -41,6 +41,16 @@ const UPGRADES := {
 	},
 }
 
+## Stages of the base. "cost" and "bosses" are what the step to this stage takes.
+const BASE := [
+	{},
+	{"title": "FELDSTÜTZPUNKT", "cost": 0, "bosses": 0, "perk": {}, "text": ""},
+	{"title": "INDUSTRIE-HANGAR", "cost": 400, "bosses": 0, "perk": {"hull": 15.0}, "text": "+15 HÜLLE  ·  MECH ASSAULT"},
+	{"title": "FESTUNGSBASIS", "cost": 1500, "bosses": 1, "perk": {"damage": 0.10}, "text": "+10 % SCHADEN  ·  MECH ARTILLERY"},
+]
+const BASE_MAX := 3
+
+var base_stage := 1
 var scrap: int = 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
@@ -79,6 +89,10 @@ func is_chassis_unlocked(id: String) -> bool:
 			return "chassis_vanguard" in unlocked_goals
 		"bastion_mech":
 			return "chassis_bastion" in unlocked_goals
+		"assault":
+			return base_stage >= 2
+		"artillery":
+			return base_stage >= 3
 		_:
 			return true
 
@@ -97,9 +111,38 @@ func record_more(run_kills: int, bosses: int, evo_count: int) -> Array[String]:
 	return _reward_goals()
 
 
-## Permanent bonus from reached goals.
+## Permanent bonus from reached goals and from the base.
 func perk(key: String) -> float:
-	return UnlockCatalog.perk(key, unlocked_goals)
+	var out := UnlockCatalog.perk(key, unlocked_goals)
+	for i in range(1, base_stage + 1):
+		out += float(BASE[i].perk.get(key, 0.0))
+	return out
+
+
+func can_extend_base() -> bool:
+	return base_stage < BASE_MAX and scrap >= BASE[base_stage + 1].cost and int(stats["bosses_defeated"]) >= BASE[base_stage + 1].bosses
+
+
+func extend_base() -> bool:
+	if not can_extend_base():
+		return false
+	base_stage += 1
+	scrap -= BASE[base_stage].cost
+	return true
+
+
+## How a locked mech is won.
+static func unlock_hint(id: String) -> String:
+	match id:
+		"vanguard":
+			return "50 Abschüsse"
+		"bastion_mech":
+			return "1 Waffen-Evolution"
+		"assault":
+			return "Basis Stufe 2"
+		"artillery":
+			return "Basis Stufe 3"
+	return ""
 
 
 func rank_of(chassis: String) -> int:
@@ -193,7 +236,7 @@ func max_hp_bonus() -> float:
 
 
 func damage_multiplier() -> float:
-	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage")) * Mutations.factor(mutations, "damage")
+	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage")) * ChassisCatalog.factor(selected_chassis, "damage") * Mutations.factor(mutations, "damage")
 
 
 func speed_multiplier() -> float:
@@ -211,6 +254,7 @@ func magnet_bonus() -> float:
 func save(path: String = PROGRESS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "scrap", scrap)
+	cfg.set_value("progress", "base", base_stage)
 	cfg.set_value("progress", "chassis", selected_chassis)
 	cfg.set_value("progress", "arena", selected_arena)
 	cfg.set_value("progress", "city_known", true)
@@ -230,6 +274,7 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	if cfg.load(path) != OK:
 		return
 	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0)))
+	base_stage = clampi(int(cfg.get_value("progress", "base", 1)), 1, BASE_MAX)
 	var loaded_chassis := str(cfg.get_value("progress", "chassis", "colossus"))
 	selected_chassis = loaded_chassis if loaded_chassis in ChassisCatalog.CHASSIS_IDS else "colossus"
 	var loaded_arena := str(cfg.get_value("progress", "arena", "ruins"))

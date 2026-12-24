@@ -9,6 +9,7 @@ const CHASSIS := {
 		"role": "ALLROUNDER",
 		"desc": "Ausgewogener Kampfmech. Startet mit der Minigun.",
 		"start_weapon": "minigun",
+		"gear": {"minigun": 3, "rocket": 3, "armor": 2, "saw": 3},
 		"base_hp": 100.0,
 		"base_speed": 190.0,
 		"armor_bonus": 0.0,
@@ -18,6 +19,7 @@ const CHASSIS := {
 		"role": "AUFKLÄRER",
 		"desc": "Klein und schnell. Schub lädt 25 % schneller. Startet mit dem Laser.",
 		"start_weapon": "laser",
+		"gear": {"laser": 3},
 		"base_hp": 85.0,
 		"base_speed": 225.0,
 		"armor_bonus": 0.0,
@@ -34,6 +36,7 @@ const CHASSIS := {
 		"role": "STURM-MECH",
 		"desc": "Feuert 8 % schneller. Startet mit dem Raketenwerfer.",
 		"start_weapon": "rocket",
+		"gear": {"rocket": 3, "minigun": 3},
 		"base_hp": 105.0,
 		"base_speed": 195.0,
 		"armor_bonus": 0.0,
@@ -48,6 +51,7 @@ const CHASSIS := {
 		"role": "BELAGERUNGS-TITAN",
 		"desc": "Schwere Panzerung (+12 % Schutz). Startet mit dem Flammenwerfer.",
 		"start_weapon": "flamethrower",
+		"gear": {"flamethrower": 3, "autocannon": 3},
 		"size": 1.08,
 		"base_hp": 120.0,
 		"base_speed": 165.0,
@@ -62,6 +66,7 @@ const CHASSIS := {
 		"role": "FERNKÄMPFER",
 		"desc": "Richtet 8 % mehr Schaden an. Startet mit dem Mörser.",
 		"start_weapon": "mortar",
+		"gear": {"mortar": 4, "autocannon": 3},
 		"base_hp": 95.0,
 		"base_speed": 172.0,
 		"armor_bonus": 0.04,
@@ -98,6 +103,11 @@ static func armor_bonus(id: String) -> float:
 ## Strengths of one chassis: "dash" recharge, "fire" rate, "damage".
 static func factor(id: String, key: String) -> float:
 	return float(get_def(id).get(key, 1.0))
+
+
+## What the mech wears in the base.
+static func show_gear(id: String) -> Dictionary:
+	return (get_def(id)["gear"] as Dictionary).duplicate()
 
 
 ## Where a weapon sits on this body, if it differs from the Colossus.
