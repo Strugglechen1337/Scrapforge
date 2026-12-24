@@ -105,8 +105,14 @@ func _mark(id: int, value: int) -> void:
 	for y in range(from.y, to.y + 1):
 		for x in range(from.x, to.x + 1):
 			var i := y * GRID.x + x
-			if value >= 0 or grid[i] == id:
-				grid[i] = value
+			if value < 0:
+				if grid[i] == id:
+					grid[i] = -1
+				continue
+			# Where two houses stand close together, a cell belongs to the nearer one.
+			var centre := (Vector2(x, y) - Vector2(GRID / 2) + Vector2.ONE * 0.5) * CELL
+			if grid[i] < 0 or gap_to(house, centre) < gap_to(houses[grid[i]], centre):
+				grid[i] = id
 
 
 static func _cell(pos: Vector2) -> Vector2i:
@@ -170,6 +176,10 @@ func collapse(game, id: int, from: Vector2, by_player: bool) -> void:
 	house.standing = false
 	house.hit = from - house.pos
 	_mark(id, -1)
+	# The neighbours take back the cells they shared with it.
+	for other in houses.size():
+		if houses[other].standing and ((houses[other].pos - house.pos).abs() - houses[other].half - house.half).max(Vector2.ZERO).length() < 2.0 * (SKIN + CELL):
+			_mark(other, other)
 	fallen.append(id)
 	var is_car: bool = house.type.begins_with("car")
 	for enemy: Dictionary in game.enemies:

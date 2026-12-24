@@ -50,14 +50,13 @@ func run() -> void:
 	game.set_process(false)
 	game.progress = ProgressState.new()
 	check(game.progress.selected_arena == "ruins", "die Ruinenstadt ist die Standardarena")
+	seed(11)  # start_game() draws the city from the global generator
 	game.start_game()
 	check(game.city.active() and game.world_3d.applied_arena_id == "ruins", "Stadt steht")
 	check(not game.world_3d.get_node("ArenaFloor").visible and game.world_3d.city_view.visible, "Halle weicht der Stadt")
 
 	# The mech runs over a house.
-	var id := 0
-	while game.city.houses[id].type.begins_with("car"):
-		id += 1
+	var id := lone_house(game.city)
 	var house: Dictionary = game.city.houses[id]
 	var beside: Vector2 = house.pos + Vector2(house.half.x + 50.0, 0)
 	var victim: Dictionary = game.make_enemy(0, beside)
@@ -80,28 +79,50 @@ func run() -> void:
 		game.world_3d.city_view.update(game.city, house.pos / 50.0, 0.5)
 	check(game.world_3d.city_view.falling.is_empty() and game.world_3d.city_view.clocks[id] == CityRuins3D.SETTLED, "der Schutt bleibt liegen")
 
-	# The swarm walks around, never through and never gets stuck.
-	id += 1
-	while game.city.houses[id].type.begins_with("car"):
-		id += 1
-	house = game.city.houses[id]
-	for angle in 16:
-		var out := Vector2.from_angle(TAU * angle / 16.0)
-		var walker: Dictionary = game.make_enemy(0, house.pos + out * 170.0)
-		var goal: Vector2 = house.pos - out * 170.0
-		var inside := false
-		var arrived := false
-		for step in 900:
-			walker.pos += (goal - walker.pos).normalized() * walker.speed * 0.016
-			game.city.steer(walker, goal, 0.016)
-			if CityBlocks.gap_to(house, walker.pos) <= 0.0:
-				inside = true
-			if walker.pos.distance_to(goal) < 45.0:
-				arrived = true
+	# The swarm walks around, never through and never gets stuck. Narrow gaps between
+	# two houses are the hard part, so this walks through whole cities.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var lost := 0
+	var walls := 0
+	for number in 30:
+		var city := CityBlocks.new()
+		city.build(2070 + number)
+		for walk in 40:
+			var goal := free_spot(city, rng)
+			var walker := {"pos": free_spot(city, rng), "speed": 90.0}
+			var arrived := false
+			for step in roundi(walker.pos.distance_to(goal) * 2.0 / 1.8) + 200:
+				walker.pos += (goal - walker.pos).normalized() * 1.8
+				city.steer(walker, goal, 0.02)
+				if walker.pos.distance_to(goal) < 45.0:
+					arrived = true
+					break
+			lost += 0 if arrived else 1
+			walls += 1 if city.houses.any(func(h: Dictionary) -> bool: return CityBlocks.gap_to(h, walker.pos) <= 0.0) else 0
+	# Spots between two houses where enemies once stood still for good.
+	for spot: Array in [[4022, Vector2(-325, -368), Vector2(-178, -5)], [2090, Vector2(921, -211), Vector2(1091, -273)], [3058, Vector2(926, -258), Vector2(852, -77)], [4043, Vector2(-926, -750), Vector2(-1140, -834)]]:
+		var narrow := CityBlocks.new()
+		narrow.build(spot[0])
+		var walker := {"pos": spot[1], "speed": 90.0}
+		for step in 600:
+			walker.pos += (spot[2] - walker.pos).normalized() * 1.8
+			narrow.steer(walker, spot[2], 0.02)
+			if walker.pos.distance_to(spot[2]) < 45.0:
 				break
-		check(arrived, "Gegner findet um das Haus herum (Richtung %d)" % angle)
-		check(not inside, "Gegner läuft nicht durch Wände (Richtung %d)" % angle)
+		check(walker.pos.distance_to(spot[2]) < 45.0, "Engstelle in Stadt %d ist passierbar" % spot[0])
+	check(lost == 0, "Gegner finden um Häuser herum (%d hängen fest)" % lost)
+	check(walls == 0, "Gegner stehen nicht in Wänden (%d)" % walls)
 
+	# Two houses share the cells between them; when one falls, the other keeps its wall.
+	var pair := CityBlocks.new()
+	pair.build(4022)
+	pair.collapse(game, 14, pair.houses[14].pos, false)
+	var edge: Vector2 = pair.houses[13].pos - Vector2(pair.houses[13].half.x + 5.0, 0)
+	check(pair.near(edge) == 13, "das Nachbarhaus bleibt ein Hindernis")
+
+	id = lone_house(game.city)
+	house = game.city.houses[id]
 	# The hauler flees around a house, not back to the player.
 	for angle in 8:
 		var out := Vector2.from_angle(TAU * angle / 8.0)
@@ -133,3 +154,30 @@ func run() -> void:
 	if not failed:
 		print("Stadt-Tests bestanden")
 	quit(1 if failed else 0)
+
+
+func free_spot(city: CityBlocks, rng: RandomNumberGenerator) -> Vector2:
+	while true:
+		var spot := Vector2(rng.randf_range(-1500.0, 1500.0), rng.randf_range(-1000.0, 1000.0))
+		if city.houses.all(func(h: Dictionary) -> bool: return CityBlocks.gap_to(h, spot) > 30.0):
+			return spot
+	return Vector2.ZERO
+
+
+## The standing house with the most room around it.
+func lone_house(city: CityBlocks) -> int:
+	var best := -1
+	var best_room := -1.0
+	for i in city.houses.size():
+		var house: Dictionary = city.houses[i]
+		if house.type.begins_with("car") or not house.standing:
+			continue
+		var room := INF
+		for j in city.houses.size():
+			if j != i and city.houses[j].standing:
+				var gap: Vector2 = (city.houses[j].pos - house.pos).abs() - city.houses[j].half - house.half
+				room = minf(room, gap.max(Vector2.ZERO).length())
+		if room > best_room:
+			best_room = room
+			best = i
+	return best
