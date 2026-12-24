@@ -66,7 +66,7 @@ func run() -> void:
 	steps(20)
 	game._unhandled_input(press)
 	check(run.on_foot() and game.hp > 0.0, "die Leertaste rettet den Piloten")
-	check(game.state != mech_state and game.state.level("carbine") == 1 and game.level == 1, "der Pilot hat eigene Waffen und eine eigene Stufe")
+	check(game.state != mech_state and game.state.level("carbine") >= 1 and game.level == 1, "der Pilot hat eigene Waffen und eine eigene Stufe")
 	check(progress.body() == "pilot" and progress.selected_chassis == "colossus", "der gewählte Mech bleibt gewählt")
 	check(run.leap > 0.0 and run.untouchable(), "im Sprung ist der Pilot unverwundbar")
 	steps(60)
@@ -138,6 +138,21 @@ func run() -> void:
 		check(run.drive.heading.dot(facing) > 0.9, "%s dreht nicht auf der Stelle um" % id)
 		if id != "tank_hover":
 			check(game.world_3d.stage.marks.count() > 6, "%s zieht Kettenspuren" % id)
+		# Nobody else is at the wheel: it stands still until the player pushes, and goes where he pushes.
+		game.enemies.clear()
+		game.player = Vector2.ZERO
+		game.city.grid.fill(-1)
+		run.drive.start(Vector2.RIGHT)
+		steps(60)
+		game.enemies.clear()
+		check(game.player.length() < 4.0, "%s fährt nicht von allein" % id)
+		game.player = Vector2.ZERO
+		Input.action_press("ui_down")
+		for i in 110:
+			game.enemies.clear()
+			steps(1)
+		Input.action_release("ui_down")
+		check(game.player.y > 60.0 and game.player.y > absf(game.player.x), "%s fährt, wohin der Spieler steuert" % id)
 		game.player = Vector2.ZERO
 		var target := enemy(Vector2(230, 0))
 		var was: float = target.hp

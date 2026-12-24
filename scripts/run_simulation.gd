@@ -2,7 +2,9 @@ class_name RunSimulation
 extends RefCounted
 
 ## A run ends after this many seconds. Only a boss kill counts as victory.
-const TIME_LIMIT := 600.0
+## A run only ends with the pilot dead or the boss beaten. Whoever takes longer than this meets
+## an ever tougher swarm.
+const PATIENCE := 600.0
 const BOSS_AT := 300.0
 ## Endless: seconds between the death of a boss and the next one.
 const ENDLESS_GAP := 90.0
@@ -54,9 +56,8 @@ static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictiona
 
 ## How much tougher the swarm is than before the first boss. Rises without end once the player fights on.
 static func threat(game) -> float:
-	if not game.endless:
-		return 1.0
-	return 1.0 + 0.45 * pow((game.elapsed - game.endless_from) / 60.0, 1.25)
+	var over: float = game.elapsed - (game.endless_from if game.endless else PATIENCE)
+	return 1.0 + 0.45 * pow(maxf(0.0, over) / 60.0, 1.25)
 
 
 ## Applies the endless curve and the mutations of the run to a new enemy.
@@ -277,5 +278,5 @@ static func update_boss_bar_and_end(game) -> void:
 		# Not over yet: somebody still sits in there.
 		game.pilot.fall(game)
 		return
-	if game.won or (game.elapsed >= TIME_LIMIT and not game.endless):
-		game.show_end(game.won)
+	if game.won:
+		game.show_end(true)

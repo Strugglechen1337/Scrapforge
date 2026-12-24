@@ -47,7 +47,10 @@ func update(damage: float, chassis: Dictionary, hand: Node3D, delta: float) -> v
 	ember.position = home * hand.global_transform * Vector3(0, 0.14, -0.22)
 	ember.emitting = damage > BURNS_FROM + 0.06
 	sparks.position = home * (chassis["torso"] as Node3D).global_transform * TORN
-	cables = cables.filter(func(node): return is_instance_valid(node))
+	# Another chassis took the old ones along.
+	for i in range(cables.size() - 1, -1, -1):
+		if not is_instance_valid(cables[i]):
+			cables.remove_at(i)
 	if damage > CABLES_FROM and cables.is_empty():
 		_hang_cables(chassis, hand)
 	for i in cables.size():

@@ -4,9 +4,11 @@ Ein modularer Roguelike-Survivor: Der Mech stampft durch eine Ruinenstadt, reiß
 
 Gebäude halten Schüsse auf, zeigen Treffer und brechen Stück für Stück zusammen. Elitegegner tragen ab und zu einen Sprengkopf: Wer ihn einsammelt, startet eine Atomrakete, die den ganzen Schwarm auslöscht.
 
-Im Hangar stehen fünf Lackierungen, **dauerhafte Hangar-Upgrades** (Hüllen-Panzerung, Waffen-Kalibrierung, Servomotoren, Schrott-Recycler, Magnetfeld-Kern), Ziele & Freischaltungen sowie drei Arenen zur Auswahl: **Ruinenstadt**, Schrott-Halle und der freischaltbare **Verladehof** mit Nachtregen und dem Titan-Goliath. Das Ergebnis zeigt Statistiken und den fertigen Mech; ein Screenshot lässt sich im Godot-Benutzerordner speichern. Im Einstellungsmenü werden Grafikqualität, Lautstärke für Master, Musik und Effekte, Bildschirmwackeln und Vollbild gespeichert.
+Fällt der Mech aus, ist der Einsatz nicht vorbei: Mit einem schnellen Tastendruck springt der Pilot heraus und kämpft zu Fuß weiter. Auf der Karte findet er **Panzer** und Mechs zum Einsteigen, mit Glück einen legendären. Verloren ist erst, wenn der Pilot stirbt.
 
-Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichneten Comic-Look. Sie entstehen per Skript in Blender, siehe [tools/blender/](tools/blender/README.md). Angaben zu verwendeten Fremdassets und ihren Lizenzen stehen in [CREDITS.md](CREDITS.md).
+Im Hangar stehen zwei Piloten mit Training und Outfits, neun Lackierungen (vier davon freischaltbar), **dauerhafte Hangar-Upgrades** (Hüllen-Panzerung, Waffen-Kalibrierung, Servomotoren, Schrott-Recycler, Magnetfeld-Kern), Ziele & Freischaltungen sowie drei Arenen zur Auswahl: **Ruinenstadt**, Schrott-Halle und der freischaltbare **Verladehof** mit Nachtregen und dem Titan-Goliath. Das Ergebnis zeigt Statistiken und den fertigen Mech; ein Screenshot lässt sich im Godot-Benutzerordner speichern. Im Einstellungsmenü werden Grafikqualität, Lautstärke für Master, Musik und Effekte, Bildschirmwackeln und Vollbild gespeichert.
+
+Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichneten Comic-Look. Sie entstehen per Skript in Blender, siehe [tools/blender/](tools/blender/README.md) und [tools/blender/sculpt/](tools/blender/sculpt/). Angaben zu verwendeten Fremdassets und ihren Lizenzen stehen in [CREDITS.md](CREDITS.md).
 
 ## Screenshots
 
@@ -15,6 +17,8 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 | ![Der Mech im Maschinenschwarm zwischen Hausruinen](docs/screenshots/schwarm.jpg) | ![Kampf gegen den Boss Apocalypse](docs/screenshots/boss.jpg) |
 | **Der Mech reißt Häuser ein** | **Verladehof** |
 | ![Der Mech bricht durch ein Haus](docs/screenshots/einsturz.jpg) | ![Verladehof bei Nacht](docs/screenshots/verladehof.jpg) |
+| **Unterwegs im Panzer** | **Pilotin im Hangar** |
+| ![Spähpanzer mit Kettenspuren im Gefecht](docs/screenshots/panzer.jpg) | ![Pilotin mit Training und Outfits](docs/screenshots/pilot.jpg) |
 | **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
 | ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
 
@@ -23,6 +27,8 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 - Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs. Beim Aufstieg würfelt R die Karten neu, zweimal je Lauf.
 - Controller: linker Stick bewegt den Mech, X oder RB löst den Schub aus, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert. Y würfelt die Aufstiegskarten neu.
 - Der Schub ist ein kurzer Ausfallschritt mit 2,5 Sekunden Abklingzeit. Währenddessen nimmt der Mech keinen Schaden und drängt Gegner zur Seite.
+- Notausstieg: Leertaste, E oder Enter, am Controller A, X, Y oder RB, auf dem Handy irgendwo tippen. Zum Einsteigen stellt sich der Pilot eine Sekunde neben ein Fundstück.
+- Panzer lenkt man wie den Mech. Er dreht über die Ketten und fährt rückwärts, wenn man hinter ihn steuert; der Turm zielt selbst.
 - Touch: links den Stick ziehen, rechts unten SCHUB antippen (die Tasten verschwinden, sobald ein Controller benutzt wird); Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
 
 ## Entwicklung und Plattformen

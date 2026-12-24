@@ -344,7 +344,7 @@ static func bump(label: Label, value: String) -> void:
 
 
 static func settle(game, delta: float) -> void:
-	for label: Label in [game.scrap_label, game.kills_label]:
+	for label in [game.scrap_label, game.kills_label]:
 		if is_instance_valid(label) and label.scale.x > 1.0:
 			label.scale = label.scale.move_toward(Vector2.ONE, delta * 1.1)
 

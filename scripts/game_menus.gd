@@ -756,8 +756,8 @@ static func show_end(game, victory: bool) -> void:
 	box.add_theme_constant_override("separation", 12)
 	right_frame.add_child(box)
 
-	var timed_out: bool = not victory and game.hp > 0 and game.elapsed >= RunSimulation.TIME_LIMIT
-	var title := "ENDLOSKAMPF BEENDET" if game.endless else "ARENA GESICHERT" if victory else ("ZEIT ABGELAUFEN" if timed_out else "SYSTEM AUSGEFALLEN")
+	var gave_up: bool = not victory and game.hp > 0
+	var title := "ENDLOSKAMPF BEENDET" if game.endless else "ARENA GESICHERT" if victory else ("EINSATZ ABGEBROCHEN" if gave_up else "PILOT GEFALLEN")
 	var kicker := "SIEG" if victory else "EINSATZ BEENDET"
 	if game.endless:
 		var lasted := int(game.elapsed - game.endless_from)

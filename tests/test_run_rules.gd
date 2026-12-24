@@ -21,16 +21,34 @@ func run_tests() -> void:
 	root.add_child(game)
 	game.progress = ProgressState.new()
 
-	# Running out of time with a living boss is no victory and no boss kill.
+	# Only the death of the pilot or a victory ends a run. Time alone never does.
 	game.start_game()
 	game.spawn_boss()
-	game.elapsed = 600.0
+	game.elapsed = 900.0
 	RunSimulation.update_boss_bar_and_end(game)
-	check(game.mode == "end" and not game.won, "Zeitablauf beendet den Einsatz")
-	check(game.progress.stats["bosses_defeated"] == 0, "Zeitablauf zählt nicht als Boss-Sieg")
-	check("boss_slayer" not in game.progress.unlocked_goals, "Zeitablauf schaltet KOLOSS-BEZWINGER nicht frei")
+	check(game.mode == "playing" and not game.won, "Zeit allein beendet keinen Einsatz")
+	check(RunSimulation.threat(game) > 2.0, "wer trödelt, trifft auf zähere Gegner")
+	game.hp = 0.0
+	RunSimulation.update_boss_bar_and_end(game)
+	check(game.mode == "playing" and game.pilot.falling(), "der Verlust des Mechs beendet keinen Einsatz")
+	game.pilot.eject(game)
+	game.hp = 0.0
+	game.pilot.safe = 0.0
+	RunSimulation.update_boss_bar_and_end(game)
+	check(game.mode == "end" and not game.won, "der Tod des Piloten schon")
+	check(game.progress.stats["bosses_defeated"] == 0 and "boss_slayer" not in game.progress.unlocked_goals, "eine Niederlage zählt nicht als Boss-Sieg")
 	var titles: Array = game.panel.find_children("*", "Label", true, false).map(func(l): return l.text)
-	check("ZEIT ABGELAUFEN" in titles, "Endbildschirm nennt den Zeitablauf")
+	check("PILOT GEFALLEN" in titles, "der Endbildschirm nennt den Grund")
+	# On foot the boss can be beaten just as well.
+	game.start_game()
+	game.pilot.fall(game)
+	game.pilot.eject(game)
+	game.spawn_boss()
+	game.enemies[-1].hp = 0
+	RunSimulation.process_deaths(game)
+	RunSimulation.update_boss_bar_and_end(game)
+	check(game.mode == "end" and game.won, "auch zu Fuß lässt sich gewinnen")
+	game.progress = ProgressState.new()
 
 	# Killing the boss still counts, even in the last frame.
 	game.start_game()

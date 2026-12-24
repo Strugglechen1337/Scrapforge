@@ -487,21 +487,28 @@ Bot-Runden ohne Hangar-Käufe: Assault 3 von 8 gewonnen. Bildrate (GTX 1060, „
 
 ## Phase 22 – Piloten, Panzer und versteckte Mechs
 
-Nach Bildern des Auftraggebers. Geplant:
+Nach Bildern des Auftraggebers. Ein Einsatz endet nur noch, wenn der Pilot stirbt oder der
+Boss fällt. Ein Zeitlimit gibt es nicht mehr; nach zehn Minuten wird der Schwarm zäher.
 
-1. **Notausstieg:** Fällt der Mech aus, bleibt ein kurzes Zeitfenster für eine Taste
-   (Tastatur, Controller, Touch). Dann geht es zu Fuß weiter. Der Pilot steigt auf wie
-   ein Mech und kann den Einsatz auch ohne neue Hülle beenden.
-2. **Pilot und Pilotin** mit sechs Waffen: Karabiner, Maschinenpistole,
-   Scharfschützengewehr, Plasma-Schrotflinte, Bogenpistole, Raketenwerfer.
-3. **Fundstücke nur auf der Karte,** nie im Hangar: Aufklärungspanzer,
-   Belagerungspanzer, Schwebepanzer, ein geborgener Mech und selten zwei legendäre
-   (Prototyp mit Klingen, Titan mit Railgun). Panzer fahren auf Ketten, hinterlassen
-   Spuren, schießen und steigen auf.
-4. **Hangar:** Vor dem Start werden Mech und Pilot gewählt. Piloten lassen sich
-   aufrüsten und umziehen.
-5. **Vier Lackierungen und passende Outfits,** alle zum Freischalten: Wüste,
-   Gefahrgut, Arktis, Black Ops.
+1. **Notausstieg** (`pilot_run.gd`): Fällt Mech oder Panzer aus, bleiben 3,2 Sekunden in
+   Zeitlupe für eine Taste (Leertaste, E, Enter, Pad A/X/Y/RB, Tippen). Der Pilot springt
+   heraus, die Explosion räumt den Platz, das Wrack bleibt brennend stehen.
+2. **Zu Fuß** (`pilot_3d.gd`, `pilot_weapons.gd`): eigene Stufe, sechs Waffen (höchstens
+   drei zugleich), Glutklinge, Granate, Weste, Stiefel. Häuser sind für Piloten feste Wände.
+3. **Fundstücke** nur auf der Karte, nie im Hangar: drei Panzer, ein geborgener Mech und
+   selten einer von zwei legendären Mechs mit eigenen Waffen. Ein Pfeil am Bildrand zeigt hin,
+   über Legenden steht ein goldener Lichtstrahl. Die Module des alten Mechs kommen mit.
+4. **Panzer** (`tank_drive.gd`, `tank_3d.gd`, `track_marks_3d.gd`): Der Spieler fährt selbst,
+   nur der Turm zielt von allein. Masse, Wendekreis, Rückwärtsgang, laufende Ketten,
+   Rückstoß, Kettenspuren, eigene Aufstiegskarten.
+5. **Hangar** mit zwei Seiten: Mech und Pilot. Rex und Nova, vier Trainings, fünf Outfits.
+   Vier neue Lackierungen und die passenden Outfits schaltet man über Ziele frei.
+6. **Modelle** (`tools/blender/sculpt/`): Mechs, Piloten, Panzer und Handwaffen sind
+   neu aus Volumen modelliert und mit gebackenen Texturen näher an den Vorlagen.
+
+Bot-Runden mit früh zerstörtem Mech: 7 von 8 gewonnen, zu Fuß, im Panzer und im Fund-Mech.
+Bildrate mit 200 Gegnern (GTX 1060, „Hoch“, 1600×900): 86 bis 101 FPS in allen drei Rollen,
+einzelne Bilder beim Ausstieg bis 68 ms.
 
 ## Phase 9 – Inhalt und Tiefe
 
