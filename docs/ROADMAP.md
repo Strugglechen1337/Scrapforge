@@ -422,6 +422,28 @@ Bot-Runden ohne Hangar-Käufe: 7 von 16 gewonnen.
 
 Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
 
+## Phase 20 – Mechs und Basis
+
+Nach zwei Bildern des Auftraggebers.
+
+1. **Vier Mechs** (`tools/blender/concept/squad.py`, `scripts/chassis_catalog.gd`):
+   Scout, Assault, Juggernaut und Artillery mit eigener Statur, Startwaffe und
+   Stärke. Der Colossus bleibt der erste Mech. Die Kennungen `vanguard` (Scout) und
+   `bastion_mech` (Juggernaut) sind älter als die Namen und stehen in Spielständen.
+2. **Nach und nach:** Scout ab 50 Abschüssen, Juggernaut ab der ersten
+   Waffen-Evolution, Assault mit Basis Stufe 2, Artillery mit Basis Stufe 3.
+3. **Basis in drei Stufen** (`scripts/hangar_set.gd`, `tools/blender/concept/base.py`):
+   Feldstützpunkt, Industrie-Hangar (400 Schrott), Festungsbasis (1500 Schrott und
+   ein besiegter Boss). Jede Stufe gibt ein dauerhaftes Upgrade.
+4. **Sichtbare Upgrades:** Jedes der fünf Hangar-Upgrades hat eine Station, die
+   sich mit jeder Stufe füllt. Freigeschaltete Mechs stehen geparkt in der Basis.
+   Auf dem Handy bleibt die schlichte Halle, die Stationen stehen auch dort.
+
+Bot-Runden ohne Hangar-Käufe: Assault 5 von 8, Artillery 2 von 4 gewonnen.
+Bildrate in der Basis (GTX 1060, „Hoch“, 1600×900): 103, 80 und 87 FPS für Stufe 1 bis 3.
+
+Offen: Abnahme durch den Auftraggeber.
+
 ## Phase 9 – Inhalt und Tiefe
 
 Erst angehen, wenn Phase 1 bis 5 abgenommen sind. Hier entscheidet sich der

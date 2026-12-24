@@ -34,13 +34,13 @@ const CHASSIS := {
 	"assault": {
 		"title": "ASSAULT MK-III",
 		"role": "STURM-MECH",
-		"desc": "Feuert 8 % schneller. Startet mit dem Raketenwerfer.",
+		"desc": "Feuert 18 % schneller. Startet mit dem Raketenwerfer.",
 		"start_weapon": "rocket",
 		"gear": {"rocket": 3, "minigun": 3},
-		"base_hp": 105.0,
+		"base_hp": 115.0,
 		"base_speed": 195.0,
 		"armor_bonus": 0.0,
-		"fire": 1.08,
+		"fire": 1.18,
 		"sockets": {
 			"left_shoulder": Vector3(0.03, 0.42, -0.04), "right_shoulder": Vector3(-0.03, 0.42, -0.04),
 			"head": Vector3(0, 1.12, -0.04), "back": Vector3(0, 0.50, -0.42), "core": Vector3(0, 0.27, 0.32),

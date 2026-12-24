@@ -2,7 +2,7 @@ class_name HangarSet
 extends RefCounted
 ## The base behind the mech on PC. It grows in three stages: field camp, industrial hangar, fortress.
 ## Every permanent upgrade has a station that fills up with its level, unlocked mechs stand parked.
-## Models: tools/blender/concept/hangar.py and base.py. Mobile keeps its simpler set in world_3d.gd.
+## Models: tools/blender/concept/hangar.py and base.py. Mobile keeps its simpler hall in world_3d.gd and only gets the stations.
 
 const DEPTH := -5.6
 const FLOOR_Y := -0.14
@@ -37,6 +37,10 @@ static func signature(progress: ProgressState) -> String:
 
 static func build(stage: Node3D, progress: ProgressState, skin: Resource) -> void:
 	var steel := ComicLook.shader_material("comic", {"rust": 0.15, "glow": 2.6, "detail": 0.7, "paint": Color("7d7f58"), "accent": Color("8a4a26")})
+	if OS.has_feature("mobile"):
+		# The phone keeps its plain hall, but the bought upgrades stand there too.
+		_stations(stage, steel, progress)
+		return
 	match progress.base_stage:
 		1:
 			_camp(stage, steel)

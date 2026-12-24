@@ -664,8 +664,7 @@ func update_view() -> void:
 		city_view.visible = not in_hangar
 	markers.visible = not in_hangar
 	if in_hangar:
-		if not OS.has_feature("mobile"):
-			update_base()
+		update_base()
 		if game.mode != "end":
 			menu_state.levels = ChassisCatalog.show_gear(chassis_id)
 		hangar_robot.definitions = game.definitions
