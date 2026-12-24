@@ -72,6 +72,11 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 15 | Balance: echte Kartenwerte, Bauteile, Schwierigkeitskurve | umgesetzt, Abnahme offen |
 | 16 | Ereignisse und neue Gegner: Sprengläufer, Rammer, Schildträger | umgesetzt, Abnahme offen |
 | 17 | Ruinenstadt im Comic-Look, zerstörbare Häuser, neue Modelle | umgesetzt, Abnahme offen |
+| 18 | Konzeptbilder umgesetzt | umgesetzt, Abnahme offen |
+| 19 | Langzeitmotivation | umgesetzt, Abnahme offen |
+| 20 | Mechs und Basis | umgesetzt, Abnahme offen |
+| 21 | Wucht, echter Gang, Schadensmodell, neue Geschosse | umgesetzt, Abnahme offen |
+| 22 | Piloten, Panzer und versteckte Mechs, Outfits | in Arbeit |
 
 ---
 
@@ -455,6 +460,48 @@ Bildrate in der Basis (GTX 1060, „Hoch“, 1600×900): 103, 80 und 87 FPS für
 Im Kampf mit 200 Gegnern 88 bis 100 FPS (1 % Low 39 bis 63), gleichauf mit Phase 19.
 
 Offen: Abnahme durch den Auftraggeber, Test auf einem echten Android-Gerät.
+
+## Phase 21 – Wucht und Bewegung
+
+Aus dem ersten Test auf einem echten Handy.
+
+1. **Nahkampf:** Schüsse beginnen am Mech und nicht erst an der Mündung, das Ziel
+   wechselt nicht mehr ständig, Gegner stehen nicht mehr im Mech. Im Gedränge
+   steigt der Schaden begrenzt an (`RunSimulation.crowd`).
+2. **Waffen** (`robot_3d.gd`): Jede Waffe schwenkt in ihrer Halterung auf das Ziel
+   und schlägt beim Schuss zurück. Geschosse verlassen genau die Mündung. Der
+   Mündungsdruck schiebt nahe Gegner weg, der Rückstoß bewegt den Mech.
+3. **Acht Geschosse nach Konzeptbild** (`rounds_3d.gd`, `tools/blender/concept/rounds.py`):
+   Granate, Leuchtspur, Rakete, Plasma, Railgun, Flammen, Mörser, Kugelblitz.
+4. **Gang:** Der Standfuß bleibt am Boden stehen, während der Körper darüber geht
+   (Fersenauftritt, Abrollen, Knie und Hüfte per Zwei-Knochen-Rechnung). Die Füße
+   sind eigene Teile. Kamera, Beschleunigung und Gegner laufen gefedert.
+5. **Schadensmodell nach Konzeptbild:** heil, beschädigt (Rost, Einschüsse, Rauch,
+   Funken), schwer beschädigt (Feuer, Kabel, oranges Visier, Hinken), zerstört
+   (kniet brennend). Unter 50 % Hülle läuft der Mech bis zu 10 % langsamer.
+6. **Handy:** volle Kampfeffekte mit Vulkan, Vibration bei Treffern.
+
+Alle sechs geprüften Waffen treffen mit allen fünf Mechs auf jede Entfernung.
+Bot-Runden ohne Hangar-Käufe: Assault 3 von 8 gewonnen. Bildrate (GTX 1060, „Hoch“,
+1600×900): 90 bis 93 FPS, 1 % Low 47 bis 53.
+
+## Phase 22 – Piloten, Panzer und versteckte Mechs
+
+Nach Bildern des Auftraggebers. Geplant:
+
+1. **Notausstieg:** Fällt der Mech aus, bleibt ein kurzes Zeitfenster für eine Taste
+   (Tastatur, Controller, Touch). Dann geht es zu Fuß weiter. Der Pilot steigt auf wie
+   ein Mech und kann den Einsatz auch ohne neue Hülle beenden.
+2. **Pilot und Pilotin** mit sechs Waffen: Karabiner, Maschinenpistole,
+   Scharfschützengewehr, Plasma-Schrotflinte, Bogenpistole, Raketenwerfer.
+3. **Fundstücke nur auf der Karte,** nie im Hangar: Aufklärungspanzer,
+   Belagerungspanzer, Schwebepanzer, ein geborgener Mech und selten zwei legendäre
+   (Prototyp mit Klingen, Titan mit Railgun). Panzer fahren auf Ketten, hinterlassen
+   Spuren, schießen und steigen auf.
+4. **Hangar:** Vor dem Start werden Mech und Pilot gewählt. Piloten lassen sich
+   aufrüsten und umziehen.
+5. **Vier Lackierungen und passende Outfits,** alle zum Freischalten: Wüste,
+   Gefahrgut, Arktis, Black Ops.
 
 ## Phase 9 – Inhalt und Tiefe
 

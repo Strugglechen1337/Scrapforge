@@ -2,7 +2,8 @@ class_name CameraFeedback
 extends RefCounted
 ## Decides when the camera shakes and when the game briefly freezes (hit-stop).
 ## Roadmap Phase 3: subtle shake only on heavy events, short hit-stop on boss hits
-## and on the death of large enemies. Ordinary hits and contact damage give no shake.
+## and on the death of large enemies. Ordinary hits and contact damage give no shake;
+## rockets, shells and plasma give a small one.
 
 const KIND_BRUTE := 1
 const BOSS_KINDS := [BossAttacks.APOCALYPSE, BossAttacks.GOLIATH, BossAttacks.REAPER, BossAttacks.HELLBRINGER, BossAttacks.IRON_SWARM]
@@ -10,6 +11,7 @@ const BOSS_KINDS := [BossAttacks.APOCALYPSE, BossAttacks.GOLIATH, BossAttacks.RE
 ## Shake amplitude per event. main.gd decays it and world_3d.gd applies it to the camera.
 const SHAKE := {
 	"player_shot": 1.6,
+	"heavy_hit": 0.7,
 	"brute_death": 1.5,
 	"boss_slam": 3.0,
 	"stomp": 1.8,

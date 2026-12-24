@@ -14,6 +14,18 @@ const LOOK_EVERY := 0.16
 const LOOK_WIDTH := 48.0
 const LOOK_FAR := 1000.0
 const SINK := 1.7
+## How hard a weapon throws the mech and the view back.
+const RECOIL := {
+	"minigun": 0.24, "rocket": 1.0, "swarm": 0.55, "laser": 0.35, "plasma": 0.75,
+	"turret": 0.5, "autocannon": 1.0, "railgun": 1.7, "mortar": 1.25,
+}
+## How close a shot has to pass. Bosses are too large for a point.
+const HIT_RADIUS := 22.0
+const BOSS_HIT_RADIUS := 40.0
+## Half the width of the space in front of the mech that a shot covers before it leaves the barrel.
+const CLOSE_WIDTH := 28.0
+## How far in front of the mech its muzzle blast is felt.
+const BLAST_REACH := 105.0
 
 
 static func update_player_fire(game, delta: float) -> void:
@@ -34,36 +46,41 @@ static func update_player_fire(game, delta: float) -> void:
 	var dir: Vector2 = (nearest.pos - game.player).normalized()
 	game.shot_index += 1
 	if rocket_lv > 0 and game.shot_index % ModuleStats.rocket_every(rocket_lv) == 0:
-		launch(game, "rocket", rocket_lv, dir, 0.09, 540.0, {"rocket": true})
+		launch(game, "rocket", rocket_lv, dir, 0.09, 540.0, {"rocket": true}, nearest)
 		game.play_sfx(&"rocket", game.player)
 	elif gun_lv > 0:
 		game.play_sfx(&"minigun", game.player)
 	if gun_lv > 0:
-		var muzzle := launch(game, gun, gun_lv, dir, 0.10 if is_vulcan else 0.08, 680.0 if is_vulcan else 560.0, {})
+		var muzzle := launch(game, gun, gun_lv, dir, 0.10 if is_vulcan else 0.08, 680.0 if is_vulcan else 560.0, {}, nearest)
 		game.spark(muzzle, game.CYAN, 4)
 	if has_swarm:
-		launch(game, "swarm", 1, dir, 0.125, 460.0, {"visual": "swarm"})
+		launch(game, "swarm", 1, dir, 0.125, 460.0, {"visual": "swarm"}, nearest)
 
 
 ## Fires one salvo of a mounted weapon. Returns the muzzle position.
-static func launch(game, id: String, level: int, dir: Vector2, spread: float, speed: float, extra: Dictionary) -> Vector2:
+static func launch(game, id: String, level: int, dir: Vector2, spread: float, speed: float, extra: Dictionary, target := {}) -> Vector2:
 	var world := Vector3(game.player.x / 50.0 + dir.x * 0.40, 0.85, game.player.y / 50.0 + dir.y * 0.40)
 	if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 		if id != "swarm":
 			game.world_3d.robot.trigger_weapon_fire(id, 1.15 if id == "rocket" else 0.75)
 		world = game.world_3d.robot.weapon_muzzle_world(id, game.player, dir)
 	var pos := Vector2(world.x * 50.0, world.z * 50.0)
-	if OS.has_feature("mobile"):
+	if ComicLook.lite():
 		game.world_3d.effects_3d.burst(pos, "muzzle")
 	else:
-		game.world_3d.effects_3d.muzzle(pos, dir, "minigun" if id == "vulcan" else id, world)
+		game.world_3d.effects_3d.muzzle(pos, dir, "minigun" if id == "vulcan" else id, world, Vector3(game.move_vel.x, 0, game.move_vel.y) / 50.0)
+	game.recoil(dir, RECOIL.get(UpgradeState.base_of(id), 0.0))
 	var damage := int(round(game.definitions[id].values[level - 1] * game.progress.damage_multiplier()))
 	var count := ModuleStats.salvo(id, level)
+	var way := aim(pos, target.pos if not target.is_empty() else Vector2.INF, dir)
 	for i in range(count):
 		var bullet := {
-			"pos": pos,
+			# A salvo leaves through barrels side by side.
+			"pos": pos + way.orthogonal() * (i - (count - 1) * 0.5) * 7.0,
 			"y": world.y,
-			"vel": dir.rotated((i - (count - 1) * 0.5) * spread) * speed,
+			"vel": way.rotated((i - (count - 1) * 0.5) * spread) * speed,
+			"from": game.player,
+			"aimed": dir,
 			"life": 2.0,
 			"damage": damage,
 			"crit": ModuleStats.roll_crit(game.state),
@@ -71,8 +88,80 @@ static func launch(game, id: String, level: int, dir: Vector2, spread: float, sp
 			"rocket_radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state),
 		}
 		bullet.merge(extra)
+		if not target.is_empty():
+			guide(bullet, target)
 		game.bullets.append(bullet)
 	return pos
+
+
+## The barrels sit beside and in front of the mech, so a shot parallel to its view misses.
+## Returns the way from the barrel to the target, or `dir` if the target is behind the barrel.
+static func aim(muzzle: Vector2, target: Vector2, dir: Vector2) -> Vector2:
+	if not target.is_finite():
+		return dir
+	var way := (target - muzzle).normalized()
+	return way if way.dot(dir) > 0.3 else dir
+
+
+## The blast at the barrel shoves whoever stands right in front of the mech, even without a hit.
+static func muzzle_blast(game, dir: Vector2, strength: float) -> void:
+	if strength <= 0.0:
+		return
+	for enemy in game.enemies:
+		var offset: Vector2 = enemy.pos - game.player
+		var distance := offset.length()
+		if distance < BLAST_REACH and offset.dot(dir) > distance * 0.45:
+			SwarmPhysics.knock(enemy, offset, (45.0 + 170.0 * strength) * (1.0 - 0.6 * distance / BLAST_REACH))
+
+
+## Height of the middle of an enemy in metres. Shots sink or rise from the barrel to it.
+static func target_height(enemy: Dictionary) -> float:
+	return 1.9 if enemy.kind in CameraFeedback.BOSS_KINDS else (0.85 if enemy.kind == 4 else 0.6)
+
+
+## Lets a new shot leave the barrel exactly where it points: sinks from the muzzle to the target.
+static func guide(bullet: Dictionary, target: Dictionary) -> void:
+	var flight: float = maxf(bullet.pos.distance_to(target.pos) / maxf(bullet.vel.length(), 1.0), 0.05)
+	bullet["to_y"] = target_height(target)
+	bullet["fall"] = (bullet.to_y - bullet.y) / flight
+
+
+static func hit_radius(enemy: Dictionary) -> float:
+	return BOSS_HIT_RADIUS if enemy.kind in CameraFeedback.BOSS_KINDS else HIT_RADIUS
+
+
+## The first step of a shot also covers the space between the mech and the end of the barrel.
+static func _point_blank(game, bullet: Dictionary) -> void:
+	var from: Vector2 = bullet.from
+	var dir: Vector2 = bullet.aimed
+	bullet.erase("from")
+	var reach := maxf((bullet.pos - from).dot(dir), 0.0) + HIT_RADIUS
+	var victim := {}
+	var nearest := INF
+	for enemy in game.enemies:
+		if enemy.hp <= 0.0:
+			continue
+		var offset: Vector2 = enemy.pos - from
+		var along := offset.dot(dir)
+		var extra := hit_radius(enemy) - HIT_RADIUS
+		if along > -10.0 and along < reach + extra and absf(offset.cross(dir)) < CLOSE_WIDTH + extra and along < nearest:
+			nearest = along
+			victim = enemy
+	if victim.is_empty():
+		return
+	bullet.pos = victim.pos - dir * 12.0
+	_strike(game, bullet, victim)
+
+
+static func _strike(game, bullet: Dictionary, enemy: Dictionary) -> void:
+	hit_enemy(game, bullet, enemy)
+	if int(bullet.get("pierce", 0)) > 0:
+		bullet["pierce"] -= 1
+		var passed: Array = bullet.get("passed", [])
+		passed.append(enemy)
+		bullet["passed"] = passed
+	else:
+		bullet.life = 0
 
 
 ## Throws a shell that flies over everything and blows up at `to`.
@@ -107,15 +196,22 @@ static func land(game, shell: Dictionary) -> void:
 			game.world_3d.effects_3d.damage(victim.pos, int(damage), true)
 		if victim.kind in CameraFeedback.BOSS_KINDS:
 			game.feedback("boss_hit")
-	SwarmPhysics.knock_area(game.enemies, shell.pos, shell.radius, 340.0)
+	game.feedback("heavy_hit")
+	SwarmPhysics.knock_area(game.enemies, shell.pos, shell.radius, 440.0)
 	game.play_sfx(&"explosion", shell.pos)
 	game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius)
 
 
 static func update_bullets(game, delta: float) -> void:
 	for bullet in game.bullets:
+		if bullet.has("from"):
+			_point_blank(game, bullet)
+			if bullet.life <= 0:
+				continue
 		bullet.pos += bullet.vel * delta
 		bullet.life -= delta
+		if bullet.has("fall"):
+			bullet.y = move_toward(bullet.y, bullet.to_y, absf(bullet.fall) * delta)
 		if bullet.has("flight"):
 			var t := clampf(1.0 - bullet.life / bullet.flight, 0.0, 1.0)
 			bullet.y = lerpf(bullet.start_y, 0.1, t) + LOB_HEIGHT * 4.0 * t * (1.0 - t)
@@ -123,18 +219,12 @@ static func update_bullets(game, delta: float) -> void:
 				land(game, bullet)
 			continue
 		for enemy in game.enemies:
-			if bullet.pos.distance_to(enemy.pos) >= 22:
+			if bullet.pos.distance_to(enemy.pos) >= hit_radius(enemy):
 				continue
 			var passed: Array = bullet.get("passed", [])
 			if passed.any(func(e): return is_same(e, enemy)):
 				continue
-			hit_enemy(game, bullet, enemy)
-			if int(bullet.get("pierce", 0)) > 0:
-				bullet["pierce"] -= 1
-				passed.append(enemy)
-				bullet["passed"] = passed
-			else:
-				bullet.life = 0
+			_strike(game, bullet, enemy)
 			break
 		if bullet.life > 0:
 			_meet_surroundings(game, bullet, delta)
@@ -217,21 +307,21 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 				if is_singularity and victim.kind not in CameraFeedback.BOSS_KINDS:
 					victim.pos = victim.pos.move_toward(enemy.pos, 95.0)
 		if not is_singularity:
-			SwarmPhysics.knock_area(game.enemies, bullet.pos, splash_r, 260.0)
-		if OS.has_feature("mobile"):
+			SwarmPhysics.knock_area(game.enemies, bullet.pos, splash_r, 340.0)
+		if ComicLook.lite():
 			game.world_3d.effects_3d.burst(bullet.pos, "explosion")
 		else:
 			game.world_3d.effects_3d.plasma_impact(bullet.pos, splash_r)
 	else:
 		damage *= EnemyTraits.guard(enemy, bullet.pos - bullet.vel.normalized() * 60.0)
 		enemy.hp -= damage
-		SwarmPhysics.knock(enemy, bullet.vel, 300.0 if is_rocket or is_swarm or is_cannon else 150.0)
+		SwarmPhysics.knock(enemy, bullet.vel, 430.0 if is_rocket or is_swarm or is_cannon else 230.0)
 		var blast: float = bullet.get("rocket_radius", 0.0)
 		if blast > 0.0:
 			for victim in game.enemies:
 				if not is_same(victim, enemy) and victim.pos.distance_to(enemy.pos) < blast:
 					victim.hp -= blast_damage
-			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 280.0, enemy)
+			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 360.0, enemy)
 	var reach: float = maxf(bullet.get("rocket_radius", 0.0), bullet.get("splash_radius", 0.0))
 	if reach > 0.0:
 		game.world_3d.impacts.crater(bullet.pos, reach)
@@ -240,7 +330,8 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	game.play_sfx(&"enemy_hit", enemy.pos)
 	if is_rocket or is_plasma or is_swarm or is_cannon:
 		game.play_sfx(&"explosion", bullet.pos)
-	if is_cannon and not OS.has_feature("mobile"):
+		game.feedback("heavy_hit")
+	if is_cannon and not ComicLook.lite():
 		game.world_3d.effects_3d.explode(bullet.pos, 0)
 	elif is_rocket or is_swarm or is_cannon:
 		game.world_3d.effects_3d.burst(bullet.pos, "explosion")

@@ -10,9 +10,9 @@ Regeln:
 
 - Immer nur eine Phase aus der Roadmap bearbeiten, danach stoppen und
   Screenshots zeigen.
-- Hauptplattform ist der PC (Forward+). Der Android-Pfad
-  (`OS.has_feature("mobile")`) muss lauffähig bleiben, bekommt aber keine
-  neuen Grafikeffekte.
+- Hauptplattform ist der PC (Forward+). Android mit Vulkan bekommt dieselben
+  Kampfeffekte. Nur ohne Vulkan (`ComicLook.lite()`) bleibt es bei der
+  schlichten Fassung.
 - Keine sichtbaren Primitive (Würfel, Zylinder, Kugeln, flache Scheiben) als
   Spielobjekte.
 - Fremdassets nur unter CC0 oder CC BY 4.0, abgelegt unter
