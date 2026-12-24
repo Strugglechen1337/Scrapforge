@@ -1,12 +1,13 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses titans parts loot mechs squad weapons arsenal city grounds hangar noise"""
+Groups: swarm bosses titans parts loot mechs squad weapons arsenal city grounds hangar camp fort stations noise"""
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import arsenal
+import base
 import enemies
 import grounds
 import hangar
@@ -125,6 +126,11 @@ def main():
     if "hangar" in groups:
         for name in ("arm", "rail", "wall", "cabinet", "gantry", "deck", "tile", "truss", "catwalk", "bench", "chain", "grate"):
             single("hangar_" + name, getattr(hangar, name)(), distance=.6, ground=name not in ("gantry", "tile", "grate", "truss", "chain"))
+
+    for group, names in (("camp", base.CAMP), ("fort", base.FORT), ("stations", base.STATIONS)):
+        if group in groups:
+            for name in names:
+                single(name, getattr(base, name)(), distance=.6, ground=name.startswith(("camp_", "st_")) and "speed" not in name and name != "camp_ground")
 
 
 main()
