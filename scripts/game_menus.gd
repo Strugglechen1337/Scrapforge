@@ -179,7 +179,7 @@ static func show_hangar(game) -> void:
 	box.add_child(chassis_row)
 	var visible_chassis: Array[String] = []
 	for cid: String in ChassisCatalog.CHASSIS_IDS:
-		if ChassisCatalog.has_unique_model(cid):
+		if cid in ChassisCatalog.CHASSIS_IDS:
 			visible_chassis.append(cid)
 	var chassis_w := int((310 - 6 * maxi(0, visible_chassis.size() - 1)) / maxi(1, visible_chassis.size()))
 	for cid: String in visible_chassis:

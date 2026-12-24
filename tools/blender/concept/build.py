@@ -1,6 +1,6 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses titans parts loot mechs weapons arsenal city grounds hangar noise"""
+Groups: swarm bosses titans parts loot mechs squad weapons arsenal city grounds hangar noise"""
 import os
 import sys
 
@@ -13,6 +13,7 @@ import hangar
 import houses
 import mechs
 import parts
+import squad
 import titans
 import numpy as np
 from kit import *
@@ -100,8 +101,11 @@ def main():
         for name in ("cargo", "crystal_big", "repair_kit", "nuke", "silo", "xp_shard", "xp_orb", "xp_core", "xp_ring"):
             single(name, getattr(parts, name)(), distance=.3)
     if "mechs" in groups:
-        for style, args in (("colossus", (1.0, 1.0, 1.0)), ("vanguard", (.88, .92, .88)), ("bastion_mech", (1.14, 1.22, 1.2))):
-            rig("mech_" + style, mechs.mech(*args, style), distance=.35)
+        rig("mech_colossus", mechs.mech(), distance=.35)
+    if "mechs" in groups or "squad" in groups:
+        # The two older ids stay, they are stored in save files.
+        for name, make in (("vanguard", squad.scout), ("assault", squad.assault), ("bastion_mech", squad.juggernaut), ("artillery", squad.artillery)):
+            rig("mech_" + name, make(), distance=.35)
     if "weapons" in groups:
         for name in ("gatling_body", "gatling_barrels", "missile_pod", "laser", "flamer", "tesla", "flak", "missile", "crystal"):
             single(name, getattr(mechs, name)(), distance=.2, ground=False, strength=.8 if name != "crystal" else .3)

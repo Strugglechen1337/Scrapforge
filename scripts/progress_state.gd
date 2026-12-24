@@ -231,7 +231,7 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 		return
 	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0)))
 	var loaded_chassis := str(cfg.get_value("progress", "chassis", "colossus"))
-	selected_chassis = loaded_chassis if (loaded_chassis in ChassisCatalog.CHASSIS_IDS and ChassisCatalog.has_unique_model(loaded_chassis)) else "colossus"
+	selected_chassis = loaded_chassis if loaded_chassis in ChassisCatalog.CHASSIS_IDS else "colossus"
 	var loaded_arena := str(cfg.get_value("progress", "arena", "ruins"))
 	# Saves from before the ruined city start there once; after that the choice counts.
 	if not cfg.has_section_key("progress", "city_known"):
