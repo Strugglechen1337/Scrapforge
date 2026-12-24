@@ -6,6 +6,10 @@ const REROLLS := 2
 const GAIN := Color("7be06a")
 
 
+static func rerolls(progress: ProgressState) -> int:
+	return REROLLS + int(progress.perk("rerolls"))
+
+
 static func choose(game, force_show := false) -> void:
 	if game.autoplay and not force_show:
 		var auto_candidates: Array = game.IDS.filter(func(id): return game.state.can_upgrade(id) and not (game.state.level("swarm") > 0 and id in ["rocket", "radar"]))
@@ -76,7 +80,8 @@ static func open_crate(game) -> void:
 	var avail: Array[String] = game.state.available_evolutions()
 	if avail.is_empty():
 		game.total_scrap += 15
-		game.hp = minf(game.max_hp(), game.hp + 20.0)
+		if not Mutations.has(game, "rust"):
+			game.hp = minf(game.max_hp(), game.hp + 20.0)
 		game.world_3d.effects_3d.damage(game.player, 15, true)
 		game.update_hud()
 		return
@@ -158,7 +163,7 @@ static func _footer(game) -> void:
 
 ## Twice per run the three cards can be thrown back.
 static func _reroll_button(game, force_show: bool) -> void:
-	var button: Button = game.button("      NEU WÜRFELN (%d/%d)" % [game.rerolls, REROLLS], func(): reroll(game, force_show), ScrapUI.CYAN, Vector2(212, 46))
+	var button: Button = game.button("      NEU WÜRFELN (%d/%d)" % [game.rerolls, rerolls(game.progress)], func(): reroll(game, force_show), ScrapUI.CYAN, Vector2(212, 46))
 	button.set_meta("reroll", true)
 	button.add_theme_font_size_override("font_size", 16)
 	button.disabled = game.rerolls <= 0

@@ -644,15 +644,15 @@ func boss_flames(muzzles: Array[Vector3], direction: Vector2) -> void:
 		flame_jets[i + 1].node.scale = Vector3.ONE * 1.5
 
 ## Rail shot of the Void Reaper: down from the muzzle, then flat over the floor.
-func rail(p: Vector2, direction: Vector2, length: float, tip: Vector3) -> void:
+func rail(p: Vector2, direction: Vector2, length: float, tip: Vector3, tint := "red") -> void:
 	if OS.has_feature("mobile"):
 		return
 	var from := Vector2(tip.x, tip.z) * 50.0
 	var reach := maxf((from - p).dot(direction), 0.0) + 190.0
 	var ground := point(p + direction * reach, 0.5)
-	beam(p, direction, length - reach, false, ground, "red")
+	beam(p, direction, length - reach, false, ground, tint)
 	var way := Vector2(ground.x - tip.x, ground.z - tip.z)
-	beam(p, way.normalized(), tip.distance_to(ground) * 50.0, false, tip, "red", tip.y - ground.y)
+	beam(p, way.normalized(), tip.distance_to(ground) * 50.0, false, tip, tint, tip.y - ground.y)
 	muzzle(p, direction, "railgun", tip)
 	for i in range(4):
 		explode(p + direction * (reach + 30.0 + i * 170.0), 0)

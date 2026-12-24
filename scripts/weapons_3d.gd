@@ -6,8 +6,9 @@ var shield_cooldown := 0.0
 var shield_time := 0.0
 
 func damage(game: Node, amount: float) -> void:
-	if game.dash.active():
+	if game.dash.active() or game.ride.riding():
 		return
+	amount *= 1.0 + (RunSimulation.threat(game) - 1.0) * 0.35
 	var level: int = game.state.level("shield")
 	if shield_time > 0.0:
 		return
@@ -116,6 +117,7 @@ static func densest_spot(game: Node, reach: float, radius: float) -> Vector2:
 func update(game: Node, delta: float) -> void:
 	shield_cooldown = maxf(0.0, shield_cooldown - delta)
 	shield_time = maxf(0.0, shield_time - delta)
+	delta *= game.combo.rate()
 	var reach_scale := ModuleStats.reach(game.state)
 	var weapon_pairs := [
 		["laser", "prism_laser"],

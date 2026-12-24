@@ -43,7 +43,7 @@ func run_tests() -> void:
 	scene.progress.selected_arena = "rainyard"
 	scene.start_game()
 	assert(scene.state.level("laser") == 1)
-	assert(is_equal_approx(scene.hp, 85.0))
+	assert(is_equal_approx(scene.hp, 85.0 + p.perk("hull")))
 	assert(scene.world_3d.applied_arena_id == "rainyard")
 	assert(scene.world_3d.city_view.site == "yard" and scene.city.count("lamp") > 0)
 	assert(scene.world_3d.robot.chassis_id == "vanguard")

@@ -104,6 +104,10 @@ func update(game) -> void:
 		cargo.scale = Vector3.ONE * 1.5
 		cargo.position = Vector3(events.target.x / 50.0, 0.08, events.target.y / 50.0)
 		cargo.rotation.y = 0.4
+	if game.ride.offered():
+		circle(game.ride.at, WreckRide.REACH, game.ride.entering, ScrapUI.CYAN)
+	elif game.ride.riding():
+		circle(game.player, WreckRide.CRUSH_RADIUS + 14.0, 0.0, ScrapUI.ORANGE)
 	# Bosses first: their warnings must never be the ones that no longer fit.
 	for bullet in game.bullets:
 		if bullet.get("hostile", false):

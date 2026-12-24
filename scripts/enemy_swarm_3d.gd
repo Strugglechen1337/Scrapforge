@@ -55,6 +55,9 @@ var boss_smoke_r: Node3D
 var boss_sparks_l: Node3D
 var boss_sparks_r: Node3D
 
+## The beaten boss as a wreck or under the control of the player, see WreckRide.machine().
+var machine := {}
+
 var time := 0.0
 var prewarm_boss_frames := 2
 var gait_counter := 0.0
@@ -162,7 +165,7 @@ func _build_rig(kind: int) -> Dictionary:
 	var legs: Array[Node3D] = []
 	for part: String in (["leg_0", "leg_1", "leg_2", "leg_3"] if kind in CRAWLERS else ["thigh_l", "thigh_r", "shin_l", "shin_r"]):
 		legs.append(parts[part])
-	var rig := {"root": root, "parts": parts, "legs": legs, "hip": (parts["torso"] as Node3D).position.y}
+	var rig := {"mat": mat, "owner": "boss", "root": root, "parts": parts, "legs": legs, "hip": (parts["torso"] as Node3D).position.y}
 	for side in ["l", "r"]:
 		var at: Vector3 = parts["pad_" + side].position
 		rig["smoke_" + side] = _make_damage_emitter(parts["torso"], at, true)
@@ -232,6 +235,7 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 	if not rig.has("facing") or intro > 0.0:
 		rig["facing"] = facing.get_rotation_quaternion()
 	rig.facing = (rig.facing as Quaternion).slerp(facing.get_rotation_quaternion(), minf(1.0, delta * 3.2))
+	_set_owner(rig, kind, "wreck" if e.get("wreck", false) else ("player" if e.get("driven", false) else "boss"))
 	var crouch := 0.0
 	if e.get("jump_warning", 0.0) > 0.0:
 		crouch = sin(clampf(1.0 - e.jump_warning / 1.1, 0.0, 1.0) * PI * 0.5) * 0.22
@@ -258,14 +262,14 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 		torso.rotation = Vector3(crouch * 0.25, sin(time * 1.1) * 0.07, 0)
 		parts["arm_l"].rotation.x = sin(time * 1.3) * 0.05
 		parts["arm_r"].rotation.x = -sin(time * 1.3) * 0.05
-		var stand := 0.0 if act == "launch" else 1.0
+		var stand := 0.0 if act == "launch" or e.get("still", false) else 1.0
 		for j in range(boss_leg_pivots.size()):
 			var phase := time * pace + (0.0 if j in [0, 3] else PI)
 			var side := 1.0 if j < 2 else -1.0
 			boss_leg_pivots[j].rotation = Vector3(0, sin(phase) * 0.15 * side, maxf(cos(phase), 0.0) * 0.16 * side) * stand
 	else:
 		# Standing bosses plant their feet.
-		rig["stride"] = move_toward(rig.get("stride", 1.0), 0.0 if act != "" else 1.0, delta * 4.0)
+		rig["stride"] = move_toward(rig.get("stride", 1.0), 0.0 if e.get("still", act != "") else 1.0, delta * 4.0)
 		var step := time * 3.6
 		var stride: float = sin(step) * rig.stride
 		var lift: float = cos(step) * rig.stride
@@ -306,6 +310,33 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 					turret.rotation.y = lerp_angle(turret.rotation.y, sin(time * 0.9 + j) * 0.35, minf(1.0, delta * 4.0))
 
 
+## Whose machine it is: red eyes for the enemy, dead for a wreck, orange armour and cyan eyes for the player.
+func _set_owner(rig: Dictionary, kind: int, owner_: String) -> void:
+	if rig.owner == owner_:
+		return
+	rig.owner = owner_
+	var look: Array = BOSS_LOOKS[kind]
+	var mat: ShaderMaterial = rig.mat
+	mat.set_shader_parameter("accent", ScrapUI.ORANGE if owner_ == "player" else look[2])
+	mat.set_shader_parameter("glow_tint", ScrapUI.CYAN if owner_ == "player" else Color.WHITE)
+	mat.set_shader_parameter("glow", 0.0 if owner_ == "wreck" else look[4])
+
+
+func _update_machine(delta: float) -> void:
+	var pos := Vector3(machine.pos.x / 50.0, 0.0, machine.pos.y / 50.0)
+	_update_boss(machine, pos, Basis(Vector3.UP, atan2(machine.heading.x, machine.heading.y)), delta)
+	if not machine.wreck:
+		return
+	# Collapsed: it leans to one side, the joints have given way.
+	var rig: Dictionary = rigs[machine.kind]
+	boss_rig.transform = Transform3D((Basis(rig.facing) * Basis(Vector3(0.75, 0.0, 0.66).normalized(), 0.17)).scaled(Vector3.ONE * BOSS_SIZE), pos + Vector3(0, -0.28, 0))
+	var torso: Node3D = rig.parts["torso"]
+	torso.position.y = rig.hip - 0.22
+	torso.rotation = Vector3(0.24, 0.16, -0.08)
+	for i in boss_leg_pivots.size():
+		boss_leg_pivots[i].rotation = Vector3.ZERO if machine.kind in CRAWLERS else Vector3(-0.42 if i < 2 else 0.62, 0, 0)
+
+
 ## World position of a point on a part of a boss, for muzzles.
 func boss_point(kind: int, part: String, local: Vector3) -> Vector3:
 	return rigs[kind].parts[part].global_transform * local
@@ -321,6 +352,8 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 	var bombs := 0
 	for kind: int in rigs:
 		rigs[kind].root.visible = prewarm_boss_frames > 0
+	if not machine.is_empty():
+		_update_machine(delta)
 	for l in elite_lights:
 		l.visible = false
 	var elite_light_used := 0

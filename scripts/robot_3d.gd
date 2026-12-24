@@ -30,6 +30,8 @@ var last_facing_y := 0.0
 var aim_yaw := 0.0
 var previous_fire_clock := 0.0
 var last_step_half := -1
+var squat := 0.0
+var heat := 0.0
 
 func _ready() -> void:
 	animation = AnimationPlayer.new()
@@ -117,6 +119,7 @@ func refresh() -> void:
 	var next := chassis_id + "|" + str(state.levels)
 	if next == signature: return
 	signature = next
+	heat = 0.0
 	for child in parts.get_children():
 		parts.remove_child(child)
 		child.queue_free()
@@ -181,8 +184,24 @@ func trigger_weapon_fire(weapon_id: String, strength := 1.0) -> void:
 		var body_impulse := 0.55 if base_id in ["rocket", "turret", "autocannon", "railgun", "mortar"] else (0.35 if base_id in ["plasma", "laser"] else 0.16)
 		body_recoil = clampf(body_recoil + body_impulse * strength, 0.0, 1.0)
 
+## The landing after a dash: down into the knees, then up again.
+func land() -> void:
+	squat = 1.0
+
+
+## 0 to 1: the barrels glow while the weapons run hot.
+func set_heat(value: float) -> void:
+	value = snappedf(value, 0.05)
+	if value == heat:
+		return
+	heat = value
+	for node in parts.find_children("*", "MeshInstance3D", true, false):
+		node.set_instance_shader_parameter("heat", heat)
+
+
 func _process(delta: float) -> void:
 	clock += delta
+	squat = move_toward(squat, 0.0, delta * 3.6)
 	var speed := global_position.distance_to(last_position) / maxf(delta, 0.001)
 	last_position = global_position
 	motion = move_toward(motion, clampf(speed / 1.5, 0.0, 1.0), delta * 5.0)
@@ -236,7 +255,8 @@ func _process(delta: float) -> void:
 	body_recoil = clampf(body_recoil + body_recoil_vel * delta, -0.2, 1.0)
 	if animation.is_playing():
 		var stride := sin(clock * 7.0) * motion
-		var lean := motion * 0.05 - body_recoil * 0.09 + dash_lean * 0.30
+		var crouch := sin(squat * PI * 0.75)
+		var lean := motion * 0.05 - body_recoil * 0.09 + dash_lean * 0.30 + crouch * 0.22
 		var sway := sin(clock * 3.5) * motion * 0.035
 		if get_parent() is ScrapWorld3D and motion > 0.25:
 			var game = get_parent().game
@@ -247,15 +267,15 @@ func _process(delta: float) -> void:
 					var am := get_node_or_null("/root/AudioManager")
 					if am: am.play(&"mech_step", game.player)
 		if not chassis.is_empty():
-			(chassis["thigh_l"] as Node3D).basis = Basis(Vector3.UP, -aim_yaw) * Basis(Vector3.RIGHT, stride * 0.32)
-			(chassis["thigh_r"] as Node3D).basis = Basis(Vector3.UP, -aim_yaw) * Basis(Vector3.RIGHT, -stride * 0.32)
-			(chassis["shin_l"] as Node3D).rotation.x = maxf(0.0, -stride) * 0.25
-			(chassis["shin_r"] as Node3D).rotation.x = maxf(0.0, stride) * 0.25
+			(chassis["thigh_l"] as Node3D).basis = Basis(Vector3.UP, -aim_yaw) * Basis(Vector3.RIGHT, stride * 0.32 - crouch * 0.5)
+			(chassis["thigh_r"] as Node3D).basis = Basis(Vector3.UP, -aim_yaw) * Basis(Vector3.RIGHT, -stride * 0.32 - crouch * 0.5)
+			(chassis["shin_l"] as Node3D).rotation.x = maxf(0.0, -stride) * 0.25 + crouch * 0.85
+			(chassis["shin_r"] as Node3D).rotation.x = maxf(0.0, stride) * 0.25 + crouch * 0.85
 			(chassis["upper_arm_l"] as Node3D).rotation.x = -stride * 0.12 - recoil * 0.13
 			(chassis["upper_arm_r"] as Node3D).rotation.x = stride * 0.12 - recoil * 0.13
 			(chassis["torso"] as Node3D).rotation = Vector3(lean, aim_yaw, sway)
 		model.position.x = sin(clock * 3.5) * motion * 0.03
-		model.position.y = absf(sin(clock * 7.0)) * motion * 0.025 + sin(clock * 1.8) * 0.006 - absf(body_recoil) * 0.032
+		model.position.y = absf(sin(clock * 7.0)) * motion * 0.025 + sin(clock * 1.8) * 0.006 - absf(body_recoil) * 0.032 - crouch * 0.17
 		model.position.z = -body_recoil * 0.05
 	for part in parts.get_children():
 		if "move_intensity" in part:

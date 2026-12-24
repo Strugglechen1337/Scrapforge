@@ -12,6 +12,8 @@ uniform float camo_amount = 0.0;
 uniform float rust = 0.24;
 uniform float glow = 2.2;
 uniform float detail = 1.0;
+// Weapons: how strongly bare steel glows when `heat` rises.
+uniform float hot_metal = 0.0;
 // Older models carry no vertex data: one class and one base colour for the whole surface.
 uniform float fixed_class = -1.0;
 uniform vec4 fixed_base : source_color = vec4(1.0);
@@ -57,6 +59,7 @@ void fragment() {
 	} else if (cls < 1.5) {
 		col = comic_rust(base, uv + 0.4, ao, rust * 0.62);
 		gloss = 0.5;
+		emit = vec3(1.0, 0.17, 0.025) * heat * heat * hot_metal * smoothstep(0.0, 0.5, base.r + 0.35);
 	} else if (cls > 2.5) {
 		emit = base * glow_tint.rgb * glow * (1.0 + heat * 2.0);
 	}

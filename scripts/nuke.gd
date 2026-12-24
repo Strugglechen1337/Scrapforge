@@ -133,6 +133,7 @@ func _sweep(game) -> void:
 			continue
 		if enemy.kind not in CameraFeedback.BOSS_KINDS:
 			enemy.hp = 0
+			enemy["nuked"] = true
 		elif enemy not in bosses_hit:
 			bosses_hit.append(enemy)
 			enemy.hp -= enemy.max_hp * BOSS_SHARE

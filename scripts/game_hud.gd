@@ -31,6 +31,7 @@ static func build(game) -> void:
 	make_dash_panel(game)
 	make_boss_bar(game)
 	make_event_panel(game)
+	_build_combo(game)
 	update(game)
 
 
@@ -115,6 +116,7 @@ static func _build_clock(game) -> void:
 		plates.stripes.append(Rect2(22 + y * 0.8, y, 12, 4))
 		plates.stripes.append(Rect2(226 - y * 0.8, y, 12, 4))
 	game.time_label = _on(plates, "00:00", Vector2(60, 3), 38, Color("ffc873"), 140, HORIZONTAL_ALIGNMENT_CENTER)
+	game.endless_label = _on(plates, "", Vector2(-20, 57), 14, Color("ffc873"), 300, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 static func _build_counters(game) -> void:
@@ -133,6 +135,14 @@ static func _build_counters(game) -> void:
 	var glyph := ScrapUI.Glyph.new("pause", ScrapUI.TEXT_LIGHT, 22)
 	pause_btn.add_child(glyph)
 	glyph.position = Vector2(12, 10)
+
+
+# Below the counters: the combo and how hot the weapons are.
+static func _build_combo(game) -> void:
+	game.combo_panel = HudParts.ComboGauge.new()
+	game.combo_panel.position = Vector2(1034, 150)
+	game.panel.add_child(game.combo_panel)
+	ScrapUI.anchor_horizontal(game.combo_panel, 1.0)
 
 
 static func _counter(plates: Control, kind: String, title: String, color: Color, y: float, x: float) -> Label:
@@ -215,6 +225,16 @@ static func make_event_panel(game) -> void:
 
 static func _update_event(game) -> void:
 	var events: RunEvents = game.events
+	var ride: WreckRide = game.ride
+	if ride.offered() or ride.riding():
+		game.event_panel.visible = true
+		game.event_title.text = ("WRACK: %s" if ride.offered() else "DU STEUERST: %s") % ride.title()
+		game.event_title.add_theme_color_override("font_color", Color.WHITE)
+		game.event_bar.visible = true
+		game.event_hint.visible = true
+		game.event_bar.value = ride.entering if ride.offered() else ride.left / ride.full
+		game.event_hint.text = "Stell dich hinein und übernimm es  ·  %d S" % ceili(ride.waiting) if ride.offered() else "Unverwundbar  ·  walze alles nieder  ·  %d S" % ceili(ride.left)
+		return
 	game.event_panel.visible = events.visible()
 	if not events.visible():
 		return
@@ -252,6 +272,10 @@ static func update(game) -> void:
 	game.xp_bar.value = clampf(float(game.xp), 0.0, float(max_xp))
 	game.xp_value_label.text = "EP %d / %d" % [game.xp, max_xp]
 	game.time_label.text = "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60]
+	if game.endless:
+		var left := ceili(game.boss_at - game.elapsed)
+		game.endless_label.text = "ENDLOS  ·  BOSS KÄMPFT" if game.boss_spawned else "ENDLOS  ·  BOSS IN %d S" % maxi(0, left)
+	game.combo_panel.show_combo(game.combo)
 	bump(game.scrap_label, thousands(game.total_scrap))
 	bump(game.kills_label, thousands(game.kills))
 	game.status.text = "HÜLLE %d   ·   LEVEL %d   ·   EP %d/%d   ·   %02d:%02d   ·   %d SCHROTT" % [hull_int, game.level, game.xp, max_xp, int(game.elapsed) / 60, int(game.elapsed) % 60, game.kills]
