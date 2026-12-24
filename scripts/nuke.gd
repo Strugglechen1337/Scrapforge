@@ -132,9 +132,10 @@ func _sweep(game) -> void:
 		if enemy.pos.distance_to(target) > wave:
 			continue
 		if enemy.kind not in CameraFeedback.BOSS_KINDS:
+			DamageReport.hit(game, enemy, maxf(enemy.hp, 0.0), "nuke")
 			enemy.hp = 0
 			enemy["nuked"] = true
 		elif enemy not in bosses_hit:
 			bosses_hit.append(enemy)
-			enemy.hp -= enemy.max_hp * BOSS_SHARE
+			DamageReport.hit(game, enemy, enemy.max_hp * BOSS_SHARE, "nuke")
 			enemy.flash = 0.3

@@ -48,6 +48,11 @@ var crates: Array[Vector2] = []
 var kits: Array[Vector2] = []
 var motes := XpMotes.new()
 var nuke := Nuke.new()
+## Which weapon did how much damage in this run.
+var report := DamageReport.new()
+## Magnets on the floor: they call in everything that lies around.
+var magnets: Array[Vector2] = []
+var next_magnet := WeaponLogic.MAGNET_FIRST
 ## Fades from 1 after a nuclear strike.
 var white_flash := 0.0
 var next_elite_at := 28.0
@@ -659,6 +664,9 @@ func start_game() -> void:
 	kits.clear()
 	motes.clear()
 	nuke = Nuke.new()
+	report = DamageReport.new()
+	magnets.clear()
+	next_magnet = WeaponLogic.MAGNET_FIRST
 	white_flash = 0.0
 	rerolls = UpgradeScreen.rerolls(progress)
 	next_elite_at = 28.0
@@ -901,6 +909,7 @@ func _process(delta: float) -> void:
 	var direction := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
 	direction += Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)).limit_length(1.0)
 	direction += Vector2(Input.get_action_strength("touch_right") - Input.get_action_strength("touch_left"), Input.get_action_strength("touch_down") - Input.get_action_strength("touch_up"))
+	direction = Aiming.walk(direction.limit_length(1.0))
 	if autoplay:
 		direction = Vector2(cos(elapsed * 0.4), sin(elapsed * 0.4))
 		if demo_stage in [2, 4]:

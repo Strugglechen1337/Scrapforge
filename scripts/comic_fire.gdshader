@@ -1,6 +1,7 @@
 shader_type spatial;
 // Drawn fire for particles: licks of white, yellow and red with hard edges that turn into dark smoke.
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://scripts/veil.gdshaderinc"
 
 uniform sampler2D grunge : filter_linear_mipmap, repeat_enable;
 uniform vec4 hot : source_color = vec4(1.0, 0.92, 0.55, 1.0);
@@ -9,6 +10,8 @@ uniform vec4 low : source_color = vec4(0.80, 0.13, 0.02, 1.0);
 uniform vec4 ash : source_color = vec4(0.12, 0.09, 0.08, 1.0);
 uniform float power = 2.0;
 uniform float soot = 1.0;
+// 1: opens up in front of the player.
+uniform float veil = 0.0;
 
 varying flat float seed;
 
@@ -31,5 +34,5 @@ void fragment() {
 	col = mix(col, low.rgb * power * 0.8, smoothstep(0.66, 0.70, heat));
 	col = mix(col, ash.rgb, smoothstep(0.98, 1.02, heat) * soot);
 	ALBEDO = col;
-	ALPHA = shape;
+	ALPHA = shape * mix(1.0, mix(0.10, 1.0, hero_gap(VERTEX, VIEW_MATRIX)), veil);
 }

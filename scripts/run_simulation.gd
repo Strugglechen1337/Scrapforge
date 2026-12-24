@@ -211,7 +211,7 @@ static func update_enemies(game, delta: float) -> void:
 		for i in range(saws.count):
 			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saws.speed + TAU * i / saws.count) * saws.radius
 			if enemy.pos.distance_to(blade) < saws.reach:
-				enemy.hp -= delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player)
+				DamageReport.hit(game, enemy, delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player), "saw")
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
 					game.play_sfx(&"saw", enemy.pos)
@@ -223,7 +223,7 @@ static func update_enemies(game, delta: float) -> void:
 		if diff.length() < TOUCH_RANGE * bulk and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			touching += 1
 			if spikes > 0.0:
-				enemy.hp -= spikes * delta
+				DamageReport.hit(game, enemy, spikes * delta, "spikes")
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
 					SwarmPhysics.knock(enemy, -diff, 120.0)
@@ -260,6 +260,7 @@ static func process_deaths(game) -> void:
 				game.crates.append(enemy.pos)
 				game.nuke.elite_died(enemy.pos)
 				game.spark(enemy.pos, Color("c65cff"), 24)
+			WeaponLogic.drop_magnet(game, enemy.pos)
 			game.kills += 1
 			game.combo.kill(game, not enemy.get("nuked", false))
 			game.spark(enemy.pos, game.PINK, 16)

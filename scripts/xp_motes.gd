@@ -13,6 +13,13 @@ const CAPACITY := 420
 const MERGE := 24
 const HOP_TIME := 0.42
 const PICKUP_RADIUS := 24.0
+## What lies around for a while gathers into fewer, larger pieces.
+const TIDY_EVERY := 1.0
+const TIDY_AGE := 6.0
+const TIDY_CELL := 78.0
+const TIDY_MIN := 3
+## How fast a magnet pulls, per second and unit of distance.
+const CALL_SPEED := 620.0
 
 var pos := PackedVector2Array()
 var vel := PackedVector2Array()
@@ -21,6 +28,9 @@ var worth := PackedInt32Array()
 var kind := PackedInt32Array()
 var flying := PackedByteArray()
 var bank := 0
+## Everything that lay on the floor when a magnet was picked up comes in from any distance.
+var called := PackedByteArray()
+var tidy_clock := 0.0
 
 
 func size() -> int:
@@ -34,7 +44,9 @@ func clear() -> void:
 	worth.clear()
 	kind.clear()
 	flying.clear()
+	called.clear()
 	bank = 0
+	tidy_clock = 0.0
 
 
 ## What an enemy leaves: shards, two orbs for a heavy one, a cracked core for an elite.
@@ -65,6 +77,7 @@ func _throw(at: Vector2, count: int, what: int, value: int) -> void:
 		worth.append(value)
 		kind.append(what)
 		flying.append(0)
+		called.append(0)
 
 
 func _merge() -> void:
@@ -79,6 +92,41 @@ func _merge() -> void:
 	worth.append(value)
 	kind.append(RING)
 	flying.append(0)
+	called.append(0)
+
+
+func call_in() -> void:
+	called.fill(1)
+
+
+## Turns what lies close together for a while into one piece of the same worth.
+func tidy(player: Vector2, pull_range: float) -> void:
+	var cells := {}
+	for i in pos.size():
+		if age[i] < TIDY_AGE or called[i] or kind[i] == RING or player.distance_to(pos[i]) < pull_range * 1.3:
+			continue
+		var cell := Vector2i((pos[i] / TIDY_CELL).floor())
+		if not cells.has(cell):
+			cells[cell] = PackedInt32Array()
+		cells[cell].append(i)
+	var gone := PackedInt32Array()
+	for cell: Vector2i in cells:
+		var group: PackedInt32Array = cells[cell]
+		if group.size() < TIDY_MIN:
+			continue
+		var value := 0
+		var middle := Vector2.ZERO
+		for i in group:
+			value += worth[i]
+			middle += pos[i]
+		var first := group[0]
+		pos[first] = middle / group.size()
+		worth[first] = value
+		kind[first] = ORB if value < WHOLE * 2 else (CORE if value < WHOLE * 5 else RING)
+		gone.append_array(group.slice(1))
+	gone.sort()
+	for k in range(gone.size() - 1, -1, -1):
+		_remove(gone[k])
 
 
 func _remove(i: int) -> void:
@@ -88,6 +136,7 @@ func _remove(i: int) -> void:
 	worth.remove_at(i)
 	kind.remove_at(i)
 	flying.remove_at(i)
+	called.remove_at(i)
 
 
 ## Height above the floor in metres.
@@ -98,14 +147,21 @@ func height(i: int, player: Vector2) -> float:
 
 ## Moves everything and returns how many whole pieces of scrap came in.
 func update(player: Vector2, pull_range: float, delta: float) -> int:
+	tidy_clock += delta
+	if tidy_clock >= TIDY_EVERY:
+		tidy_clock = 0.0
+		tidy(player, pull_range)
 	for i in range(pos.size() - 1, -1, -1):
 		age[i] += delta
 		if age[i] < HOP_TIME:
 			pos[i] += vel[i] * delta
 			continue
 		var distance := player.distance_to(pos[i])
-		flying[i] = 1 if distance < pull_range else 0
-		if distance < pull_range:
+		flying[i] = 1 if distance < pull_range or called[i] else 0
+		if called[i] and distance >= pull_range:
+			pos[i] = pos[i].move_toward(player, (CALL_SPEED + distance * 1.4) * delta)
+			distance = player.distance_to(pos[i])
+		elif distance < pull_range:
 			pos[i] = pos[i].move_toward(player, lerpf(WeaponLogic.PULL_SPEED_NEAR, WeaponLogic.PULL_SPEED_FAR, distance / pull_range) * delta)
 			distance = player.distance_to(pos[i])
 		if distance < PICKUP_RADIUS:

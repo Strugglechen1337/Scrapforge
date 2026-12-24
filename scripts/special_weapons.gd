@@ -99,7 +99,7 @@ func _cut(game, disc: Dictionary) -> void:
 		if last < 0.0:
 			disc.cut.append([enemy, disc.age])
 		var hit: float = disc.damage * (ModuleStats.CRIT_DAMAGE if disc.crit else 1.0) * EnemyTraits.guard(enemy, disc.pos)
-		enemy.hp -= hit
+		DamageReport.hit(game, enemy, hit, "disc")
 		enemy.flash = 0.15
 		SwarmPhysics.knock(enemy, enemy.pos - disc.pos, 150.0)
 		game.world_3d.effects_3d.hit(enemy.pos, disc.dir)
@@ -126,7 +126,7 @@ func _strike(game, id: String, level: int, damage: float) -> bool:
 		var hit := damage * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state) else 1.0)
 		for jump in ModuleStats.jumps(id, level):
 			struck.append(next)
-			next.hp -= hit
+			DamageReport.hit(game, next, hit, "tesla")
 			next.flash = 0.15
 			SwarmPhysics.knock(next, next.pos - game.player, 90.0)
 			var at := Vector3(next.pos.x / 50.0, WeaponLogic.target_height(next), next.pos.y / 50.0)
@@ -172,7 +172,7 @@ func _freeze(game, id: String, level: int, damage: float) -> bool:
 		var offset: Vector2 = enemy.pos - game.player
 		if offset.length() > reach or offset.normalized().dot(dir) < opening:
 			continue
-		enemy.hp -= hit * EnemyTraits.guard(enemy, game.player)
+		DamageReport.hit(game, enemy, hit * EnemyTraits.guard(enemy, game.player), "cryo")
 		chill(enemy, ModuleStats.slow(id, level))
 	return true
 
@@ -200,7 +200,7 @@ func _lay(game, id: String, level: int, damage: float) -> bool:
 		var spot: Vector2 = game.player
 		if count > 1:
 			spot += Vector2.from_angle(TAU * i / count + randf() * 0.6) * (95.0 if id == "minefield" else 34.0)
-		mines.append({"pos": spot, "from": game.player, "age": 0.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state)})
+		mines.append({"by": "mines", "pos": spot, "from": game.player, "age": 0.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state)})
 	while mines.size() > MOST_MINES:
 		mines.pop_front()
 	game.play_sfx(&"mine", game.player)

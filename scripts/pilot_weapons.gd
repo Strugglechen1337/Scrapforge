@@ -77,11 +77,11 @@ static func _fire(game, id: String, level: int) -> bool:
 		"grenade":
 			var radius := ModuleStats.blast_radius(id, level) * reach
 			var spot: Vector2 = game.weapons.densest_spot(game, RANGE[id] * reach, radius)
-			WeaponLogic.lob(game, game.player, 0.8, spot, 0.75, {"damage": _damage(game, id, level), "crit": ModuleStats.roll_crit(game.state), "radius": radius, "visual": "grenade"})
+			WeaponLogic.lob(game, game.player, 0.8, spot, 0.75, {"damage": _damage(game, id, level), "crit": ModuleStats.roll_crit(game.state), "radius": radius, "visual": "grenade", "by": id})
 			game.play_sfx(&"mortar", game.player, 1.5)
 			game.world_3d.actor().throw_something()
 		"knife":
-			_cut(game, dir, ModuleStats.weapon_range(id, level) * reach, _damage(game, id, level), 0.2)
+			_cut(game, dir, ModuleStats.weapon_range(id, level) * reach, _damage(game, id, level), 0.2, id)
 			game.world_3d.actor().slash()
 		"tank_twin":
 			WeaponLogic.launch(game, id, level, dir, 0.05, 720.0, {"visual": "cannon"}, target)
@@ -120,7 +120,7 @@ static func _arc(game, level: int, target: Dictionary) -> void:
 	var next := target
 	for i in ModuleStats.salvo("arc_pistol", level):
 		struck.append(next)
-		next.hp -= damage * EnemyTraits.guard(next, from)
+		DamageReport.hit(game, next, damage * EnemyTraits.guard(next, from), "arc_pistol")
 		next.flash = 0.15
 		SwarmPhysics.knock(next, next.pos - from, 150.0)
 		game.world_3d.bolts.strike(origin, Vector3(next.pos.x / 50.0, WeaponLogic.target_height(next), next.pos.y / 50.0))
@@ -142,14 +142,14 @@ static func _arc(game, level: int, target: Dictionary) -> void:
 
 
 ## A blade through everything in front of the player. `ahead` is the cosine of half its arc.
-static func _cut(game, dir: Vector2, reach: float, damage: float, ahead: float) -> void:
+static func _cut(game, dir: Vector2, reach: float, damage: float, ahead: float, source := "legend") -> void:
 	var crit := ModuleStats.roll_crit(game.state)
 	var shown := 0
 	for enemy in game.enemies:
 		var offset: Vector2 = enemy.pos - game.player
 		if offset.length() > reach + SwarmPhysics.body_radius(enemy) or offset.normalized().dot(dir) < ahead:
 			continue
-		enemy.hp -= damage * (ModuleStats.CRIT_DAMAGE if crit else 1.0)
+		DamageReport.hit(game, enemy, damage * (ModuleStats.CRIT_DAMAGE if crit else 1.0), source)
 		enemy.flash = 0.15
 		SwarmPhysics.knock(enemy, offset, 260.0)
 		if shown < 4:
@@ -181,7 +181,7 @@ static func _from(game, point: String) -> Vector3:
 static func _shot(game, at: Vector3, dir: Vector2, speed: float, damage: float, target: Dictionary, extra := {}) -> void:
 	var pos := Vector2(at.x, at.z) * 50.0
 	var way := WeaponLogic.aim(pos, target.pos, dir)
-	var bullet := {"pos": pos, "y": at.y, "vel": way.rotated(extra.get("off", 0.0)) * speed, "from": game.player, "aimed": dir, "life": 1.8, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "pierce": 1}
+	var bullet := {"pos": pos, "y": at.y, "vel": way.rotated(extra.get("off", 0.0)) * speed, "from": game.player, "aimed": dir, "life": 1.8, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "pierce": 1, "by": "legend"}
 	bullet.merge(extra, true)
 	WeaponLogic.guide(bullet, target)
 	game.bullets.append(bullet)
@@ -219,7 +219,7 @@ static func _titan(game, delta: float) -> void:
 		game.weapons.show_beam(game, dir, RAIL_LENGTH, Color("33f5ff"), false, _from(game, "right"), "cyan")
 		var shown := 0
 		for enemy in game.weapons.in_line(game, dir, RAIL_LENGTH, 52.0):
-			enemy.hp -= hit
+			DamageReport.hit(game, enemy, hit, "legend")
 			enemy.flash = 0.15
 			SwarmPhysics.knock(enemy, dir, 560.0)
 			game.world_3d.effects_3d.hit(enemy.pos, dir, true)

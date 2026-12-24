@@ -39,7 +39,7 @@ func _ready() -> void:
 		return
 	if hole_texture == null:
 		hole_texture = _broken_texture(5, 0.34, 0.60)
-		crater_texture = _broken_texture(11, 0.30, 0.78)
+		crater_texture = _broken_texture(11, 0.26, 0.80, true)
 	var chip := BoxMesh.new()
 	chip.size = Vector3(0.075, 0.05, 0.10)
 	var stone := StandardMaterial3D.new()
@@ -121,12 +121,13 @@ func _decal(texture: Texture2D, layer: int) -> Node3D:
 	return decal
 
 
-## Ragged hole: black core, pale broken rim, a few cracks running out.
-static func _broken_texture(seed_value: int, core: float, rim: float) -> ImageTexture:
-	const SIZE := 96
+## Ragged hole: dark core, broken rim, a few cracks running out. `soft` turns it into a crater in the
+## ground: a shallow bowl in soot that fades out instead of a cut-out edge.
+static func _broken_texture(seed_value: int, core: float, rim: float, soft := false) -> ImageTexture:
+	const SIZE := 128
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value
-	noise.frequency = 0.06
+	noise.frequency = 0.045
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var cracks: Array[float] = []
@@ -138,19 +139,26 @@ static func _broken_texture(seed_value: int, core: float, rim: float) -> ImageTe
 			var p := Vector2(x + 0.5, y + 0.5) / SIZE * 2.0 - Vector2.ONE
 			var r := p.length() + noise.get_noise_2d(x, y) * 0.26
 			var color := Color(0.03, 0.025, 0.022, 0.0)
-			if r < core:
+			# Lit from the upper left like the rest of the picture.
+			var light := p.normalized().dot(Vector2(0.6, 0.8))
+			if soft:
+				color = Color(0.05, 0.042, 0.037, 0.62 * (1.0 - smoothstep(rim * 0.8, 1.0, r)))
+				if r < core:
+					color = Color(0.040, 0.034, 0.030, 0.95)
+				elif r < rim * 0.72:
+					var wall := smoothstep(-0.1, 0.5, light)
+					color = Color(0.085, 0.072, 0.062, 0.92).lerp(Color(0.235, 0.205, 0.175, 0.90), wall)
+			elif r < core:
 				color = Color(0.030, 0.024, 0.020, 1.0)
 			elif r < rim:
-				# Lit from the upper left like the rest of the picture.
-				var lit := p.normalized().dot(Vector2(0.6, 0.8)) > 0.0
-				color = Color(0.52, 0.45, 0.37, 1.0) if lit else Color(0.22, 0.18, 0.15, 1.0)
+				color = Color(0.52, 0.45, 0.37, 1.0) if light > 0.0 else Color(0.22, 0.18, 0.15, 1.0)
 				if r < core + 0.05 or r > rim - 0.04:
 					color = Color(0.06, 0.05, 0.045, 1.0)
-			elif p.length() < 0.97:
+			if p.length() < 0.97 and r >= (rim * 0.72 if soft else rim):
 				for angle in cracks:
 					var off := absf(angle_difference(p.angle() + noise.get_noise_2d(y, x) * 0.5, angle)) * p.length()
 					if off < 0.030 * (1.0 - p.length()) + 0.008:
-						color = Color(0.05, 0.04, 0.035, 0.9)
+						color = Color(0.05, 0.04, 0.035, 0.9 * (1.0 - smoothstep(0.7, 0.97, p.length())) if soft else 0.9)
 			image.set_pixel(x, y, color)
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)

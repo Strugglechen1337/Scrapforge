@@ -11,6 +11,8 @@ var lighting: Dictionary
 var robot: Robot3D
 var camera: Camera3D
 const CAMERA_FOLLOW := 13.0
+## Where the camera stands, seen from the player.
+const VIEW := Vector3(6, 15.5, 10.3)
 ## Seconds the camera looks ahead of the walk. Makes up for most of its lag.
 const CAMERA_LEAD := 0.11
 const MECH_SIZE := 1.3
@@ -146,7 +148,7 @@ func _ready() -> void:
 	camera.fov = 40
 	# Nothing is ever this close. A larger value keeps thin layers on the floor apart on phones.
 	camera.near = 0.3
-	camera.position = Vector3(6, 15.5, 10.3)
+	camera.position = VIEW
 	add_child(camera)
 	camera.look_at(Vector3(0, 0.7, 0))
 	robot = Robot3D.new()
@@ -707,7 +709,7 @@ func update_view() -> void:
 			var follow := Springs.damp(camera_center, camera_speed, center + lead, CAMERA_FOLLOW, delta)
 			camera_center = follow[0]
 			camera_speed = follow[1]
-		camera.position = camera_center + Vector3(6, 15.5, 10.3) * stage.zoom
+		camera.position = camera_center + VIEW * stage.zoom
 		camera.look_at(camera_center + Vector3(0, 0.7, 0))
 		if game.shake_enabled and game.shake > 0.0:
 			camera.position += camera.basis * Vector3(game.shake_offset.x, game.shake_offset.y, 0) * 0.05
@@ -715,6 +717,7 @@ func update_view() -> void:
 	if city_view and city_view.visible:
 		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
+	RenderingServer.global_shader_parameter_set(&"hero", Vector3(game.player.x / 50.0, 0.45 if game.pilot.phase == PilotRun.FOOT else 1.0, game.player.y / 50.0))
 	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
 	actor().set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())

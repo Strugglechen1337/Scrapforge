@@ -12,6 +12,7 @@ varying vec3 local_n;
 varying float surf;
 varying float worn;
 varying flat vec2 struck;
+varying float fallen; // 1 once a chunk lies on the ground
 
 vec3 hash3(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1130, 0.0973) + 0.17);
@@ -40,6 +41,7 @@ void vertex() {
 	float fresh = INSTANCE_CUSTOM.x < 0.0 ? -INSTANCE_CUSTOM.x : 1.0;
 	worn = max(stage - 1.0 + fresh, 0.0) * step(0.5, stage);
 	struck = INSTANCE_CUSTOM.yz;
+	fallen = 0.0;
 	if ((t > 0.0 || stage > 1.5) && surf != 5.0) {
 		float kind = floor(code / 16.0);
 		vec3 c = vec3(UV2.x, UV2.y, UV.y);
@@ -63,6 +65,7 @@ void vertex() {
 		float turn = kind < 0.5 ? (h.x - 0.5) * 0.7 : (h.y < 0.5 ? -1.0 : 1.0) * (1.25 + h.z * 0.5);
 		vec3 axis = kind > 1.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
 		float k = clamp(f / max(land, 0.01), 0.0, 1.0);
+		fallen = k;
 		mat3 r = axis_angle(vec3(0.0, 1.0, 0.0), (h.z - 0.5) * 1.6 * k) * axis_angle(axis, turn * k * k);
 		VERTEX = to + r * (VERTEX - c) * mix(1.0, 0.86, k);
 		NORMAL = r * NORMAL;
@@ -135,6 +138,8 @@ void fragment() {
 		col = mix(col, vec3(0.022, 0.019, 0.018), soot * min(worn * 0.16, 0.72));
 	}
 	col *= comic_strokes(uv * 0.55);
+	// Rubble steps back behind the fight: less colour, more dirt.
+	col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.94), fallen * 0.55) * mix(1.0, 0.72, fallen);
 	// Dust lies on everything that faces up.
 	col = mix(col, dust, smoothstep(0.55, 0.85, n.y) * dust_amount);
 	ALBEDO = comic_ao(col, ao);

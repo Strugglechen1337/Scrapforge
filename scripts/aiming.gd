@@ -24,6 +24,18 @@ static func on_ground(camera: Camera3D, way: Vector2) -> Vector2:
 	return (side * way.x + back * way.y / maxf(camera.global_basis.z.y, 0.2)).normalized()
 
 
+## The same for the camera of a run, wherever it is at the moment. Keeps the length: this is how the
+## player walks, so that up on the stick is up on the screen.
+static func walk(way: Vector2) -> Vector2:
+	if way == Vector2.ZERO:
+		return way
+	var view := ScrapWorld3D.VIEW
+	var flat := Vector2(view.x, view.z)
+	var back := flat.normalized()
+	var side := Vector2(back.y, -back.x)
+	return (side * way.x + back * way.y * view.length() / view.y).normalized() * way.length()
+
+
 static func stick() -> Vector2:
 	var best := Vector2.ZERO
 	for pad in Input.get_connected_joypads():
