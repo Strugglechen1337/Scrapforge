@@ -119,8 +119,8 @@ def main():
             if not wanted or name in wanted:
                 single(name, make(), distance=.7, strength=.8 if name in grounds.FIELD else .5)
     if "hangar" in groups:
-        for name in ("arm", "rail", "wall", "cabinet", "gantry", "deck", "tile"):
-            single("hangar_" + name, getattr(hangar, name)(), distance=.6, ground=name not in ("gantry", "tile"))
+        for name in ("arm", "rail", "wall", "cabinet", "gantry", "deck", "tile", "truss", "catwalk", "bench", "chain", "grate"):
+            single("hangar_" + name, getattr(hangar, name)(), distance=.6, ground=name not in ("gantry", "tile", "grate", "truss", "chain"))
 
 
 main()

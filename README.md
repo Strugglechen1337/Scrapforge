@@ -2,6 +2,8 @@
 
 Ein modularer Roguelike-Survivor: Der Mech stampft durch eine Ruinenstadt, reißt die letzten Häuser ein, feuert automatisch und sammelt Schrott für Aufstiege und Beutekisten. Wähle Waffen- und Support-Module, schalte **Waffen-Evolutionen** (wie Schwarm-Werfer, Vulcan, Prisma-Laser, Inferno, Singularität, Bastion-Schild oder Drohnen-Schwarm) frei und stelle dich Elitegegnern sowie dem Boss nach fünf Minuten Einsatzzeit.
 
+Gebäude halten Schüsse auf, zeigen Treffer und brechen Stück für Stück zusammen. Elitegegner tragen ab und zu einen Sprengkopf: Wer ihn einsammelt, startet eine Atomrakete, die den ganzen Schwarm auslöscht.
+
 Im Hangar stehen fünf Lackierungen, **dauerhafte Hangar-Upgrades** (Hüllen-Panzerung, Waffen-Kalibrierung, Servomotoren, Schrott-Recycler, Magnetfeld-Kern), Ziele & Freischaltungen sowie drei Arenen zur Auswahl: **Ruinenstadt**, Schrott-Halle und der freischaltbare **Verladehof** mit Nachtregen und dem Titan-Goliath. Das Ergebnis zeigt Statistiken und den fertigen Mech; ein Screenshot lässt sich im Godot-Benutzerordner speichern. Im Einstellungsmenü werden Grafikqualität, Lautstärke für Master, Musik und Effekte, Bildschirmwackeln und Vollbild gespeichert.
 
 Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichneten Comic-Look. Sie entstehen per Skript in Blender, siehe [tools/blender/](tools/blender/README.md). Angaben zu verwendeten Fremdassets und ihren Lizenzen stehen in [CREDITS.md](CREDITS.md).
@@ -18,8 +20,8 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 
 ## Steuerung
 
-- Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs.
-- Controller: linker Stick bewegt den Mech, X oder RB löst den Schub aus, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert.
+- Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs. Beim Aufstieg würfelt R die Karten neu, zweimal je Lauf.
+- Controller: linker Stick bewegt den Mech, X oder RB löst den Schub aus, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert. Y würfelt die Aufstiegskarten neu.
 - Der Schub ist ein kurzer Ausfallschritt mit 2,5 Sekunden Abklingzeit. Währenddessen nimmt der Mech keinen Schaden und drängt Gegner zur Seite.
 - Touch: links den virtuellen Stick ziehen, rechts unten die Schub-Schaltfläche antippen; Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
 

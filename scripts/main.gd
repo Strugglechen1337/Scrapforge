@@ -72,7 +72,9 @@ var event_title: Label
 var event_hint: Label
 var event_bar: ForgeBar
 var module_bar: HBoxContainer
-var dash_bar: ForgeBar
+var dash_bar: Range
+var shield_bar: ForgeBar
+var shield_label: Label
 var hud_module_sig := ""
 
 var updater: ReleaseUpdater
@@ -116,7 +118,9 @@ var fps_frames: Array[Vector2] = []
 var screenshot_stats: Array[String] = []
 var screenshot_tasks: Array[int] = []
 var menu_buttons: Array[Button] = []
+var unlocks_back := "hangar"
 var upgrade_cards: Array[Button] = []
+var rerolls := UpgradeScreen.REROLLS
 var hangar_buttons: Array[Button] = []
 
 
@@ -362,6 +366,13 @@ func show_unlocks() -> void:
 	GameMenus.show_unlocks(self)
 
 
+func leave_unlocks() -> void:
+	if unlocks_back == "menu":
+		show_menu()
+	else:
+		show_hangar()
+
+
 func show_end(victory: bool) -> void:
 	if not run_scrap_banked and not autoplay:
 		run_scrap_banked = true
@@ -440,7 +451,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_menu()
 			get_viewport().set_input_as_handled()
 		elif mode == "unlocks":
-			show_hangar()
+			leave_unlocks()
 			get_viewport().set_input_as_handled()
 		elif mode == "hangar" or mode == "credits":
 			show_menu()
@@ -505,6 +516,7 @@ func start_game() -> void:
 	motes.clear()
 	nuke = Nuke.new()
 	white_flash = 0.0
+	rerolls = UpgradeScreen.REROLLS
 	next_elite_at = 28.0
 	events = RunEvents.new()
 	elapsed = 0.0

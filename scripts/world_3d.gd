@@ -62,6 +62,7 @@ var boot_enemies: Array = []
 var stage_lit := -1
 var small_things: ShaderMaterial
 var city_view: CityRuins3D
+var impacts: Impacts3D
 var outline: MeshInstance3D
 
 func _ready() -> void:
@@ -205,6 +206,9 @@ func _ready() -> void:
 	add_child(entities)
 	swarm = EnemySwarm3D.new()
 	add_child(swarm)
+	impacts = Impacts3D.new()
+	impacts.name = "Impacts"
+	add_child(impacts)
 	effects_3d = CombatEffects3D.new()
 	add_child(effects_3d)
 	pickups = Pickups3D.new()
@@ -647,6 +651,9 @@ func update_view() -> void:
 		hangar_robot.refresh()
 		hangar_angle += delta * 0.42
 		hangar_robot.rotation.y = hangar_angle
+		if game.mode in ["menu", "settings", "credits", "unlocks"]:
+			# On the title picture the mech stands turned towards the plate and only sways a little.
+			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)
 		hangar_robot.update_parts()
 		var base_pos := hangar_stage.position
 		camera.fov = 35
@@ -657,8 +664,8 @@ func update_view() -> void:
 			camera.position = base_pos + Vector3(-0.08, 1.55, 7.2)
 			camera.look_at(base_pos + Vector3(-0.08, 0.98, 0.0))
 		else:
-			camera.position = base_pos + Vector3(-0.78, 1.55, 5.0)
-			camera.look_at(base_pos + Vector3(-0.78, 0.88, 0.0))
+			camera.position = base_pos + Vector3(-0.86, 1.02, 4.15)
+			camera.look_at(base_pos + Vector3(-0.80, 1.06, 0.0))
 		return
 	camera.fov = 40
 	robot.state = game.state
@@ -689,6 +696,7 @@ func update_view() -> void:
 		if game.shake_enabled and game.shake > 0.0:
 			camera.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * game.shake * 0.05
 	if city_view and city_view.visible:
+		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
 	sync_nodes(projectile_nodes, game.bullets.size() if OS.has_feature("mobile") else mini(game.bullets.size(), MAX_PLAYER_PROJECTILES), "bullet")

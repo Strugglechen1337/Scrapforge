@@ -9,6 +9,11 @@ const CRATE_RADIUS := 46.0
 const MAX_KITS := 2
 const KIT_HEAL := 15.0
 const LOB_HEIGHT := 3.4
+## A shot with nobody left in front of it sinks and hits the ground or a wall.
+const LOOK_EVERY := 0.16
+const LOOK_WIDTH := 48.0
+const LOOK_FAR := 1000.0
+const SINK := 1.7
 
 
 static func update_player_fire(game, delta: float) -> void:
@@ -78,6 +83,8 @@ static func lob(game, from: Vector2, height: float, to: Vector2, flight: float, 
 
 
 static func land(game, shell: Dictionary) -> void:
+	game.world_3d.impacts.crater(shell.pos, shell.radius)
+	game.city.blast(game, shell.pos, shell.radius, 60.0 if shell.get("hostile", false) else float(shell.damage), not shell.get("hostile", false))
 	if shell.get("hostile", false):
 		if shell.pos.distance_to(game.player) < shell.radius:
 			game.weapons.damage(game, shell.damage)
@@ -129,7 +136,68 @@ static func update_bullets(game, delta: float) -> void:
 			else:
 				bullet.life = 0
 			break
+		if bullet.life > 0:
+			_meet_surroundings(game, bullet, delta)
 	game.bullets = game.bullets.filter(func(b): return b.life > 0)
+
+
+## Shots with a target ahead punch through walls and leave a hole. Shots that missed end in the next wall
+## or in the ground, and what carries a charge goes off there.
+static func _meet_surroundings(game, bullet: Dictionary, delta: float) -> void:
+	bullet["look"] = float(bullet.get("look", 0.0)) - delta
+	if bullet.look <= 0.0:
+		bullet["look"] = LOOK_EVERY
+		bullet["stray"] = not _target_ahead(game, bullet)
+	var y: float = bullet.get("y", 0.5)
+	if bullet.stray:
+		y -= SINK * delta
+		bullet["y"] = y
+		if y < 0.08:
+			bullet.life = 0
+			if not detonate(game, bullet):
+				game.world_3d.impacts.ground(bullet.pos, bullet.vel.normalized())
+			return
+	var id: int = game.city.struck(bullet.pos, y)
+	if id < 0 or id == int(bullet.get("wall", -1)):
+		return
+	bullet["wall"] = id
+	var spot := CityBlocks.entry(game.city.houses[id], bullet.pos - bullet.vel * delta * 1.5, bullet.pos)
+	game.world_3d.impacts.wall(id, spot[0], spot[1], y)
+	game.city.hurt(game, id, spot[0], float(bullet.get("damage", 0.0)))
+	if bullet.stray:
+		bullet.life = 0
+		detonate(game, bullet)
+
+
+static func _target_ahead(game, bullet: Dictionary) -> bool:
+	var dir: Vector2 = bullet.vel.normalized()
+	for enemy in game.enemies:
+		var offset: Vector2 = enemy.pos - bullet.pos
+		var along := offset.dot(dir)
+		if along > -20.0 and along < LOOK_FAR and absf(offset.cross(dir)) < LOOK_WIDTH:
+			return true
+	return false
+
+
+## Rockets, shells and plasma that hit no enemy. Returns false for plain rounds.
+static func detonate(game, bullet: Dictionary) -> bool:
+	var radius: float = maxf(bullet.get("rocket_radius", 0.0), bullet.get("splash_radius", 0.0))
+	if radius <= 0.0:
+		return false
+	var damage: float = bullet.get("damage", 0.0)
+	for victim in game.enemies:
+		if victim.pos.distance_to(bullet.pos) < radius:
+			victim.hp -= damage * ModuleStats.SPLASH_SHARE
+			victim.flash = 0.15
+	SwarmPhysics.knock_area(game.enemies, bullet.pos, radius, 240.0)
+	game.play_sfx(&"explosion", bullet.pos)
+	if bullet.has("splash_radius"):
+		game.world_3d.effects_3d.plasma_impact(bullet.pos, radius)
+	else:
+		game.world_3d.effects_3d.burst(bullet.pos, "explosion")
+	game.world_3d.impacts.crater(bullet.pos, radius)
+	game.city.blast(game, bullet.pos, radius, damage)
+	return true
 
 
 static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
@@ -164,6 +232,10 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 				if not is_same(victim, enemy) and victim.pos.distance_to(enemy.pos) < blast:
 					victim.hp -= blast_damage
 			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 280.0, enemy)
+	var reach: float = maxf(bullet.get("rocket_radius", 0.0), bullet.get("splash_radius", 0.0))
+	if reach > 0.0:
+		game.world_3d.impacts.crater(bullet.pos, reach)
+		game.city.blast(game, bullet.pos, reach, bullet.damage)
 	enemy.flash = 0.15
 	game.play_sfx(&"enemy_hit", enemy.pos)
 	if is_rocket or is_plasma or is_swarm or is_cannon:
@@ -189,6 +261,14 @@ static func update_enemy_shots(game, delta: float) -> void:
 		if shot.pos.distance_to(game.player) < 25:
 			game.weapons.damage(game, 8)
 			game.feedback("player_shot")
+			shot.life = 0
+			continue
+		# Walls give cover until they are shot to pieces.
+		var id: int = game.city.struck(shot.pos, 0.5)
+		if id >= 0:
+			var spot := CityBlocks.entry(game.city.houses[id], shot.pos - shot.vel * delta * 1.5, shot.pos)
+			game.world_3d.impacts.wall(id, spot[0], spot[1], 0.55)
+			game.city.hurt(game, id, spot[0], 14.0, false)
 			shot.life = 0
 	game.enemy_shots = game.enemy_shots.filter(func(b): return b.life > 0)
 

@@ -46,7 +46,8 @@ Regeln:
 
 - Die Umgebung ist entsättigt. Gesättigte Farbe gibt es nur als Licht oder
   Emission, nie als großflächiger Lack auf Props.
-- Der Mech trägt Oliv-Tarnung mit oranger Zierfläche und orangem Visier. Skins
+- Der Mech trägt Oliv-Tarnung mit Warnstreifen und cyanfarbenem Visier. Am Kopf
+  leuchtet nur das Visier, keine Augen. Skins
   tauschen den Lack.
 - Gegner sind schmutzig grau, braun oder rostig mit roten Flächen. Der Spieler hat
   nie Rot, außer als Skin.
@@ -91,8 +92,8 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 
 | Typ | Dreiecke |
 |---|---|
-| Spieler-Mech (gesamt, ohne Module) | bis 10.000 |
-| Waffen- und Zusatzmodul | bis 4.000 |
+| Spieler-Mech (gesamt, ohne Module) | bis 27.000 |
+| Waffen- und Zusatzmodul | bis 4.000, Minigun und Raketenwerfer bis 18.000 |
 | Schwarmgegner (instanziert) | bis 3.600 |
 | Boss | bis 12.000 |
 | Haus | bis 3.500 |
@@ -101,6 +102,8 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
   doppelt so hoch.
 - Formensprache: kantige, abgeschrägte Panzerplatten mit Fugen und Nieten,
   sichtbare Gelenke, Kabel, Antennen, Auspuffrohre.
+- Statur des Mechs: breite Schultern, schmale Taille, schwere Beine. Der Helm sitzt
+  klein und tief in der Panzerhaube.
 - Silhouette zuerst: Jeder Gegnertyp ist aus der Kameraperspektive
   (`scripts/world_3d.gd`, FOV 40, schräg von oben) allein an der Form
   erkennbar. Größe allein reicht nicht als Unterschied.
@@ -118,6 +121,7 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
   niedriger Schutt.
 - Häuser sind zerstörbar. Der Mech, stürmende Rammer und Bosse reißen sie ein, der
   Schwarm läuft außen herum. Schutt bleibt liegen und versperrt nichts.
+- Gebäude zeigen Schaden, bevor sie fallen: Löcher, Ruß, fehlende Stockwerke, Rauch.
 - Häuser sind oben offen und höchstens so hoch, dass sie Gegner nicht lange
   verdecken.
 - Halle und Verladehof: Platten, Roste, Ölflecken, Container, Wände.
@@ -145,8 +149,9 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 
 ## 9. UI
 
-- Bestehender Stil bleibt: dunkle Stahlpaneele, abgeschrägte Ecken, Orange und
-  Cyan, klare Großbuchstaben.
+- Vernietete Stahlplatten mit Kratzern, Eckstücken und Warnstreifen, Orange und
+  Cyan, klare Großbuchstaben. Gezeichnet wird mit `scripts/ui/forge_draw.gd`,
+  nicht mit Bilddateien.
 - Das HUD belegt nur die Bildränder. Die Bildmitte bleibt frei.
 - Bauteile zeigen auf dem PC ein Bild ihres echten 3D-Modells. Alle anderen
   Icons (und Bauteile auf Android) sind einfarbige Piktogramme im selben

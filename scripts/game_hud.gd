@@ -1,6 +1,11 @@
 class_name GameHUD
 extends RefCounted
-## In-run HUD: hugs the screen edges, no boxes around plain numbers.
+## In-run HUD: riveted plates along the screen edges.
+
+const HULL := Color("58b83c")
+const HULL_TAIL := Color("f0b63a")
+const HULL_LOW := Color("e2452a")
+const SLOTS := 9
 
 
 static func build(game) -> void:
@@ -9,31 +14,17 @@ static func build(game) -> void:
 	game.status = Label.new()
 	game.status.visible = false
 	game.panel.add_child(game.status)
-	ScrapUI.edge_shade(game.panel, SIDE_TOP, 150.0, 0.62)
-	ScrapUI.edge_shade(game.panel, SIDE_BOTTOM, 120.0, 0.5)
-
-	# XP runs along the whole top edge.
-	game.xp_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(0, 7))
-	game.xp_bar.slant = 0.0
-	game.xp_bar.trail = false
-	game.panel.add_child(game.xp_bar)
-	game.xp_bar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	game.xp_bar.offset_bottom = 7.0
-
+	ScrapUI.edge_shade(game.panel, SIDE_TOP, 170.0, 0.42)
+	ScrapUI.edge_shade(game.panel, SIDE_BOTTOM, 130.0, 0.42)
+	_build_experience(game)
 	_build_vitals(game)
-
-	game.time_label = game.heading("00:00", 42, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	game.time_label.position = Vector2(540, 18)
-	game.time_label.custom_minimum_size = Vector2(200, 0)
-	game.panel.add_child(game.time_label)
-	ScrapUI.anchor_horizontal(game.time_label, 0.5)
-
+	_build_clock(game)
 	_build_counters(game)
 
-	# Bottom-Left: equipped modules
+	# Bottom left: equipped modules.
 	game.module_bar = HBoxContainer.new()
-	game.module_bar.position = Vector2(26, 706)
-	game.module_bar.add_theme_constant_override("separation", 7)
+	game.module_bar.position = Vector2(24, 688)
+	game.module_bar.add_theme_constant_override("separation", 9)
 	game.panel.add_child(game.module_bar)
 	game.hud_module_sig = ""
 
@@ -43,118 +34,151 @@ static func build(game) -> void:
 	update(game)
 
 
-static func _build_vitals(game) -> void:
-	var badge := PanelContainer.new()
-	var style := ScrapUI.make_chamfer_style(ScrapUI.PANEL_BG, ScrapUI.CYAN, 1, 12)
-	style.content_margin_left = 4
-	style.content_margin_right = 4
-	style.content_margin_top = 2
-	style.content_margin_bottom = 2
-	badge.add_theme_stylebox_override("panel", style)
-	badge.position = Vector2(26, 26)
-	badge.custom_minimum_size = Vector2(62, 62)
-	game.panel.add_child(badge)
-	var stack := VBoxContainer.new()
-	stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	stack.add_theme_constant_override("separation", -4)
-	badge.add_child(stack)
-	stack.add_child(game.heading("LEVEL", 11, ScrapUI.CYAN, HORIZONTAL_ALIGNMENT_CENTER))
-	game.level_badge_label = game.heading("1", 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	stack.add_child(game.level_badge_label)
-
-	var header := HBoxContainer.new()
-	header.position = Vector2(104, 26)
-	header.custom_minimum_size = Vector2(272, 0)
-	game.panel.add_child(header)
-	var title: Label = game.heading("HÜLLE", 15, ScrapUI.TEXT_MUTED)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.size_flags_vertical = Control.SIZE_SHRINK_END
-	header.add_child(title)
-	game.hp_value_label = game.heading("100 / 100", 19, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	header.add_child(game.hp_value_label)
-	game.hp_bar = ForgeBar.new(ScrapUI.ORANGE, Vector2(278, 18), 10)
-	game.hp_bar.position = Vector2(100, 51)
-	game.panel.add_child(game.hp_bar)
-	game.xp_value_label = game.heading("EP 0 / 5", 13, ScrapUI.TEXT_MUTED)
-	game.xp_value_label.position = Vector2(102, 72)
-	game.panel.add_child(game.xp_value_label)
+static func _plates(game, at: Vector2, area: Vector2, side := 0.0) -> HudParts.Plates:
+	var plates := HudParts.Plates.new()
+	plates.position = at
+	plates.size = area
+	game.panel.add_child(plates)
+	if side > 0.0:
+		ScrapUI.anchor_horizontal(plates, side)
+	return plates
 
 
-static func _build_counters(game) -> void:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 9)
-	row.position = Vector2(880, 26)
-	row.custom_minimum_size = Vector2(302, 48)
-	game.panel.add_child(row)
-	ScrapUI.anchor_horizontal(row, 1.0)
-	game.kills_label = _counter(game, row, "kills", ScrapUI.ORANGE)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(14, 0)
-	row.add_child(gap)
-	game.scrap_label = _counter(game, row, "scrap", ScrapUI.CYAN)
-
-	var pause_btn: Button = game.button("", game.show_pause, ScrapUI.ORANGE, Vector2(52, 48))
-	pause_btn.position = Vector2(1202, 26)
-	pause_btn.focus_mode = Control.FOCUS_NONE
-	game.panel.add_child(pause_btn)
-	ScrapUI.anchor_horizontal(pause_btn, 1.0)
-	var glyph := ScrapUI.Glyph.new("pause", ScrapUI.TEXT_LIGHT, 26)
-	pause_btn.add_child(glyph)
-	glyph.position = Vector2(13, 11)
-
-
-static func _counter(game, row: HBoxContainer, kind: String, color: Color) -> Label:
-	var glyph := ScrapUI.Glyph.new(kind, color, 24)
-	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(glyph)
-	var label: Label = game.heading("0", 27, Color.WHITE)
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(label)
+static func _on(plates: Control, text: String, at: Vector2, px: int, color: Color, wide := 0.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label := GameMenus.heading(text, px, color, align)
+	label.add_theme_font_override("font", ScrapUI.font(700, 0))
+	label.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.035, 0.9))
+	label.add_theme_constant_override("outline_size", 4)
+	label.position = at
+	label.custom_minimum_size = Vector2(wide, 0)
+	plates.add_child(label)
 	return label
 
 
-# Bottom-Right: dash charge. Touch devices show a dash button instead (TouchControls).
+# Top left: level and experience.
+static func _build_experience(game) -> void:
+	var plates := _plates(game, Vector2(16, 16), Vector2(462, 64))
+	plates.add(HudParts.points([110, 6, 186, 6, 196, 12, 452, 12, 460, 20, 446, 50, 438, 54, 186, 54, 178, 60, 100, 60]), 4.0)
+	plates.add(HudParts.points([12, 4, 40, 4, 46, 0, 112, 0, 128, 14, 108, 56, 98, 62, 12, 62, 0, 50, 0, 16]), 4.5)
+	plates.rivets = PackedVector2Array([Vector2(11, 14), Vector2(11, 51), Vector2(448, 20)])
+	plates.stripes.assign([Rect2(126, 47, 48, 7)])
+	plates.tint = Color("7d8a96")
+	_on(plates, "LVL", Vector2(18, 21), 19, Color("8fe9ff"))
+	game.level_badge_label = _on(plates, "1", Vector2(54, 13), 29, Color("d8f7ff"))
+	game.xp_bar = ForgeBar.new(HudParts.BLUE, Vector2(320, 20))
+	game.xp_bar.tail = Color("58dcff")
+	game.xp_bar.trail = false
+	game.xp_bar.slant = 10.0
+	game.xp_bar.position = Vector2(118, 23)
+	plates.add_child(game.xp_bar)
+	game.xp_value_label = _on(plates, "EP 0 / 5", Vector2(300, 23), 13, Color(1, 1, 1, 0.85), 120, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+# Below: portrait, hull and shield.
+static func _build_vitals(game) -> void:
+	var plates := _plates(game, Vector2(16, 88), Vector2(356, 102))
+	plates.add(HudParts.points([60, 6, 340, 6, 350, 14, 350, 22, 314, 80, 304, 86, 60, 86]), 4.0)
+	plates.add(HudParts.points([12, 2, 86, 2, 98, 14, 98, 88, 86, 100, 12, 100, 0, 88, 0, 14]), 5.5, Color(0, 0, 0, 0), {"top": Color(0.13, 0.27, 0.36), "low": Color(0.06, 0.13, 0.19)})
+	plates.rivets = PackedVector2Array([Vector2(12, 14), Vector2(86, 14), Vector2(12, 88), Vector2(86, 88)])
+	plates.stripes.assign([Rect2(104, 88, 62, 7)])
+	var portrait := TextureRect.new()
+	portrait.texture = ModuleRender.portrait(game, game.progress.selected_chassis, game.get_selected_skin_resource())
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.position = Vector2(8, 10)
+	portrait.size = Vector2(82, 82)
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plates.add_child(portrait)
+	game.hp_bar = ForgeBar.new(HULL, Vector2(236, 26))
+	game.hp_bar.slant = 16.0
+	game.hp_bar.square = true
+	game.hp_bar.position = Vector2(104, 14)
+	plates.add_child(game.hp_bar)
+	_on(plates, "HÜLLE", Vector2(110, 17), 15, Color.WHITE)
+	game.hp_value_label = _on(plates, "100 / 100", Vector2(164, 15), 18, Color.WHITE, 110, HORIZONTAL_ALIGNMENT_CENTER)
+	game.shield_bar = ForgeBar.new(Color("38c9e8"), Vector2(212, 26))
+	game.shield_bar.slant = 16.0
+	game.shield_bar.square = true
+	game.shield_bar.trail = false
+	game.shield_bar.max_value = 1.0
+	game.shield_bar.position = Vector2(104, 48)
+	plates.add_child(game.shield_bar)
+	_on(plates, "SCHILD", Vector2(110, 51), 15, Color.WHITE)
+	game.shield_label = _on(plates, "", Vector2(164, 50), 16, Color.WHITE, 110, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+static func _build_clock(game) -> void:
+	var plates := _plates(game, Vector2(510, 0), Vector2(260, 62), 0.5)
+	plates.add(HudParts.points([0, -10, 40, -10, 78, 40, 44, 40]), 3.5)
+	plates.add(HudParts.points([220, -10, 260, -10, 216, 40, 182, 40]), 3.5)
+	plates.add(HudParts.points([28, -10, 232, -10, 196, 50, 188, 56, 72, 56, 64, 50]), 4.5)
+	for y: float in [6.0, 14.0, 22.0]:
+		plates.stripes.append(Rect2(22 + y * 0.8, y, 12, 4))
+		plates.stripes.append(Rect2(226 - y * 0.8, y, 12, 4))
+	game.time_label = _on(plates, "00:00", Vector2(60, 3), 38, Color("ffc873"), 140, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+static func _build_counters(game) -> void:
+	var plates := _plates(game, Vector2(1034, 18), Vector2(230, 190), 1.0)
+	plates.add(HudParts.points([14, 6, 130, 6, 138, 0, 218, 0, 230, 12, 230, 48, 220, 58, 150, 58, 144, 54, 14, 54, 2, 42, 2, 18]), 4.0)
+	plates.add(HudParts.points([28, 74, 130, 74, 138, 68, 218, 68, 230, 80, 230, 116, 220, 126, 150, 126, 144, 122, 28, 122, 16, 110, 16, 86]), 4.0)
+	plates.rivets = PackedVector2Array([Vector2(220, 11), Vector2(220, 47), Vector2(220, 79), Vector2(220, 115)])
+	game.scrap_label = _counter(plates, "crystal", "SCHROTT", Color("66d7f2"), 30.0, 12.0)
+	game.kills_label = _counter(plates, "skull", "ABSCHÜSSE", Color("f2c79a"), 98.0, 26.0)
+
+	var pause_btn: Button = game.button("", game.show_pause, ScrapUI.ORANGE, Vector2(46, 42))
+	pause_btn.position = Vector2(1218, 154)
+	pause_btn.focus_mode = Control.FOCUS_NONE
+	game.panel.add_child(pause_btn)
+	ScrapUI.anchor_horizontal(pause_btn, 1.0)
+	var glyph := ScrapUI.Glyph.new("pause", ScrapUI.TEXT_LIGHT, 22)
+	pause_btn.add_child(glyph)
+	glyph.position = Vector2(12, 10)
+
+
+static func _counter(plates: Control, kind: String, title: String, color: Color, y: float, x: float) -> Label:
+	var glyph := ScrapUI.Glyph.new(kind, color, 32)
+	glyph.position = Vector2(x + 2, y - 16)
+	glyph.size = Vector2(32, 32)
+	plates.add_child(glyph)
+	_on(plates, title, Vector2(x + 42, y - 10), 15, color)
+	return _on(plates, "0", Vector2(112, y - 16), 25, Color.WHITE, 104, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+# Bottom right: thruster gauge. Touch devices show a button instead (TouchControls).
 static func make_dash_panel(game) -> void:
 	game.dash_bar = null
 	if OS.has_feature("mobile"):
 		return
-	var header := HBoxContainer.new()
-	header.position = Vector2(1056, 728)
-	header.custom_minimum_size = Vector2(194, 0)
-	game.panel.add_child(header)
-	ScrapUI.anchor_horizontal(header, 1.0)
-	var title: Label = game.heading("SCHUB", 17, Color.WHITE)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	var hint: Label = game.heading("UMSCHALT / X", 12, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	hint.size_flags_vertical = Control.SIZE_SHRINK_END
-	header.add_child(hint)
-	game.dash_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(200, 12))
-	game.dash_bar.max_value = 1.0
-	game.dash_bar.trail = false
-	game.dash_bar.position = Vector2(1052, 756)
+	game.dash_bar = HudParts.DashGauge.new()
+	game.dash_bar.position = Vector2(982, 624)
 	game.panel.add_child(game.dash_bar)
 	ScrapUI.anchor_horizontal(game.dash_bar, 1.0)
+	_on(game.dash_bar, "SCHUB", Vector2(42, 41), 22, Color("ffc873"), 84, HORIZONTAL_ALIGNMENT_CENTER)
+	var runner := ScrapUI.Glyph.new("run", Color("ffb45c"), 32)
+	runner.position = Vector2(18, 113)
+	runner.size = Vector2(32, 32)
+	game.dash_bar.add_child(runner)
+	_on(game.dash_bar, "UMSCHALT", Vector2(50, 108), 14, Color.WHITE, 72, HORIZONTAL_ALIGNMENT_CENTER)
+	_on(game.dash_bar, "PAD  X", Vector2(50, 127), 13, ScrapUI.TEXT_MUTED, 72, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 static func make_boss_bar(game) -> void:
-	game.boss_panel = Control.new()
-	game.boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	game.boss_panel.position = Vector2(340, 78)
-	game.boss_panel.custom_minimum_size = Vector2(600, 52)
+	game.boss_panel = HudParts.BossFrame.new()
+	game.boss_panel.position = Vector2(400, 74)
+	game.boss_panel.size = Vector2(480, 82)
 	game.boss_panel.visible = false
 	game.panel.add_child(game.boss_panel)
 	ScrapUI.anchor_horizontal(game.boss_panel, 0.5)
-
-	game.boss_label = game.heading("SPINNEN-MECH", 20, Color("ffd9d2"), HORIZONTAL_ALIGNMENT_CENTER)
-	game.boss_label.add_theme_font_override("font", ScrapUI.font(700, 4))
-	game.boss_label.custom_minimum_size = Vector2(600, 0)
+	var skull := ScrapUI.Glyph.new("skull", Color("ffb59c"), 32)
+	skull.position = Vector2(20, 37)
+	skull.size = Vector2(32, 32)
+	game.boss_panel.add_child(skull)
+	game.boss_label = _on(game.boss_panel, "", Vector2(84, 4), 21, Color("ff8a72"), 312, HORIZONTAL_ALIGNMENT_CENTER)
 	game.boss_label.visible = false
-	game.boss_panel.add_child(game.boss_label)
-
-	game.boss_bar = ForgeBar.new(ScrapUI.DANGER, Vector2(600, 16), 4)
-	game.boss_bar.position = Vector2(0, 28)
+	game.boss_bar = ForgeBar.new(Color("d92a1c"), Vector2(404, 20), 5)
+	game.boss_bar.tail = Color("ff7a4a")
+	game.boss_bar.slant = 0.0
+	game.boss_bar.position = Vector2(60, 43)
 	game.boss_bar.max_value = 1800
 	game.boss_bar.visible = false
 	game.boss_panel.add_child(game.boss_bar)
@@ -167,9 +191,9 @@ static func make_event_panel(game) -> void:
 	game.panel.add_child(pointer)
 	pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	game.event_panel = Control.new()
-	game.event_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	game.event_panel.position = Vector2(400, 74)
+	game.event_panel = HudParts.Plates.new()
+	game.event_panel.add(HudParts.points([40, -4, 440, -4, 456, 12, 456, 58, 440, 74, 40, 74, 24, 58, 24, 12]), 4.0, Color(ScrapUI.CYAN, 0.35))
+	game.event_panel.position = Vector2(400, 78)
 	game.event_panel.custom_minimum_size = Vector2(480, 70)
 	game.event_panel.visible = false
 	game.panel.add_child(game.event_panel)
@@ -214,21 +238,27 @@ static func update(game) -> void:
 	var max_hull: float = game.max_hp()
 	game.hp_bar.max_value = max_hull
 	game.hp_bar.value = clampf(game.hp, 0.0, max_hull)
+	var share: float = game.hp / max_hull
+	game.hp_bar.fill = HULL if share > 0.35 else HULL_LOW
+	game.hp_bar.tail = HULL_TAIL if share > 0.35 else Color("ff8a4a")
 	game.hp_value_label.text = "%d / %d" % [hull_int, int(round(max_hull))]
+	var shield: int = game.state.level("shield")
+	var ready_share: float = 1.0 - clampf(game.weapons.shield_cooldown / ModuleStats.shield_recharge(shield), 0.0, 1.0) if shield > 0 else 0.0
+	game.shield_bar.value = ready_share
+	game.shield_label.text = "—" if shield == 0 else ("BEREIT" if ready_share >= 1.0 else "%d %%" % int(ready_share * 100.0))
 	game.level_badge_label.text = str(game.level)
 	var max_xp := maxi(1, game.level * 5)
 	game.xp_bar.max_value = max_xp
 	game.xp_bar.value = clampf(float(game.xp), 0.0, float(max_xp))
 	game.xp_value_label.text = "EP %d / %d" % [game.xp, max_xp]
 	game.time_label.text = "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60]
-	bump(game.scrap_label, str(game.total_scrap))
-	bump(game.kills_label, str(game.kills))
+	bump(game.scrap_label, thousands(game.total_scrap))
+	bump(game.kills_label, thousands(game.kills))
 	game.status.text = "HÜLLE %d   ·   LEVEL %d   ·   EP %d/%d   ·   %02d:%02d   ·   %d SCHROTT" % [hull_int, game.level, game.xp, max_xp, int(game.elapsed) / 60, int(game.elapsed) % 60, game.kills]
 
 	if is_instance_valid(game.dash_bar):
 		var charge: float = game.dash.charge()
 		game.dash_bar.value = charge
-		game.dash_bar.fill = ScrapUI.CYAN if charge >= 1.0 else Color("1c7f88")
 
 	var sig := str(game.state.levels)
 	if sig != game.hud_module_sig and is_instance_valid(game.module_bar):
@@ -240,6 +270,20 @@ static func update(game) -> void:
 			var lv: int = game.state.level(id)
 			if lv > 0:
 				game.module_bar.add_child(_module_slot(id, lv, id in game.EVO_IDS))
+		# A long row shrinks instead of running into the thruster gauge.
+		var fit := minf(1.0, float(SLOTS) / maxi(game.module_bar.get_child_count(), 1))
+		game.module_bar.scale = Vector2.ONE * fit
+		game.module_bar.position.y = 688.0 + 92.0 * (1.0 - fit)
+
+
+## 14820 -> 14.820
+static func thousands(value: int) -> String:
+	var text := str(value)
+	var at := text.length() - 3
+	while at > 0:
+		text = text.insert(at, ".")
+		at -= 3
+	return text
 
 
 # Counters pop slightly when they change.
@@ -257,19 +301,40 @@ static func settle(game, delta: float) -> void:
 			label.scale = label.scale.move_toward(Vector2.ONE, delta * 1.1)
 
 
-static func _module_slot(id: String, level: int, evolved: bool) -> PanelContainer:
-	var accent: Color = ScrapUI.VIOLET if evolved else ScrapUI.module_accent(id)
-	var slot := PanelContainer.new()
-	var style := ScrapUI.make_chamfer_style(ScrapUI.PANEL_BG, ScrapUI.VIOLET if evolved else ScrapUI.BORDER_STEEL, 1, 9)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 5
-	style.content_margin_bottom = 7
-	slot.add_theme_stylebox_override("panel", style)
-	slot.custom_minimum_size = Vector2(62, 64)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 5)
-	slot.add_child(stack)
-	stack.add_child(ScrapUI.ModuleIcon.new(id, true))
-	stack.add_child(ScrapUI.LevelPips.new(5 if evolved else level, 0, accent))
+static func _module_slot(id: String, level: int, evolved: bool) -> Control:
+	var full := level >= 5 and not evolved
+	var accent: Color = ScrapUI.VIOLET if evolved else (ScrapUI.ORANGE if full else ScrapUI.CYAN)
+	var slot := Control.new()
+	slot.custom_minimum_size = Vector2(78, 92)
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := ForgeStyle.new()
+	style.cut = 9.0
+	style.frame = 4.5
+	style.bracket = 22.0
+	style.line_color = Color(accent, 0.75 if full or evolved else 0.45)
+	style.start_color = Color(0.10, 0.19, 0.25, 0.96) if not (full or evolved) else Color(accent.darkened(0.72), 0.96)
+	style.end_color = Color(0.05, 0.085, 0.12, 0.96)
+	style.glow = Color(accent, 0.40) if full or evolved else Color(0, 0, 0, 0.4)
+	style.glow_size = 12.0 if full or evolved else 6.0
+	if full or evolved:
+		style.steel = accent.lerp(ForgeDraw.STEEL, 0.25)
+	var box := Panel.new()
+	box.add_theme_stylebox_override("panel", style)
+	box.size = Vector2(78, 80)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(box)
+	var icon := ScrapUI.ModuleIcon.new(id, true)
+	icon.position = Vector2(8, 5)
+	icon.custom_minimum_size = Vector2(62, 62)
+	icon.size = Vector2(62, 62)
+	slot.add_child(icon)
+	var tag := Panel.new()
+	var plate := ScrapUI.make_chamfer_style(Color(0.05, 0.06, 0.08, 1.0), ScrapUI.BORDER_STEEL, 1, 5)
+	plate.steel = style.steel
+	tag.add_theme_stylebox_override("panel", plate)
+	tag.position = Vector2(14, 68)
+	tag.size = Vector2(50, 23)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(tag)
+	_on(tag, "EVO" if evolved else "LVL %d" % level, Vector2(0, 2), 14, Color.WHITE if not full else Color("ffd28a"), 50, HORIZONTAL_ALIGNMENT_CENTER)
 	return slot

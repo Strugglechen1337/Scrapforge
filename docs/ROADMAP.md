@@ -366,8 +366,42 @@ sprechen, sind damit überholt.
 Messwerte (GTX 1060, „Hoch“): im Schnitt 143 FPS, 1 % Low 66, längster Frame
 16,7 ms. Bot-Runden ohne Hangar-Käufe: 9 von 14 gewonnen.
 
-Offen: weitere Bosse und Waffen aus den Konzeptbildern (Iron Swarm, Hellbringer,
-Void Reaper; Autocannon, Railgun, Mortar).
+## Phase 18 – Konzeptbilder umgesetzt
+
+Waffen, Bosse, Bauteile, Arenen, Mech und Oberfläche nach den Bildern des Auftraggebers.
+
+1. **Inhalt:** Autokanone, Railgun und Mörser, die Bosse Iron Swarm, Hellbringer
+   und Void Reaper, neue Modelle für alle Bauteile, Kisten und Transporter.
+2. **Arenen:** Verladehof und Halle als eigene Schauplätze
+   (`scripts/site_layouts.gd`, `tools/blender/concept/grounds.py`).
+3. **Atomrakete** (`scripts/nuke.gd`): Sprengkopf als Fundstück von Elite-Gegnern,
+   Start aus dem Mech, Druckwelle, Pilz.
+4. **Erfahrungskugeln** (`scripts/xp_motes.gd`): Gegner lassen Punkte fallen, die
+   man einsammelt.
+5. **Mech:** breite Schultern, schmale Taille, kleiner Helm tief in der Haube
+   (`tools/blender/concept/mechs.py`, `helmets.py`). Minigun mit Lochmänteln,
+   Trommel und Gurt, Doppelwerfer mit 32 Rohren.
+6. **Oberfläche:** Hauptmenü, Kampfanzeige und Aufstiegskarten aus vernieteten
+   Metallplatten (`scripts/ui/forge_draw.gd`, `hud_parts.gd`, `menu_plate.gd`,
+   `upgrade_card_frame.gd`). Karten lassen sich zweimal je Lauf neu würfeln.
+7. **Einschläge:** Schüsse durchschlagen Wände, wenn dahinter ein Gegner steht,
+   sonst enden sie in Wand oder Boden. Gebäude verlieren in fünf sichtbaren
+   Stufen Teile und fallen dann (`CityBlocks.hurt`, `blast`, `ruin.gdshader`).
+   Staub, Splitter, Löcher und Krater zeichnet `scripts/impacts_3d.gd`. Häuser
+   halten feindliche Schüsse auf. Die Atomrakete reißt nahe Gebäude ein und
+   beschädigt fernere.
+
+Messwerte (GTX 1060, „Hoch“, voller Schwarm):
+
+| Arena | Schnitt | 1 % Low | längster Frame |
+|---|---|---|---|
+| Ruinenstadt | 137,5 | 96,7 | 10,5 ms |
+| Verladehof | 132,0 | 89,7 | 11,5 ms |
+| Halle | 142,4 | 65,1 | 17,3 ms |
+
+Bot-Runden ohne Hangar-Käufe: 6 von 16 gewonnen.
+
+Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
 
 ## Phase 9 – Inhalt und Tiefe
 

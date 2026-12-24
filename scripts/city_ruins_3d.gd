@@ -9,6 +9,11 @@ const VIEW_RADIUS := 25.0
 const VIEW_SHIFT := Vector2(-2.5, -4.5)
 const FALL_TIME := 3.2
 const DUST := 6
+const CRUMBLE_TIME := 0.9
+## Render layer of buildings, for bullet holes.
+const WALL_LAYER := 8
+const PLUMES := 3
+const PLUME_STAGE := 4
 const EDGE_SEED := 515
 ## Colour of what settles on roofs and boxes, and how thick it lies.
 const DUST_LOOK := {"ruins": [Color(0.255, 0.215, 0.165), 0.45], "yard": [Color(0.205, 0.192, 0.170), 0.24], "hall": [Color(0.120, 0.118, 0.112), 0.20]}
@@ -27,6 +32,10 @@ var ruin: ShaderMaterial
 var steam: Array[GPUParticles3D] = []
 var sparks: Array[GPUParticles3D] = []
 var ambience_clock := 0.0
+## Progress of the newest damage stage per building.
+var crumbling := {}
+var plumes: Array[GPUParticles3D] = []
+var plume_clock := 0.0
 
 
 func _ready() -> void:
@@ -35,6 +44,7 @@ func _ready() -> void:
 	_build_edge()
 	if not OS.has_feature("mobile"):
 		_build_dust()
+		_build_plumes()
 		_build_ambience()
 
 
@@ -65,6 +75,7 @@ func _batch(model: String, count: int, shadow: bool) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = ruin
+	node.layers = WALL_LAYER | 1
 	if not shadow:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
@@ -166,6 +177,34 @@ func _build_dust() -> void:
 		dust.append(system)
 
 
+## Smoke over buildings that are close to falling.
+func _build_plumes() -> void:
+	for _i in PLUMES:
+		var proc := ParticleProcessMaterial.new()
+		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		proc.emission_sphere_radius = 0.35
+		proc.direction = Vector3(0.3, 1, -0.1)
+		proc.spread = 12.0
+		proc.initial_velocity_min = 0.7
+		proc.initial_velocity_max = 1.3
+		proc.gravity = Vector3(0.3, 0.15, 0)
+		proc.scale_min = 0.6
+		proc.scale_max = 1.3
+		proc.scale_curve = CombatEffects3D.grow_curve()
+		proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.20, 0.17, 0.15, 0.6), Color(0.13, 0.12, 0.12, 0.3))
+		var quad := QuadMesh.new()
+		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.4, "opacity": 0.7})
+		plumes.append(_emitter(proc, quad, 12, 2.6))
+
+
+func _place_plumes(centre: Vector2) -> void:
+	var spots: Array[Vector3] = []
+	for house in city.houses:
+		if house.standing and house.stage >= PLUME_STAGE and house.type not in CityBlocks.SMALL and (house.pos / 50.0).distance_to(centre) < VIEW_RADIUS:
+			spots.append(Vector3(house.pos.x / 50.0, 1.1, house.pos.y / 50.0))
+	_send(plumes, spots, centre)
+
+
 ## Steam from vents and craters, sparks from welding arms, lamps. Only near the view.
 func _build_ambience() -> void:
 	for lamp: Array in SiteLayouts.lights(site):
@@ -260,6 +299,7 @@ func show_city(value: CityBlocks) -> void:
 	city = value
 	ambience_clock = 0.0
 	falling.clear()
+	crumbling.clear()
 	clocks.resize(city.houses.size())
 	for id in clocks.size():
 		clocks[id] = 0.0 if city.houses[id].standing else SETTLED
@@ -281,7 +321,21 @@ func update(value: CityBlocks, centre: Vector2, delta: float) -> void:
 		falling.append(id)
 		clocks[id] = 0.001
 		_puff(city.houses[id])
+		crumbling.erase(id)
 	city.fallen.clear()
+	for id in city.crumbled:
+		if city.houses[id].standing:
+			crumbling[id] = 0.001
+			_puff(city.houses[id], 0.35)
+	city.crumbled.clear()
+	for id: int in crumbling.keys():
+		crumbling[id] += delta / CRUMBLE_TIME
+		if crumbling[id] >= 1.0:
+			crumbling.erase(id)
+	plume_clock -= delta
+	if plume_clock <= 0.0:
+		plume_clock = 0.5
+		_place_plumes(centre)
 	for i in range(falling.size() - 1, -1, -1):
 		clocks[falling[i]] += delta
 		if clocks[falling[i]] > FALL_TIME:
@@ -305,18 +359,18 @@ func update(value: CityBlocks, centre: Vector2, delta: float) -> void:
 		mm.set_instance_transform(slot, Transform3D(turn, Vector3(at.x, 0.0, at.y)))
 		# The shader works in the turned space of the house.
 		var hit := turn.inverse() * Vector3(house.hit.x / 50.0, 0.0, house.hit.y / 50.0)
-		mm.set_instance_custom_data(slot, Color(clocks[id], hit.x, hit.z, fmod(id * 0.377, 1.0)))
+		mm.set_instance_custom_data(slot, Color(-crumbling.get(id, 0.0) if clocks[id] <= 0.0 else clocks[id], hit.x, hit.z, house.stage + (id * 13 % 32) / 32.0))
 	for type: String in batches:
 		batches[type].multimesh.visible_instance_count = used.get(type, 0)
 
 
-func _puff(house: Dictionary) -> void:
+func _puff(house: Dictionary, strength := 1.0) -> void:
 	if dust.is_empty():
 		return
 	var system := dust[dust_next]
 	dust_next = (dust_next + 1) % dust.size()
 	var small: bool = house.type in CityBlocks.SMALL
 	system.position = Vector3(house.pos.x / 50.0, 0.5, house.pos.y / 50.0)
-	system.amount_ratio = 0.3 if small else 1.0
+	system.amount_ratio = 0.3 if small else strength
 	(system.process_material as ParticleProcessMaterial).emission_box_extents = Vector3(house.half.x / 50.0, 0.4 if small else 0.9, house.half.y / 50.0)
 	system.restart()

@@ -55,12 +55,12 @@ const PARTS := ["torso", "head", "shoulder_l", "shoulder_r", "upper_arm_l", "upp
 const SOCKETS := [
 	["left_arm", "forearm_l", Vector3(0, -0.03, 0.42)],
 	["right_arm", "forearm_r", Vector3(0, -0.03, 0.42)],
-	["left_shoulder", "shoulder_l", Vector3(0.02, 0.36, 0)],
-	["right_shoulder", "shoulder_r", Vector3(-0.02, 0.36, 0)],
-	["head", "head", Vector3(0, 0.16, -0.05)],
-	["back", "torso", Vector3(0, 0.46, -0.42)],
+	["left_shoulder", "shoulder_l", Vector3(0.04, 0.50, -0.04)],
+	["right_shoulder", "shoulder_r", Vector3(-0.04, 0.50, -0.04)],
+	["head", "torso", Vector3(0, 1.06, -0.02)],
+	["back", "torso", Vector3(0, 0.52, -0.52)],
 	["legs", "torso", Vector3(0, -0.06, -0.16)],
-	["core", "torso", Vector3(0, 0.26, 0.30)],
+	["core", "torso", Vector3(0, 0.27, 0.40)],
 ]
 
 func _build_chassis(id: String) -> void:

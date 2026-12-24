@@ -169,6 +169,7 @@ func update(game: Node, delta: float) -> void:
 				if offset.dot(direction) > 0 and offset.dot(direction) < beam_range and absf(offset.cross(direction)) < beam_width:
 					reach = maxf(reach, offset.dot(direction))
 			var beam_color := Color("c65cff") if (is_evo or OS.has_feature("mobile")) else Color("ff7a1a")
+			game.city.beam(game, game.player, direction, beam_range, struck, 0.9)
 			show_beam(game, direction, reach if reach > 0.0 and not OS.has_feature("mobile") else beam_range, beam_color, reach > 0.0, muzzle_world)
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
@@ -180,6 +181,7 @@ func update(game: Node, delta: float) -> void:
 					enemy.flash = 0.15
 		elif id == "railgun":
 			AudioManager.play(&"railgun", game.player)
+			game.city.beam(game, game.player, direction, weapon_range, struck, 0.9)
 			show_beam(game, direction, weapon_range, Color("33f5ff"), false, muzzle_world, "cyan")
 			var shown := 0
 			# Nothing stops the slug: no line of bodies and no shield.

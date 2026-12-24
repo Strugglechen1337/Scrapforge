@@ -3,7 +3,7 @@
 Alle Modelle unter `assets/comic/` entstehen aus Code, ohne Fremdassets:
 
 ```powershell
-& 'D:/DevCache/blender/blender-5.2.3-windows-x64/blender.exe' -b --factory-startup -P tools/blender/concept/build.py -- swarm bosses mechs weapons city hangar noise
+& 'D:/DevCache/blender/blender-5.2.3-windows-x64/blender.exe' -b --factory-startup -P tools/blender/concept/build.py -- swarm bosses titans parts loot mechs weapons arsenal city grounds hangar noise
 ```
 
 Einzelne Gruppen reichen. `kit.py` erklärt die Vertexdaten, die die Shader

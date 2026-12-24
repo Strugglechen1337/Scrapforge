@@ -49,12 +49,23 @@ const MECH_REACH := 30.0
 const CRUSH_DAMAGE := 30.0
 const CRUSH_RADIUS := 70.0
 ## Breaking through a house briefly costs speed. That is what gives the mech its weight.
+## What walls stand: per square metre of ground plus a base. Weapons wear them down in stages.
+const TOUGHNESS := Vector2(150.0, 55.0)
+const TOUGHNESS_SMALL := 45.0
+## Stage 1 shows holes and burns, from stage 2 on pieces fall off. Must match ruin.gdshader.
+const STAGES := 6
+const BLAST_WEAR := 1.6
+## Heights in metres where a shot flies past above.
+const LOW := {"car_a": 0.62, "car_b": 0.7, "house_e": 1.1, "crates": 0.9, "forklift": 1.2, "cases_a": 0.9, "cases_b": 0.7, "desk": 0.8, "cont_b": 1.15, "cont_c": 1.15, "wagon": 0.7, "stand": 1.4}
+const HEIGHT := 2.4
 const SLOW_TIME := 0.28
 const SLOW := 0.55
 
 var houses: Array[Dictionary] = []
 var grid := PackedInt32Array()
 var fallen: Array[int] = []
+## Lost a piece since the view last looked.
+var crumbled: Array[int] = []
 var destroyed := 0
 var slow_left := 0.0
 
@@ -66,6 +77,7 @@ func active() -> bool:
 func clear() -> void:
 	houses.clear()
 	fallen.clear()
+	crumbled.clear()
 	grid.clear()
 	destroyed = 0
 	slow_left = 0.0
@@ -122,7 +134,7 @@ func place(type: String, quarter: int, metres: Vector2) -> bool:
 		if mine.intersects(other.rect_m):
 			return false
 	var id := houses.size()
-	houses.append({"type": type, "quarter": quarter, "pos": metres * 50.0, "half": half * 50.0, "rect_m": Rect2(metres - half, half * 2.0), "standing": true, "hit": Vector2.ZERO})
+	houses.append({"type": type, "quarter": quarter, "pos": metres * 50.0, "half": half * 50.0, "rect_m": Rect2(metres - half, half * 2.0), "standing": true, "hit": Vector2.ZERO, "wear": 0.0, "stage": 0, "hp": TOUGHNESS_SMALL if type in SMALL else TOUGHNESS.x + TOUGHNESS.y * half.x * half.y * 4.0})
 	_mark(id, id)
 	return true
 
@@ -199,12 +211,90 @@ func trample(game, pos: Vector2, reach: float, by_player := false) -> int:
 	return count
 
 
-func collapse(game, id: int, from: Vector2, by_player: bool) -> void:
+## Damage from a shot or a blast at `at`. Returns true if the building came down.
+func hurt(game, id: int, at: Vector2, damage: float, by_player := true) -> bool:
+	var house := houses[id]
+	if not house.standing or damage <= 0.0:
+		return false
+	if house.stage == 0:
+		house.hit = at - house.pos
+	house.wear += damage / house.hp
+	if house.wear >= 1.0:
+		collapse(game, id, at, by_player, true)
+		return true
+	var stage := clampi(ceili(house.wear * STAGES), 1, STAGES - 1)
+	if stage > house.stage:
+		house.stage = stage
+		if stage > 1:
+			crumbled.append(id)
+			game.play_sfx(&"crumble", house.pos, 1.7)
+	return false
+
+
+## A blast works on every wall within `radius`, less towards its rim.
+func blast(game, at: Vector2, radius: float, damage: float, by_player := true) -> void:
+	if grid.is_empty() or radius <= 0.0:
+		return
+	for id in houses.size():
+		var house := houses[id]
+		if not house.standing or absf(house.pos.x - at.x) > house.half.x + radius or absf(house.pos.y - at.y) > house.half.y + radius:
+			continue
+		var gap := gap_to(house, at)
+		if gap < radius:
+			hurt(game, id, at, damage * BLAST_WEAR * (1.0 - 0.6 * gap / radius), by_player)
+			if house.standing:
+				game.world_3d.impacts.burn(house, at, radius)
+
+
+## Standing building whose walls a shot at `pos` and height `y` (metres) is inside of, or -1.
+func struck(pos: Vector2, y: float) -> int:
+	var id := near(pos)
+	if id < 0 or gap_to(houses[id], pos) > 0.0 or y > LOW.get(houses[id].type, HEIGHT):
+		return -1
+	return id
+
+
+## Where the way from `from` enters the building, and the side of the wall there.
+static func entry(house: Dictionary, from: Vector2, to: Vector2) -> Array:
+	var way := to - from
+	var best := 0.0
+	var normal := -way.normalized()
+	for axis in 2:
+		if absf(way[axis]) < 0.001:
+			continue
+		var side := -signf(way[axis])
+		var t: float = (house.pos[axis] + side * house.half[axis] - from[axis]) / way[axis]
+		if t > best and t <= 1.0:
+			best = t
+			normal = Vector2.ZERO
+			normal[axis] = side
+	return [from + way * best, normal]
+
+
+## A beam damages every wall along its way once.
+func beam(game, from: Vector2, dir: Vector2, length: float, damage: float, y: float) -> void:
+	if grid.is_empty():
+		return
+	var seen: Array[int] = []
+	var step := CELL * 1.2
+	for i in range(1, int(length / step) + 1):
+		var at := from + dir * i * step
+		var id := struck(at, y)
+		if id < 0 or id in seen:
+			continue
+		seen.append(id)
+		var spot := entry(houses[id], at - dir * step, at)
+		game.world_3d.impacts.wall(id, spot[0], spot[1], y, 1.5)
+		hurt(game, id, spot[0], damage)
+
+
+func collapse(game, id: int, from: Vector2, by_player: bool, shot := false) -> void:
 	var house := houses[id]
 	if not house.standing:
 		return
 	house.standing = false
-	house.hit = from - house.pos
+	if house.stage == 0:
+		house.hit = from - house.pos
 	_mark(id, -1)
 	# The neighbours take back the cells they shared with it.
 	for other in houses.size():
@@ -222,10 +312,11 @@ func collapse(game, id: int, from: Vector2, by_player: bool) -> void:
 		return
 	destroyed += 1
 	# People left something behind.
-	for i in (1 if is_small else 2):
+	for i in (1 if is_small or shot else 2):
 		game.crystals.append(house.pos + Vector2.from_angle(id * 2.4 + i * PI) * 24.0)
 	if not is_small:
 		WeaponLogic.drop_kit(game, house.pos, 0.10)
+	if not is_small and not shot:
 		slow_left = SLOW_TIME
 		game.feedback("house")
 

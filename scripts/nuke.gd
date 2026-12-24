@@ -11,6 +11,9 @@ const WAVE_REACH := 3600.0
 const PICKUP_RADIUS := 52.0
 ## Houses, containers and machines within this distance fall.
 const CRUSH := 330.0
+## Buildings inside fall at once, the others when the front reaches them. Beyond CRUSH they are only battered.
+const FIREBALL := 170.0
+const BATTER := 420.0
 const BOSS_SHARE := 0.25
 ## Every destroyed elite makes the next one more likely to carry a warhead.
 const LUCK_STEP := 0.12
@@ -26,6 +29,7 @@ var time := -1.0
 var from := Vector2.ZERO
 var target := Vector2.ZERO
 var wave := 0.0
+var houses_hit := {}
 var bosses_hit: Array = []
 
 
@@ -99,13 +103,31 @@ func _impact(game) -> void:
 	game.white_flash = 1.0
 	game.enemy_shots.clear()
 	game.world_3d.effects_3d.scorch(target, 4.5)
+	houses_hit.clear()
+	_shatter(game)
+
+
+## The front tears down what stands close and batters everything it passes after that.
+func _shatter(game) -> void:
 	for id in game.city.houses.size():
-		if game.city.houses[id].standing and CityBlocks.gap_to(game.city.houses[id], target) < CRUSH:
+		var house: Dictionary = game.city.houses[id]
+		if not house.standing or houses_hit.has(id):
+			continue
+		var gap := CityBlocks.gap_to(house, target)
+		if gap > minf(maxf(wave, FIREBALL), CRUSH + BATTER):
+			continue
+		houses_hit[id] = true
+		if gap < CRUSH:
 			game.city.collapse(game, id, target, false)
+		else:
+			game.city.hurt(game, id, target, house.hp * lerpf(0.85, 0.25, (gap - CRUSH) / BATTER), false)
+			if house.standing:
+				game.world_3d.impacts.burn(house, target, CRUSH)
 
 
 ## Whatever the front has passed is gone. Bosses survive, badly dented.
 func _sweep(game) -> void:
+	_shatter(game)
 	for enemy: Dictionary in game.enemies:
 		if enemy.pos.distance_to(target) > wave:
 			continue
