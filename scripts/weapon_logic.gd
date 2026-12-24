@@ -4,6 +4,11 @@ extends RefCounted
 const PICKUP_RADIUS := 30.0
 const PULL_SPEED_FAR := 340.0
 const PULL_SPEED_NEAR := 900.0
+## Top of a mortar shell's arc in metres.
+const CRATE_RADIUS := 46.0
+const MAX_KITS := 2
+const KIT_HEAL := 15.0
+const LOB_HEIGHT := 3.4
 
 
 static func update_player_fire(game, delta: float) -> void:
@@ -65,10 +70,51 @@ static func launch(game, id: String, level: int, dir: Vector2, spread: float, sp
 	return pos
 
 
+## Throws a shell that flies over everything and blows up at `to`.
+static func lob(game, from: Vector2, height: float, to: Vector2, flight: float, extra: Dictionary) -> void:
+	var shell := {"pos": from, "y": height, "start_y": height, "vel": (to - from) / flight, "life": flight, "flight": flight, "visual": "shell"}
+	shell.merge(extra)
+	game.bullets.append(shell)
+
+
+static func land(game, shell: Dictionary) -> void:
+	if shell.get("hostile", false):
+		if shell.pos.distance_to(game.player) < shell.radius:
+			game.weapons.damage(game, shell.damage)
+			game.hit_flash = 0.5
+			game.feedback("player_shot")
+		game.play_sfx(&"explosion", shell.pos)
+		game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius)
+		if shell.get("burns", false):
+			BossAttacks.ignite(game, shell.pos)
+		return
+	var damage: float = shell.damage * (ModuleStats.CRIT_DAMAGE if shell.crit else 1.0)
+	var shown := 0
+	for victim in game.enemies:
+		if victim.pos.distance_to(shell.pos) >= shell.radius:
+			continue
+		victim.hp -= damage
+		victim.flash = 0.15
+		if shown < 4:
+			shown += 1
+			game.world_3d.effects_3d.damage(victim.pos, int(damage), true)
+		if victim.kind in CameraFeedback.BOSS_KINDS:
+			game.feedback("boss_hit")
+	SwarmPhysics.knock_area(game.enemies, shell.pos, shell.radius, 340.0)
+	game.play_sfx(&"explosion", shell.pos)
+	game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius)
+
+
 static func update_bullets(game, delta: float) -> void:
 	for bullet in game.bullets:
 		bullet.pos += bullet.vel * delta
 		bullet.life -= delta
+		if bullet.has("flight"):
+			var t := clampf(1.0 - bullet.life / bullet.flight, 0.0, 1.0)
+			bullet.y = lerpf(bullet.start_y, 0.1, t) + LOB_HEIGHT * 4.0 * t * (1.0 - t)
+			if bullet.life <= 0.0:
+				land(game, bullet)
+			continue
 		for enemy in game.enemies:
 			if bullet.pos.distance_to(enemy.pos) >= 22:
 				continue
@@ -93,6 +139,7 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	var is_plasma: bool = bullet.get("plasma", false) or bullet.get("singularity", false)
 	var is_rocket: bool = bullet.get("rocket", false)
 	var is_swarm: bool = bullet.get("visual", "") == "swarm"
+	var is_cannon: bool = bullet.get("visual", "") == "cannon"
 	if is_plasma:
 		var splash_r: float = bullet.get("splash_radius", 100.0)
 		var is_singularity: bool = bullet.get("singularity", false)
@@ -110,7 +157,7 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	else:
 		damage *= EnemyTraits.guard(enemy, bullet.pos - bullet.vel.normalized() * 60.0)
 		enemy.hp -= damage
-		SwarmPhysics.knock(enemy, bullet.vel, 300.0 if is_rocket or is_swarm else 150.0)
+		SwarmPhysics.knock(enemy, bullet.vel, 300.0 if is_rocket or is_swarm or is_cannon else 150.0)
 		var blast: float = bullet.get("rocket_radius", 0.0)
 		if blast > 0.0:
 			for victim in game.enemies:
@@ -119,15 +166,17 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 280.0, enemy)
 	enemy.flash = 0.15
 	game.play_sfx(&"enemy_hit", enemy.pos)
-	if is_rocket or is_plasma or is_swarm:
+	if is_rocket or is_plasma or is_swarm or is_cannon:
 		game.play_sfx(&"explosion", bullet.pos)
-	if is_rocket or is_swarm:
+	if is_cannon and not OS.has_feature("mobile"):
+		game.world_3d.effects_3d.explode(bullet.pos, 0)
+	elif is_rocket or is_swarm or is_cannon:
 		game.world_3d.effects_3d.burst(bullet.pos, "explosion")
 	game.hit_flash = 0.15
 	if enemy.kind in CameraFeedback.BOSS_KINDS:
 		game.feedback("boss_hit")
 	game.spark(bullet.pos, game.CYAN, 5)
-	var strong := crit or is_rocket or is_plasma
+	var strong := crit or is_rocket or is_plasma or is_cannon
 	game.damage_texts.append({"pos": enemy.pos, "value": int(damage), "life": 0.7})
 	game.world_3d.effects_3d.damage(enemy.pos, int(damage), strong)
 	game.world_3d.effects_3d.hit(bullet.pos, bullet.vel.normalized(), strong)
@@ -151,13 +200,26 @@ static func next_pickup_pitch(game) -> float:
 	return pow(2.0, game.pickup_combo / 12.0)
 
 
+## Leaves a repair kit behind with the given chance, if the mech has use for it.
+static func drop_kit(game, at: Vector2, chance: float) -> void:
+	if game.kits.size() < MAX_KITS and game.hp < game.max_hp() and randf() < chance:
+		game.kits.append(at)
+
+
 static func update_pickups(game, delta: float) -> void:
+	for i in range(game.kits.size() - 1, -1, -1):
+		if game.player.distance_to(game.kits[i]) < CRATE_RADIUS and game.hp < game.max_hp():
+			game.hp = minf(game.max_hp(), game.hp + KIT_HEAL)
+			game.world_3d.effects_3d.burst(game.kits[i], "pickup")
+			game.play_sfx(&"level_up", game.kits[i], 1.25)
+			game.kits.remove_at(i)
 	for i in range(game.crates.size() - 1, -1, -1):
-		if game.player.distance_to(game.crates[i]) < 46.0:
+		if game.player.distance_to(game.crates[i]) < CRATE_RADIUS:
 			var crate_pos: Vector2 = game.crates[i]
 			game.world_3d.effects_3d.burst(crate_pos, "pickup")
 			game.play_sfx(&"level_up", crate_pos)
 			game.crates.remove_at(i)
+			game.world_3d.pickups.open_at(crate_pos)
 			game.open_crate()
 			return
 	for i in range(game.crystals.size() - 1, -1, -1):

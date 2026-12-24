@@ -46,7 +46,7 @@ static func choose(game, force_show := false) -> void:
 		game.upgrade_cards[0].grab_focus()
 
 
-## Random order in which parts of a build already started come up more often. With fifteen
+## Random order in which parts of a build already started come up more often. With eighteen
 ## modules and three cards a build would otherwise rarely come together before the boss.
 static func _draw_order(state: UpgradeState, candidates: Array) -> Array:
 	var keys := {}

@@ -15,8 +15,7 @@ const ARENAS := {
 		"sun_color": Color("ffe2bd"),
 		"floor_tint": Color(1.0, 1.0, 1.0),
 		"floor_roughness": 1.0,
-		"boss_kind": 3,
-		"boss_title": "WARNUNG // BOSS: APOCALYPSE",
+		"bosses": [BossAttacks.APOCALYPSE, BossAttacks.REAPER, BossAttacks.HELLBRINGER],
 		"has_unique_scene": true,
 	},
 	"foundry": {
@@ -30,8 +29,7 @@ const ARENAS := {
 		"sun_color": Color("9ec5ff"),
 		"floor_tint": Color(1.0, 1.0, 1.0),
 		"floor_roughness": 0.72,
-		"boss_kind": 3,
-		"boss_title": "WARNUNG // BOSS: APOCALYPSE",
+		"bosses": [BossAttacks.APOCALYPSE, BossAttacks.HELLBRINGER, BossAttacks.IRON_SWARM],
 		"has_unique_scene": true,
 	},
 	"rainyard": {
@@ -45,8 +43,7 @@ const ARENAS := {
 		"sun_color": Color("b8c4d0"),
 		"floor_tint": Color(0.85, 0.87, 0.90),
 		"floor_roughness": 0.28,
-		"boss_kind": 5,
-		"boss_title": "WARNUNG // BOSS: TITAN-GOLIATH",
+		"bosses": [BossAttacks.GOLIATH, BossAttacks.REAPER, BossAttacks.IRON_SWARM],
 		"has_unique_scene": true,
 	},
 }
@@ -64,8 +61,9 @@ static func has_city(id: String) -> bool:
 	return bool(get_def(id).get("city", false))
 
 
-static func boss_kind(id: String) -> int:
-	return int(get_def(id)["boss_kind"])
+## The bosses that may show up in this arena.
+static func bosses(id: String) -> Array:
+	return get_def(id)["bosses"]
 
 
 static func has_unique_scene(id: String) -> bool:

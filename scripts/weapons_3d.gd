@@ -19,10 +19,10 @@ func damage(game: Node, amount: float) -> void:
 	game.hp -= amount * (1.0 - ModuleStats.armor(game.state.level("armor"), ChassisCatalog.armor_bonus(game.progress.selected_chassis)))
 	AudioManager.play(&"player_hit", game.player)
 
-func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF) -> void:
+func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF, tint := "orange") -> void:
 	if not OS.has_feature("mobile"):
 		var start: Vector2 = (Vector2(world_origin.x * 50.0, world_origin.z * 50.0) if world_origin != Vector3.INF else game.player + direction * 60)
-		game.world_3d.effects_3d.beam(start, direction, maxf(length - 30.0, 10.0), hit, world_origin)
+		game.world_3d.effects_3d.beam(start, direction, maxf(length - 30.0, 10.0), hit, world_origin, tint)
 		return
 	var beam := MeshInstance3D.new()
 	if OS.has_feature("mobile"): beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -71,6 +71,48 @@ func show_flames(game: Node, direction: Vector2, world_origin := Vector3.INF) ->
 	particles.emitting = true
 	game.get_tree().create_timer(0.8).timeout.connect(particles.queue_free)
 
+## Also for the flames of a boss: scripts that load before the autoloads cannot name them.
+func flame_sound() -> void:
+	AudioManager.flame_active()
+
+static func in_line(game: Node, direction: Vector2, reach: float, width: float) -> Array:
+	return game.enemies.filter(func(enemy):
+		var offset: Vector2 = enemy.pos - game.player
+		var along := offset.dot(direction)
+		return along > 0.0 and along < reach and absf(offset.cross(direction)) < width)
+
+## Of the directions the arm can reach, the one with the most enemies in a row.
+static func best_line(game: Node, direction: Vector2, reach: float, width: float) -> Vector2:
+	var best := direction
+	var most := in_line(game, direction, reach, width).size()
+	for i in range(7):
+		var way: Vector2 = (game.enemies.pick_random().pos - game.player).normalized()
+		if way.dot(direction) < 0.4:
+			continue
+		var count := in_line(game, way, reach, width).size()
+		if count > most:
+			most = count
+			best = way
+	return best
+
+## Where a shell of this radius catches the most enemies. Bosses count for many.
+static func densest_spot(game: Node, reach: float, radius: float) -> Vector2:
+	var best: Vector2 = EnemyTraits.pick_target(game).pos
+	var most := -1
+	for i in range(10):
+		var enemy: Dictionary = game.enemies.pick_random()
+		if enemy.pos.distance_to(game.player) > reach:
+			continue
+		var count := 0
+		for other in game.enemies:
+			if other.pos.distance_squared_to(enemy.pos) < radius * radius:
+				count += 12 if other.kind in CameraFeedback.BOSS_KINDS else 1
+		if count > most:
+			most = count
+			# Lead a little, so walking enemies meet the shell.
+			best = enemy.pos.move_toward(game.player, enemy.speed * 0.6)
+	return best
+
 func update(game: Node, delta: float) -> void:
 	shield_cooldown = maxf(0.0, shield_cooldown - delta)
 	shield_time = maxf(0.0, shield_time - delta)
@@ -81,6 +123,9 @@ func update(game: Node, delta: float) -> void:
 		["plasma", "singularity"],
 		["turret", "bastion"],
 		["drone", "hive_drone"],
+		["autocannon", "titan_cannon"],
+		["railgun", "gauss"],
+		["mortar", "barrage"],
 	]
 	for pair in weapon_pairs:
 		var id: String = pair[0]
@@ -99,11 +144,13 @@ func update(game: Node, delta: float) -> void:
 			continue
 		var direction: Vector2 = (nearest.pos - game.player).normalized()
 		var active_id: String = evo_id if is_evo else id
+		if id == "railgun":
+			direction = best_line(game, direction, ModuleStats.weapon_range(active_id, level) * reach_scale, ModuleStats.beam_width(active_id, level))
 		clocks[clock_key] = ModuleStats.interval(active_id, game.state)
 		var damage: float = game.definitions[active_id].values[level - 1] * game.progress.damage_multiplier()
 		var weapon_range: float = ModuleStats.weapon_range(active_id, level) * reach_scale
 		# Beams and flames roll once per shot, projectiles once each.
-		var struck := damage * (ModuleStats.CRIT_DAMAGE if id in ["laser", "flamethrower"] and ModuleStats.roll_crit(game.state) else 1.0)
+		var struck := damage * (ModuleStats.CRIT_DAMAGE if id in ["laser", "flamethrower", "railgun"] and ModuleStats.roll_crit(game.state) else 1.0)
 		var muzzle_world := Vector3(game.player.x / 50.0 + direction.x * 0.40, 0.85, game.player.y / 50.0 + direction.y * 0.40)
 		if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 			muzzle_world = game.world_3d.robot.weapon_muzzle_world(active_id, game.player, direction)
@@ -115,7 +162,7 @@ func update(game: Node, delta: float) -> void:
 		if id == "laser":
 			AudioManager.play(&"laser", game.player)
 			var beam_range := weapon_range
-			var beam_width: float = 54.0 if is_evo else (23.0 + (level - 1) * 4.5)
+			var beam_width := ModuleStats.beam_width(active_id, level)
 			var reach := 0.0
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
@@ -131,6 +178,34 @@ func update(game: Node, delta: float) -> void:
 					game.world_3d.effects_3d.hit(enemy.pos, direction)
 					AudioManager.play(&"enemy_hit", enemy.pos)
 					enemy.flash = 0.15
+		elif id == "railgun":
+			AudioManager.play(&"railgun", game.player)
+			show_beam(game, direction, weapon_range, Color("33f5ff"), false, muzzle_world, "cyan")
+			var shown := 0
+			# Nothing stops the slug: no line of bodies and no shield.
+			for enemy in in_line(game, direction, weapon_range, ModuleStats.beam_width(active_id, level)):
+				enemy.hp -= struck
+				SwarmPhysics.knock(enemy, direction, 320.0)
+				enemy.flash = 0.15
+				game.world_3d.effects_3d.hit(enemy.pos, direction, true)
+				if shown < 5:
+					shown += 1
+					game.world_3d.effects_3d.damage(enemy.pos, int(struck), true)
+				if enemy.kind in CameraFeedback.BOSS_KINDS:
+					game.feedback("boss_hit")
+		elif id == "mortar":
+			AudioManager.play(&"mortar", game.player)
+			var radius := ModuleStats.blast_radius(active_id, level) * reach_scale
+			var aim := densest_spot(game, 480.0 * reach_scale, radius)
+			var shells := ModuleStats.salvo(active_id, level)
+			for i in range(shells):
+				var spot := aim if i == 0 else aim + Vector2.from_angle(randf() * TAU) * radius * randf_range(0.6, 1.25)
+				WeaponLogic.lob(game, muzzle_2d, muzzle_world.y, spot, 0.85 + i * 0.11, {"damage": damage, "crit": ModuleStats.roll_crit(game.state), "radius": radius})
+		elif id == "autocannon":
+			AudioManager.play(&"autocannon", game.player)
+			var rounds := ModuleStats.salvo(active_id, level)
+			for i in range(rounds):
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": direction.rotated((i - (rounds - 1) * 0.5) * 0.09) * 620, "life": 1.6, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "rocket_radius": ModuleStats.blast_radius(active_id, level) * reach_scale, "visual": "cannon"})
 		elif id == "flamethrower":
 			AudioManager.flame_active()
 			show_flames(game, direction, muzzle_world)

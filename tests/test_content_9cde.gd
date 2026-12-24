@@ -52,9 +52,11 @@ func run_tests() -> void:
 	assert(scene.world_3d.get_node("ArenaBoundary").get_node_or_null("Wall_panelMultiMesh") == null)
 	assert(scene.world_3d.robot.chassis_id == "vanguard")
 
-	# Conditional boss kind 5 in rainyard (or with evolution)
+	# Every arena draws its boss from its own list.
 	scene.enemies.clear()
 	scene.boss_spawned = false
+	assert(BossAttacks.GOLIATH in ArenaCatalog.bosses("rainyard"))
+	scene.next_boss = BossAttacks.GOLIATH
 	RunSimulation.spawn_boss(scene)
 	assert(scene.enemies.size() == 1 and scene.enemies[0]["kind"] == 5)
 	assert(scene.enemies[0]["max_hp"] == 2600)

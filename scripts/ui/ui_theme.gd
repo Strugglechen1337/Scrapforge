@@ -222,7 +222,7 @@ static func module_accent(id: String) -> Color:
 	if UpgradeState.EVOLUTIONS.has(id) or id == "laser":
 		return Color("c65cff")
 	match id:
-		"plasma", "shield", "thruster", "radar", "drone", "magnet", "cooldown":
+		"plasma", "shield", "thruster", "radar", "drone", "magnet", "cooldown", "railgun":
 			return CYAN
 		_:
 			return ORANGE
@@ -394,6 +394,24 @@ class ModuleIcon extends Control:
 				draw_circle(c + Vector2(18, 0) * s, 14.0 * s, Color(0.2, 0.96, 1.0, 0.35))
 				draw_circle(c + Vector2(18, 0) * s, 9.5 * s, CYAN)
 				draw_circle(c + Vector2(18, 0) * s, 5.0 * s, Color.WHITE)
+			"autocannon":
+				draw_rect(Rect2(c + Vector2(-34, -13) * s, Vector2(26, 26) * s), steel, true)
+				draw_rect(Rect2(c + Vector2(-30, 3) * s, Vector2(18, 14) * s), ORANGE, true)
+				draw_rect(Rect2(c + Vector2(-8, -6) * s, Vector2(30, 12) * s), dark, true)
+				draw_rect(Rect2(c + Vector2(20, -10) * s, Vector2(15, 20) * s), hi, true)
+				for i in range(2):
+					draw_rect(Rect2(c + Vector2(23 + i * 6, -6) * s, Vector2(3, 12) * s), dark, true)
+			"railgun":
+				draw_rect(Rect2(c + Vector2(-34, -13) * s, Vector2(24, 26) * s), steel, true)
+				draw_rect(Rect2(c + Vector2(-10, -13) * s, Vector2(46, 8) * s), hi, true)
+				draw_rect(Rect2(c + Vector2(-10, 5) * s, Vector2(46, 8) * s), hi, true)
+				draw_line(c + Vector2(-24, 0) * s, c + Vector2(34, 0) * s, CYAN, 4.5 * s)
+			"mortar":
+				draw_rect(Rect2(c + Vector2(-26, 16) * s, Vector2(46, 6) * s), dark, true)
+				draw_line(c + Vector2(-16, 12) * s, c + Vector2(14, -16) * s, steel, 20.0 * s)
+				draw_line(c + Vector2(9, -11.5) * s, c + Vector2(13, -15.2) * s, ORANGE, 20.0 * s)
+				draw_line(c + Vector2(13, -15.2) * s, c + Vector2(20, -21.8) * s, hi, 20.0 * s)
+				draw_circle(c + Vector2(-2, 0) * s, 6.0 * s, dark)
 			"saw":
 				for i in range(10):
 					var a := TAU * float(i) / 10.0

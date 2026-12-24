@@ -1,15 +1,18 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses mechs weapons city hangar noise"""
+Groups: swarm bosses titans parts loot mechs weapons arsenal city hangar noise"""
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import arsenal
 import enemies
 import hangar
 import houses
 import mechs
+import parts
+import titans
 import numpy as np
 from kit import *
 
@@ -81,6 +84,20 @@ def main():
     if "bosses" in groups:
         rig("goliath", enemies.goliath(), distance=.8)
         rig("apocalypse", enemies.apocalypse(), distance=.8)
+    if "titans" in groups:
+        for name in ("void_reaper", "hellbringer", "iron_swarm"):
+            rig(name, getattr(titans, name)(), distance=.7)
+    if "arsenal" in groups:
+        for name, model in (("autocannon", "autocannon"), ("railgun", "railgun"), ("siege_mortar", "mortar"), ("shell", "shell")):
+            single(name, getattr(arsenal, model)(), distance=.2, ground=False, strength=.8)
+    if "parts" in groups:
+        for name in ("scout_drone", "scout_rotor", "shield_gen", "saw_arm", "saw_blade", "thruster", "radar_base", "radar_dish", "sensor", "cooler", "magnet", "armor", "armor_plate"):
+            single(name, getattr(parts, name)(), distance=.2, ground=False, strength=.8)
+    if "loot" in groups:
+        single("hauler", parts.hauler(), distance=.45, strength=.9)
+        rig("loot_crate", parts.loot_crate(), distance=.3)
+        for name in ("cargo", "crystal_big", "repair_kit"):
+            single(name, getattr(parts, name)(), distance=.3)
     if "mechs" in groups:
         for style, args in (("colossus", (1.0, 1.0, 1.0)), ("vanguard", (.88, .92, .88)), ("bastion_mech", (1.14, 1.22, 1.2))):
             rig("mech_" + style, mechs.mech(*args, style), distance=.35)

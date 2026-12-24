@@ -21,7 +21,8 @@ const GUN_INTERVAL := 0.65
 const INTERVALS := {
 	"laser": 0.65, "prism_laser": 0.55, "flamethrower": 0.18, "inferno": 0.14, "plasma": 1.4,
 	"singularity": 1.15, "turret": 0.65, "bastion": 0.42, "drone": 0.65, "hive_drone": 0.38,
-	"minigun": 0.65, "vulcan": 0.42, "swarm": 0.65,
+	"minigun": 0.65, "vulcan": 0.42, "swarm": 0.65, "autocannon": 0.95, "titan_cannon": 0.6,
+	"railgun": 1.9, "gauss": 1.3, "mortar": 2.1, "barrage": 1.6,
 }
 
 
@@ -69,15 +70,15 @@ static func salvo(id: String, level: int) -> int:
 			return 3 if level >= 5 else (2 if level >= 3 else 1)
 		"rocket":
 			return 3 if level >= 5 else 1
-		"plasma":
+		"plasma", "autocannon", "mortar":
 			return 2 if level >= 5 else 1
 		"drone":
 			return 4 if level >= 5 else (3 if level >= 3 else 2)
 		"saw":
 			return level
-		"vulcan":
+		"vulcan", "titan_cannon":
 			return 3
-		"swarm":
+		"swarm", "barrage":
 			return 5
 		"bastion":
 			return 4
@@ -110,6 +111,14 @@ static func blast_radius(id: String, level: int) -> float:
 			return 64.0
 		"singularity":
 			return 175.0
+		"autocannon":
+			return 45.0 + level * 6.0
+		"titan_cannon":
+			return 95.0
+		"mortar":
+			return 90.0 + (level - 1) * 10.0
+		"barrage":
+			return 110.0
 	return 0.0
 
 static func weapon_range(id: String, level: int) -> float:
@@ -122,6 +131,23 @@ static func weapon_range(id: String, level: int) -> float:
 			return 220.0 + (level - 1) * 20.0
 		"inferno":
 			return 340.0
+		"railgun":
+			return 800.0 + (level - 1) * 50.0
+		"gauss":
+			return 1200.0
+	return 0.0
+
+## Half the width of a beam.
+static func beam_width(id: String, level: int) -> float:
+	match id:
+		"laser":
+			return 23.0 + (level - 1) * 4.5
+		"prism_laser":
+			return 54.0
+		"railgun":
+			return 24.0 + (level - 1) * 2.0
+		"gauss":
+			return 48.0
 	return 0.0
 
 
@@ -163,6 +189,8 @@ static func rows(id: String, level: int, definition: UpgradeDefinition, base_spe
 			out["Schaden"] = str(hit) if count == 1 else "%d × %d" % [count, hit]
 			if pierce(id, level) > 0:
 				out["Durchschlag"] = str(pierce(id, level))
+			if id in ["railgun", "gauss"]:
+				out["Durchschlag"] = "alle"
 			if id == "rocket":
 				out["Rakete alle"] = "%s s" % _num(GUN_INTERVAL * rocket_every(level))
 			if blast_radius(id, level) > 0.0:

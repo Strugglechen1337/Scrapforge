@@ -14,6 +14,9 @@ const SOUNDS := {
 	&"plasma": [SFX_ROOT + "plasma.ogg"],
 	&"turret": [SFX_ROOT + "turret.ogg"],
 	&"drone": [SFX_ROOT + "drone.ogg"],
+	&"autocannon": [SFX_ROOT + "autocannon.ogg"],
+	&"railgun": [SFX_ROOT + "railgun.ogg"],
+	&"mortar": [SFX_ROOT + "mortar.ogg"],
 	&"mech_step": [SFX_ROOT + "mech_step_0.ogg", SFX_ROOT + "mech_step_1.ogg"],
 	&"crumble": [SFX_ROOT + "crumble_0.ogg", SFX_ROOT + "crumble_1.ogg"],
 	&"enemy_hit": [SOUND_ROOT + "impactMetal_000.ogg"],
@@ -35,6 +38,9 @@ const MAX_PER_TYPE := {
 	&"plasma": 3,
 	&"turret": 3,
 	&"drone": 3,
+	&"autocannon": 3,
+	&"railgun": 2,
+	&"mortar": 2,
 	&"mech_step": 2,
 	&"explosion": 3,
 	&"crumble": 3,
@@ -164,7 +170,7 @@ func play(id: StringName, position := Vector2.INF, pitch := 0.0) -> bool:
 			sound_cooldowns[id] = now + cooldown
 			voice.stream = streams[id].pick_random()
 			voice.set_meta("sound_id", id)
-			if id in [&"minigun", &"rocket", &"laser", &"plasma", &"turret", &"drone", &"mech_step"]:
+			if id in [&"minigun", &"rocket", &"laser", &"plasma", &"turret", &"drone", &"mech_step", &"autocannon", &"railgun", &"mortar"]:
 				voice.pitch_scale = randf_range(0.90, 1.10)
 			elif id in [&"explosion", &"enemy_hit", &"player_hit"]:
 				voice.pitch_scale = randf_range(0.84, 0.96)

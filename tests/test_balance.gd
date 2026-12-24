@@ -2,7 +2,7 @@ extends SceneTree
 ## Cards, weapons and difficulty share one set of numbers. These tests keep it that way.
 
 const SUPPORTS := ["shield", "thruster", "armor", "magnet", "cooldown", "radar", "sensor"]
-const TIMED := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "drone"]
+const TIMED := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "drone", "autocannon", "railgun", "mortar"]
 var failures := 0
 
 
@@ -63,7 +63,7 @@ func run_tests() -> void:
 	# Projectiles carry exactly the damage and count printed on the card, hangar bonus included.
 	for hangar in [0, 5]:
 		game.progress.levels["damage"] = hangar
-		for id: String in ["minigun", "vulcan", "plasma", "turret", "drone", "swarm", "bastion", "hive_drone", "singularity"]:
+		for id: String in ["minigun", "vulcan", "plasma", "turret", "drone", "swarm", "bastion", "hive_drone", "singularity", "autocannon", "titan_cannon", "mortar", "barrage"]:
 			for level in ([1] if UpgradeState.EVOLUTIONS.has(id) else [1, 3, 5]):
 				setup(game, {id: level})
 				target(game, Vector2(300, 0))
@@ -77,9 +77,11 @@ func run_tests() -> void:
 
 	# Cooling and radar help every weapon on their own.
 	for id: String in TIMED:
-		var plain := dealt(game, {id: 3}, 20.0)
-		check(dealt(game, {id: 3, "cooldown": 5}, 20.0) > plain * 1.3, "Kühlung beschleunigt %s" % id)
-		check(dealt(game, {id: 3, "radar": 5}, 20.0) > plain * 1.08, "Radar verstärkt %s" % id)
+		# Slow weapons need more time until the critical hits even out.
+		var seconds := 60.0 if ModuleStats.INTERVALS.get(id, 0.0) > 1.5 else 20.0
+		var plain := dealt(game, {id: 3}, seconds)
+		check(dealt(game, {id: 3, "cooldown": 5}, seconds) > plain * 1.3, "Kühlung beschleunigt %s" % id)
+		check(dealt(game, {id: 3, "radar": 5}, seconds) > plain * 1.08, "Radar verstärkt %s" % id)
 	# The sensor widens blasts and range.
 	setup(game, {"plasma": 3, "sensor": 5})
 	target(game)

@@ -242,4 +242,7 @@ def crystal():
         pts = [(x + math.cos(math.tau * i / 6) * r, .0, z + math.sin(math.tau * i / 6) * r * .8) for i in range(6)]
         pts += [(x + tx * .7 + math.cos(math.tau * i / 6) * r * .9, h * .68, z + tz * .7 + math.sin(math.tau * i / 6) * r * .7) for i in range(6)]
         m.hull(pts + [(x + tx, h, z + tz)], "glow", (.30, .78, 1.0), .006, edge=1.4)
+    # Bits of scrap at its foot.
+    for x, z, a in ((.10, -.05, 20), (-.11, -.03, 75), (.0, .11, 130)):
+        m.box((x, .03, z), (.10, .035, .06), "metal", (.36, .24, .17), .0, rot=(a * .3, a, 24))
     return m

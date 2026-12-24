@@ -183,7 +183,7 @@ func collapse(game, id: int, from: Vector2, by_player: bool) -> void:
 	fallen.append(id)
 	var is_car: bool = house.type.begins_with("car")
 	for enemy: Dictionary in game.enemies:
-		if gap_to(house, enemy.pos) < CRUSH_RADIUS and enemy.kind not in [3, 5]:
+		if gap_to(house, enemy.pos) < CRUSH_RADIUS and enemy.kind not in CameraFeedback.BOSS_KINDS:
 			enemy.hp -= CRUSH_DAMAGE * (0.5 if is_car else 1.0)
 			enemy.flash = 0.14
 			SwarmPhysics.knock(enemy, enemy.pos - house.pos, 190.0)
@@ -195,6 +195,7 @@ func collapse(game, id: int, from: Vector2, by_player: bool) -> void:
 	for i in (1 if is_car else 2):
 		game.crystals.append(house.pos + Vector2.from_angle(id * 2.4 + i * PI) * 24.0)
 	if not is_car:
+		WeaponLogic.drop_kit(game, house.pos, 0.10)
 		slow_left = SLOW_TIME
 		game.feedback("house")
 

@@ -31,9 +31,11 @@ func run_tests() -> void:
 	game.enemies.append(shooter)
 	game._process(0.01)
 	assert(not game.enemy_shots.is_empty())
+	game.next_boss = BossAttacks.APOCALYPSE
 	game.start_game()
 	game.spawn_boss()
 	var boss_attack: Dictionary = game.enemies[0]
+	boss_attack.intro = 0.0
 	boss_attack.attack = 0.0
 	boss_attack.jump_clock = 0.0
 	game._process(0.01)

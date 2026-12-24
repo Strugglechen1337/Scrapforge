@@ -24,15 +24,13 @@ var entities: Node3D
 var enemy_nodes: Array[Node3D] = []
 var projectile_nodes: Array[Node3D] = []
 var crystal_nodes: Array[Node3D] = []
-var crate_nodes: Array[Node3D] = []
-var crate_scene: PackedScene = preload("res://assets/third_party/sketchfab/props/crate_scifi.glb")
 var applied_arena_id := ""
 var rain_particles: GPUParticles3D
 var enemy_projectile_nodes: Array[Node3D] = []
 var swarm: EnemySwarm3D
 var effects_3d: CombatEffects3D
-var boss_warning: MeshInstance3D
 var markers: FloorMarkers3D
+var pickups: Pickups3D
 var collection_ring: MeshInstance3D
 var hangar_stage: Node3D
 var hangar_robot: Robot3D
@@ -60,6 +58,8 @@ var tracer_hot := StandardMaterial3D.new()
 var smoke_mesh := SphereMesh.new()
 var smoke_process := ParticleProcessMaterial.new()
 var rocket_trails: Array[Node3D] = []
+var missile_mesh: Mesh = ComicLook.mesh("missile")
+var shell_mesh: Mesh = ComicLook.mesh("shell")
 var elapsed := 0.0
 var prewarm_frames := 2
 var dressing: Node3D
@@ -255,16 +255,10 @@ func _ready() -> void:
 	add_child(swarm)
 	effects_3d = CombatEffects3D.new()
 	add_child(effects_3d)
+	pickups = Pickups3D.new()
+	add_child(pickups)
 	markers = FloorMarkers3D.new()
 	add_child(markers)
-	boss_warning = MeshInstance3D.new()
-	var warning_ring := TorusMesh.new()
-	warning_ring.inner_radius = 1.3
-	warning_ring.outer_radius = 1.34
-	boss_warning.mesh = warning_ring
-	boss_warning.material_override = red
-	add_child(boss_warning)
-	boss_warning.visible = true
 
 	# Pre-allocate object pools for projectiles and crystals so combat never stalls on allocations.
 	sync_nodes(projectile_nodes, 48 if OS.has_feature("mobile") else MAX_PLAYER_PROJECTILES, "bullet")
@@ -278,21 +272,6 @@ func _ready() -> void:
 		enemy_projectile_nodes[0].visible = true
 	if not crystal_nodes.is_empty():
 		crystal_nodes[0].visible = true
-	for _i in range(4):
-		var cnode: Node3D = crate_scene.instantiate()
-		cnode.scale = Vector3.ONE * 0.72
-		cnode.visible = false
-		if not OS.has_feature("mobile"):
-			var clight := OmniLight3D.new()
-			clight.light_color = Color("c65cff")
-			clight.light_energy = 4.5
-			clight.omni_range = 4.0
-			clight.position = Vector3(0, 1.4, 0)
-			cnode.add_child(clight)
-		add_child(cnode)
-		crate_nodes.append(cnode)
-	if not crate_nodes.is_empty():
-		crate_nodes[0].visible = true
 	if not OS.has_feature("mobile"):
 		rain_particles = GPUParticles3D.new()
 		rain_particles.amount = 180
@@ -325,7 +304,7 @@ func _ready() -> void:
 	apply_quality(game.graphics_quality)
 	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless" and game.get("mode") == "menu":
 		boot_until = Engine.get_frames_drawn() + 8
-		for kind in 10:
+		for kind in EnemySwarm3D.SIZES.size():
 			if kind not in EnemySwarm3D.BOSSES:
 				boot_enemies.append(RunSimulation.make_enemy(kind, Vector2(kind * 70 - 140, 90)))
 	if OS.has_feature("mobile"):
@@ -563,7 +542,7 @@ func sync_nodes(nodes: Array[Node3D], count: int, kind: String) -> void:
 				node.add_child(tail)
 				var r_body := MeshInstance3D.new()
 				r_body.name = "RocketBody"
-				r_body.mesh = ComicLook.mesh("missile")
+				r_body.mesh = missile_mesh
 				r_body.material_override = small_things
 				r_body.position = Vector3(0, 0.3, 0)
 				r_body.scale = Vector3.ONE * 1.35
@@ -745,7 +724,6 @@ func update_view() -> void:
 	if prewarm_frames > 0:
 		prewarm_frames -= 1
 		if prewarm_frames == 0:
-			boss_warning.visible = false
 			if not projectile_nodes.is_empty():
 				if projectile_nodes[0].has_node("Smoke"):
 					projectile_nodes[0].get_node("Smoke").emitting = false
@@ -784,7 +762,6 @@ func update_view() -> void:
 		city_view.visible = not in_hangar and ArenaCatalog.has_city(applied_arena_id)
 	markers.visible = not in_hangar
 	if in_hangar:
-		boss_warning.visible = false
 		hangar_robot.definitions = game.definitions
 		hangar_robot.state = game.state if game.mode == "end" else menu_state
 		hangar_robot.refresh()
@@ -840,12 +817,6 @@ func update_view() -> void:
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
 	sync_nodes(enemy_projectile_nodes, game.enemy_shots.size() if OS.has_feature("mobile") else mini(game.enemy_shots.size(), MAX_ENEMY_PROJECTILES), "enemy_bullet")
 	if prewarm_frames == 0:
-		boss_warning.visible = false
-	for e in game.enemies:
-		if e.kind == 3 and e.get("jump_warning", 0.0) > 0:
-			boss_warning.position = Vector3(e.jump_target.x / 50.0, 0.02, e.jump_target.y / 50.0)
-			boss_warning.visible = true
-	if prewarm_frames == 0:
 		markers.update(game)
 	# A missile keeps its smoke trail for its whole flight.
 	var trail_taken := {}
@@ -860,24 +831,34 @@ func update_view() -> void:
 		var is_rocket: bool = game.bullets[i].get("rocket", false) and not is_plasma
 		var is_swarm: bool = not OS.has_feature("mobile") and game.bullets[i].get("visual", "") == "swarm"
 		var is_turret: bool = not OS.has_feature("mobile") and game.bullets[i].get("visual", "") == "turret"
-		var is_missile := is_rocket or is_swarm
+		var visual: String = game.bullets[i].get("visual", "")
+		var is_shell := visual == "shell"
+		var is_missile := is_rocket or is_swarm or is_shell
 		projectile_nodes[i].get_child(0).visible = not is_plasma and not is_missile
 		projectile_nodes[i].get_child(1).visible = not is_plasma and not is_missile
 		projectile_nodes[i].get_node("PlasmaOrb").visible = is_plasma
 		if projectile_nodes[i].has_node("PlasmaAura"):
 			projectile_nodes[i].get_node("PlasmaCore").visible = is_plasma
 			projectile_nodes[i].get_node("PlasmaAura").visible = is_plasma
-		projectile_nodes[i].get_node("RocketBody").visible = is_rocket or is_swarm
+		var body: MeshInstance3D = projectile_nodes[i].get_node("RocketBody")
+		body.visible = is_missile
+		var round_mesh := shell_mesh if is_shell else missile_mesh
+		if body.mesh != round_mesh:
+			body.mesh = round_mesh
 		var velocity: Vector2 = game.bullets[i].vel
 		projectile_nodes[i].rotation.y = atan2(velocity.x, velocity.y) + (0.0 if OS.has_feature("mobile") else PI)
+		# A shell points along its arc.
+		var done: float = 1.0 - game.bullets[i].life / game.bullets[i].flight if is_shell else 0.5
+		projectile_nodes[i].rotation.x = atan2(WeaponLogic.LOB_HEIGHT * 4.0 * (1.0 - 2.0 * done), velocity.length() / 50.0 * game.bullets[i].flight) if is_shell else 0.0
 		if not OS.has_feature("mobile"):
-			projectile_nodes[i].scale = Vector3(0.8, 1.0, 0.8) if is_swarm else (Vector3(0.8, 1.0, 1.3) if is_turret else Vector3.ONE)
-			var want_mat: Material = tracer_hot if is_turret else tracer
+			var is_cannon := visual == "cannon"
+			projectile_nodes[i].scale = Vector3(0.8, 1.0, 0.8) if is_swarm else (Vector3(0.8, 1.0, 1.3) if is_turret else (Vector3(1.7, 1.0, 1.25) if is_cannon else Vector3.ONE))
+			var want_mat: Material = tracer_hot if is_turret or is_cannon else tracer
 			if projectile_nodes[i].get_child(0).material_override != want_mat:
 				projectile_nodes[i].get_child(0).material_override = want_mat
 				projectile_nodes[i].get_child(1).material_override = want_mat
 		if projectile_nodes[i].has_node("Smoke"):
-			projectile_nodes[i].get_node("Smoke").emitting = is_rocket or is_swarm
+			projectile_nodes[i].get_node("Smoke").emitting = is_missile
 		elif is_missile and not rocket_trails.is_empty():
 			if not game.bullets[i].has("trail"):
 				for k in rocket_trails.size():
@@ -904,16 +885,8 @@ func update_view() -> void:
 		var lift := 1.0 - clampf(p.distance_to(game.player) / 90.0, 0.0, 1.0)
 		crystal_nodes[i].position = Vector3(p.x / 50.0, lift * 0.7, p.y / 50.0)
 		crystal_nodes[i].rotation.y = spin + p.x * 0.05
-	var crate_count: int = mini(game.crates.size(), crate_nodes.size())
-	for i in range(crate_nodes.size()):
-		if prewarm_frames > 0 and i == 0:
-			crate_nodes[i].visible = true
-		else:
-			crate_nodes[i].visible = i < crate_count
-		if i < crate_count:
-			var cp: Vector2 = game.crates[i]
-			crate_nodes[i].position = Vector3(cp.x / 50.0, 0.08, cp.y / 50.0)
-			crate_nodes[i].rotation.y = Time.get_ticks_msec() * 0.0012
+	if prewarm_frames == 0:
+		pickups.update(game, get_process_delta_time())
 
 # PC: fixed pool of rocket fire + smoke trail emitters, reused by the first
 # MAX_ROCKET_TRAILS rockets/swarm missiles on screen.

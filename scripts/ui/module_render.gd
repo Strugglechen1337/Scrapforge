@@ -66,8 +66,12 @@ static func _build(parent: Node, id: String, definition: UpgradeDefinition, env:
 	var module: Node3D = definition.visual_script.new()
 	view.add_child(module)
 	parent.add_child(view)
-	module.build(id, 1 if UpgradeState.EVOLUTIONS.has(id) else 3, ComicLook.gear(null, UpgradeState.EVOLUTIONS.has(id)))
+	module.build(id, 1, ComicLook.gear(null, UpgradeState.EVOLUTIONS.has(id)))
 	module.set_process(false)
+	# Drones pose above their dock instead of circling out of the picture.
+	for i in module.orbiters.size():
+		module.orbiters[i].position = Vector3(0, 0.34, 0)
+		module.orbiters[i].visible = i == 0
 	var box := AABB()
 	var found := false
 	for node in module.find_children("*", "MeshInstance3D", true, false):

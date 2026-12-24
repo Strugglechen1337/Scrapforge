@@ -250,6 +250,54 @@ def synth_crumble(seed: int) -> list[float]:
     return [math.tanh(s * 1.3) for s in out]
 
 
+def synth_autocannon() -> list[float]:
+    """Heavy bang with a metal clank when the bolt closes."""
+    rng = random.Random(901)
+    out, lp = [], 0.0
+    for i in range(int(SAMPLE_RATE * 0.26)):
+        t = i / SAMPLE_RATE
+        lp = lp * 0.8 + rng.uniform(-1.0, 1.0) * 0.2
+        bang = math.sin(2.0 * math.pi * (58.0 + 170.0 * math.exp(-t * 55.0)) * t) * math.exp(-t * 17.0)
+        crack = lp * 1.5 * math.exp(-t * 30.0)
+        k = t - 0.10
+        clank = (math.sin(2.0 * math.pi * 710.0 * k) + math.sin(2.0 * math.pi * 1130.0 * k)) * math.exp(-k * 60.0) * 0.16 if k > 0.0 else 0.0
+        out.append(math.tanh((bang + crack) * 1.7) + clank)
+    return out
+
+
+def synth_railgun() -> list[float]:
+    """Short electric whine, a crack and a falling ring."""
+    rng = random.Random(902)
+    out, phase, lp = [], 0.0, 0.0
+    for i in range(int(SAMPLE_RATE * 0.62)):
+        t = i / SAMPLE_RATE
+        k = t - 0.07
+        hz = 300.0 + 1500.0 * (t / 0.07) ** 2 if k < 0.0 else 120.0 + 1500.0 * math.exp(-k * 16.0)
+        phase += 2.0 * math.pi * hz / SAMPLE_RATE
+        if k < 0.0:
+            out.append(math.sin(phase) * 0.22 * t / 0.07)
+            continue
+        lp = lp * 0.6 + rng.uniform(-1.0, 1.0) * 0.4
+        crack = lp * math.exp(-k * 38.0) * 1.3
+        thump = math.sin(2.0 * math.pi * (46.0 + 110.0 * math.exp(-k * 40.0)) * k) * math.exp(-k * 10.0)
+        ring = math.sin(phase + 1.2 * math.sin(phase * 0.5)) * math.exp(-k * 8.0) * 0.45
+        out.append(math.tanh((crack + thump + ring) * 1.5))
+    return out
+
+
+def synth_mortar() -> list[float]:
+    """Hollow thump of a wide tube."""
+    rng = random.Random(903)
+    out, lp = [], 0.0
+    for i in range(int(SAMPLE_RATE * 0.36)):
+        t = i / SAMPLE_RATE
+        lp = lp * 0.93 + rng.uniform(-1.0, 1.0) * 0.07
+        thump = math.sin(2.0 * math.pi * (64.0 + 70.0 * math.exp(-t * 26.0)) * t) * math.exp(-t * 11.0)
+        tube = math.sin(2.0 * math.pi * 182.0 * t) * math.exp(-t * 19.0) * 0.45
+        out.append(math.tanh((thump + tube + lp * 2.6 * math.exp(-t * 14.0)) * 1.5))
+    return out
+
+
 def main() -> None:
     write_ogg("minigun_0", synth_minigun(101, 108.0))
     write_ogg("minigun_1", synth_minigun(102, 102.0))
@@ -265,7 +313,10 @@ def main() -> None:
     write_ogg("level_up", synth_level_up())
     write_ogg("crumble_0", synth_crumble(801))
     write_ogg("crumble_1", synth_crumble(802))
-    print("Generated 14 SFX OGG files in", OUT_DIR)
+    write_ogg("autocannon", synth_autocannon())
+    write_ogg("railgun", synth_railgun())
+    write_ogg("mortar", synth_mortar())
+    print("Generated 17 SFX OGG files in", OUT_DIR)
 
 
 if __name__ == "__main__":

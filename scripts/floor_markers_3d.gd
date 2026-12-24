@@ -3,6 +3,7 @@ extends Node3D
 ## Warnings and goals painted with light on the floor: blast circles, ram lanes and the zone.
 ## Red means danger, cyan means reward. Also carries the crate of the current event.
 
+const HAULER_SIZE := 1.05
 const MAX_MARKS := 16
 const DANGER := Color("ff2a2a")
 const CODE := """shader_type spatial;
@@ -36,7 +37,7 @@ void fragment() {
 
 var marks: Array[MeshInstance3D] = []
 var used := 0
-var cargo: Node3D
+var cargo: MeshInstance3D
 
 
 func _ready() -> void:
@@ -56,7 +57,9 @@ func _ready() -> void:
 		mark.scale = Vector3.ONE * 0.001
 		add_child(mark)
 		marks.append(mark)
-	cargo = load("res://assets/third_party/sketchfab/props/crate_scifi.glb").instantiate()
+	cargo = MeshInstance3D.new()
+	cargo.mesh = ComicLook.mesh("cargo")
+	cargo.material_override = ComicLook.shader_material("comic", {"paint": Color("75777a"), "accent": Color("5a4130"), "rust": 0.3, "detail": 1.4})
 	if not OS.has_feature("mobile"):
 		var glow := OmniLight3D.new()
 		glow.light_color = ScrapUI.CYAN
@@ -98,9 +101,16 @@ func update(game) -> void:
 	if events.type == "zone":
 		circle(events.target, RunEvents.ZONE_RADIUS, events.progress, ScrapUI.CYAN)
 		cargo.visible = true
-		cargo.scale = Vector3.ONE * 0.8
+		cargo.scale = Vector3.ONE * 1.5
 		cargo.position = Vector3(events.target.x / 50.0, 0.08, events.target.y / 50.0)
 		cargo.rotation.y = 0.4
+	# Bosses first: their warnings must never be the ones that no longer fit.
+	for bullet in game.bullets:
+		if bullet.get("hostile", false):
+			circle(bullet.pos + bullet.vel * bullet.life, bullet.radius, 1.0 - bullet.life / bullet.flight, DANGER)
+	for enemy in game.enemies:
+		if enemy.kind in CameraFeedback.BOSS_KINDS:
+			_mark_boss(enemy)
 	for enemy in game.enemies:
 		match enemy.kind:
 			EnemyTraits.RAMMER:
@@ -112,9 +122,21 @@ func update(game) -> void:
 			EnemyTraits.HAULER:
 				circle(enemy.pos, 58.0, 0.0, ScrapUI.CYAN)
 				cargo.visible = true
-				cargo.scale = Vector3.ONE * 0.55
-				cargo.position = Vector3(enemy.pos.x / 50.0, 1.30 + sin(game.elapsed * 5.0) * 0.04, enemy.pos.y / 50.0)
+				cargo.scale = Vector3.ONE * HAULER_SIZE
+				# On the deck behind the head.
 				var heading: Vector2 = enemy.get("heading", Vector2.DOWN)
 				cargo.rotation.y = atan2(heading.x, heading.y)
+				cargo.position = Vector3(enemy.pos.x / 50.0, 1.09 * HAULER_SIZE + sin(game.elapsed * 5.0) * 0.02, enemy.pos.y / 50.0) - cargo.basis.z * 0.22
 	for i in range(used, marks.size()):
 		marks[i].visible = false
+
+
+func _mark_boss(boss: Dictionary) -> void:
+	if boss.get("jump_warning", 0.0) > 0.0:
+		circle(boss.jump_target, BossAttacks.JUMP_RADIUS, 1.0 - boss.jump_warning / BossAttacks.JUMP_TIME, DANGER)
+	var done: float = 1.0 - boss.get("act_time", 0.0) / boss.get("act_total", 1.0)
+	match boss.get("act", ""):
+		"rail":
+			lane(boss.pos, boss.heading, BossAttacks.RAIL_LENGTH, BossAttacks.RAIL_WIDTH, done)
+		"aim":
+			lane(boss.pos, boss.heading, BossAttacks.FLAME_LENGTH, 190.0, done)

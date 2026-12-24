@@ -3,8 +3,8 @@ extends Node2D
 signal ui_focus_changed(control: Control)
 signal ui_confirmed(control: Control)
 
-const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone"]
-const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder"]
+const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone", "autocannon", "railgun", "mortar"]
+const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder", "titan_cannon", "gauss", "barrage"]
 const SKIN_IDS = ["standard", "red", "green", "yellow", "blue"]
 const SETTINGS_PATH = "user://settings.cfg"
 const BG = Color("080f1c")
@@ -28,8 +28,15 @@ var player := Vector2.ZERO
 var enemies: Array[Dictionary] = []
 var bullets: Array[Dictionary] = []
 var enemy_shots: Array[Dictionary] = []
+## Burning floor and enemies that join after the current frame, both from bosses.
+var fires: Array[Dictionary] = []
+var reinforcements: Array[Dictionary] = []
+## Which boss comes next; -1 draws one of the arena.
+var next_boss := -1
 var crystals: Array[Vector2] = []
 var crates: Array[Vector2] = []
+## Repair kits on the floor.
+var kits: Array[Vector2] = []
 var next_elite_at := 28.0
 var events := RunEvents.new()
 var elapsed := 0.0
@@ -486,8 +493,11 @@ func start_game() -> void:
 	enemies.clear()
 	bullets.clear()
 	enemy_shots.clear()
+	fires.clear()
+	reinforcements.clear()
 	crystals.clear()
 	crates.clear()
+	kits.clear()
 	next_elite_at = 28.0
 	events = RunEvents.new()
 	elapsed = 0.0
@@ -695,6 +705,7 @@ func _process(delta: float) -> void:
 	RunSimulation.update_enemies(self, delta)
 	WeaponLogic.update_bullets(self, delta)
 	WeaponLogic.update_enemy_shots(self, delta)
+	BossAttacks.update_fires(self, delta)
 	RunSimulation.process_deaths(self)
 	WeaponLogic.update_pickups(self, delta)
 	if autoplay:

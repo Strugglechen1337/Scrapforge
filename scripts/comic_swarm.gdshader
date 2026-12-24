@@ -11,7 +11,7 @@ uniform float glow = 3.0;
 // 0 legs swing sideways (2, 4 or 6 of them), 1 biped, 2 wings
 uniform int gait_mode = 0;
 uniform float gait_speed = 1.6;
-uniform vec3 pivots[8];
+uniform vec3 pivots[10];
 
 varying vec3 local;
 varying vec3 local_n;
@@ -53,10 +53,22 @@ void vertex() {
 				}
 				r = rot_x(-swing * 0.46);
 			}
+		} else if (gait_mode == 4) {
+			// Four jointed legs, always two diagonal ones on the ground.
+			int leg = (part - 1) % 4;
+			float ph = t + ((leg == 0 || leg == 3) ? 0.0 : PI);
+			if (part > 4) {
+				float bend = leg < 2 ? 1.0 : -1.0;
+				mat3 k = rot_x(max(cos(ph), 0.0) * 0.55 * bend);
+				VERTEX = pivot + k * (VERTEX - pivot);
+				NORMAL = k * NORMAL;
+				pivot = pivots[part - 4];
+			}
+			r = rot_x(-sin(ph) * 0.42);
 		} else {
 			r = rot_z(sin(TIME * 62.0 + float(part)) * 0.55 * side);
 		}
-	} else if (gait_mode == 1) {
+	} else if (gait_mode == 1 || gait_mode == 4) {
 		lift.y = abs(sin(t)) * 0.035;
 	} else if (gait_mode == 0) {
 		lift.y = sin(t * 2.0) * 0.012;

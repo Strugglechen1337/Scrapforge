@@ -10,7 +10,8 @@ func run_tests() -> void:
 	for model in EnemySwarm3D.LOOKS:
 		var arrays := ComicLook.mesh(model).surface_get_arrays(0)
 		assert(arrays[Mesh.ARRAY_COLOR].size() > 0 and arrays[Mesh.ARRAY_TEX_UV].size() > 0, "Unpainted model: " + model)
-		assert(arrays[Mesh.ARRAY_INDEX].size() / 3 < 3600, "Too heavy for a swarm: " + model)
+		# There is only ever one hauler on the field.
+		assert(arrays[Mesh.ARRAY_INDEX].size() / 3 < (5200 if model == "hauler" else 3600), "Too heavy for a swarm: " + model)
 	for kind in range(10):
 		assert(kind in EnemySwarm3D.BOSSES or EnemySwarm3D.LOOKS.has(EnemySwarm3D.model_of(kind, 0.9)), "No model for kind %d" % kind)
 	assert(swarm.enemy_scale(0) < swarm.enemy_scale(2) and swarm.enemy_scale(2) < swarm.enemy_scale(1))
