@@ -106,8 +106,8 @@ void fragment() {
 	float cold = step(1.5, inst.x);
 	float struck = inst.x - 2.0 * cold;
 	col = mix(col, vec3(0.16, 0.42, 0.66) * (0.35 + dot(col, vec3(0.55))), cold * 0.85);
-	ALBEDO = mix(col, vec3(1.0, 0.85, 0.7), struck * 0.75);
-	EMISSION = emit * (1.0 - 0.6 * cold) + vec3(0.0, 0.025, 0.05) * cold + vec3(0.75, 0.42, 0.25) * struck;
+	ALBEDO = mix(col, vec3(1.0, 0.85, 0.7), struck * 0.55);
+	EMISSION = emit * (1.0 - 0.6 * cold) + vec3(0.0, 0.025, 0.05) * cold + vec3(0.62, 0.27, 0.11) * struck;
 	// A warm edge lifts them off the ground.
 	float edge = smoothstep(0.50, 0.85, 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0));
 	EMISSION += (elite ? vec3(0.20, 0.07, 0.30) : vec3(0.30, 0.12, 0.05)) * edge * ao * (1.0 - cold);

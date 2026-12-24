@@ -675,7 +675,6 @@ func start_game() -> void:
 	nuke = Nuke.new()
 	report = DamageReport.new()
 	magnets.clear()
-	banner = {}
 	surge = -1
 	next_magnet = WeaponLogic.MAGNET_FIRST
 	white_flash = 0.0
@@ -692,6 +691,7 @@ func start_game() -> void:
 	new_goals.clear()
 	new_ranks = 0
 	elapsed = 0.0
+	RunBanner.opening(self)
 	spawn_clock = 0.85
 	fire_clock = 0.0
 	shot_index = 0

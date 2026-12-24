@@ -7,6 +7,8 @@ const TIME := 2.2
 const RISE := 0.16
 const FALL := 0.35
 const RED := Color("ff5a3c")
+## So many runs explain the controls before the place is enough.
+const LESSONS := 3
 
 var game: Node
 var drawn := false
@@ -14,6 +16,19 @@ var drawn := false
 
 static func say(game, text: String, hint := "", tint := ScrapUI.CYAN, danger := false, time := TIME) -> void:
 	game.banner = {"text": text, "hint": hint, "tint": tint, "danger": danger, "from": game.elapsed, "time": time}
+
+
+## The first words of a run: what to do, and for newcomers how.
+static func opening(game) -> void:
+	var minutes := roundi(game.boss_at / 60.0)
+	if int(game.progress.stats.get("runs_completed", 0)) >= LESSONS:
+		say(game, ArenaCatalog.get_def(game.progress.selected_arena).title, "Der Boss kommt nach %d Minuten" % minutes, Color("ffc873"), false, 2.6)
+		return
+	var guns := "Zielen: rechter Stick" if game.manual_aim else "Waffen feuern von selbst"
+	say(game, "HALTE %d MINUTEN DURCH" % minutes, InputHints.pick(
+		"Laufen: WASD  ·  Schub: UMSCHALT  ·  Waffen feuern von selbst",
+		"Laufen: linker Stick  ·  Schub: [X]  ·  " + guns,
+		"Laufen: links ziehen  ·  Schub: Knopf rechts  ·  Waffen feuern von selbst"), Color("ffc873"), false, 5.0)
 
 
 func _init() -> void:
@@ -37,7 +52,7 @@ func _draw() -> void:
 	var alpha := minf(into, clampf(left / FALL, 0.0, 1.0))
 	var tint: Color = say.tint
 	var mid := Vector2(size.x * 0.5, 214.0)
-	var half := 330.0 * lerpf(0.6, 1.0, into)
+	var half := (330.0 if say.time < 4.0 else 470.0) * lerpf(0.6, 1.0, into)
 	var tall := 40.0 if say.hint.is_empty() else 52.0
 	_strip(mid, half, tall, Color(0.012, 0.016, 0.024, 0.66 * alpha))
 	for y: float in [-tall, tall]:

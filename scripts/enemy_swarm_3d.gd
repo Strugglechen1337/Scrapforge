@@ -249,7 +249,7 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 	if act in ["rail", "aim", "flame"]:
 		hot = 1.0 if act == "flame" else act_done
 	for part: String in parts:
-		parts[part].set_instance_shader_parameter("flash", 0.12 if e.get("flash", 0.0) > 0.0 else 0.0)
+		parts[part].set_instance_shader_parameter("flash", 0.16 * clampf(e.get("shine", 0.0), 0.0, 1.0))
 		parts[part].set_instance_shader_parameter("heat", hot)
 	boss_armor_l.visible = hp_ratio >= 0.70
 	boss_armor_r.visible = hp_ratio >= 0.35
@@ -415,7 +415,7 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		var slot: int = used[model]
 		used[model] = slot + 1
 		mm.set_instance_transform(slot, Transform3D(facing.scaled_local(Vector3.ONE * size), pos))
-		mm.set_instance_custom_data(slot, Color((1.0 if e.get("flash", 0.0) > 0.0 else 0.0) + (2.0 if e.get("chill", 0.0) > 0.0 else 0.0), charge, stride, fmod(gait * 3.71, 1.0) * 0.99 + (2.0 if is_elite else 0.0)))
+		mm.set_instance_custom_data(slot, Color(clampf(e.get("shine", 0.0), 0.0, 1.0) + (2.0 if e.get("chill", 0.0) > 0.0 else 0.0), charge, stride, fmod(gait * 3.71, 1.0) * 0.99 + (2.0 if is_elite else 0.0)))
 		if is_elite and elite_light_used < elite_lights.size():
 			elite_lights[elite_light_used].position = pos + Vector3(0, 1.3 * size, 0)
 			elite_lights[elite_light_used].visible = true

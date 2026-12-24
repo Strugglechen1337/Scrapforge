@@ -88,7 +88,10 @@ func run_tests() -> void:
 	RunSimulation.spawn_boss(game)
 	check(game.banner.text in BossAttacks.NAMES.values() and game.banner.danger, "Der Boss wird mit Namen angesagt")
 	game.start_game()
-	check(game.banner.is_empty() or game.banner.get("from", 0.0) == 0.0, "Ein neuer Einsatz beginnt ohne alte Ansage")
+	check(game.banner.from == 0.0 and game.banner.hint.contains("Laufen"), "Der erste Einsatz erklärt die Steuerung")
+	game.progress.stats["runs_completed"] = RunBanner.LESSONS
+	game.start_game()
+	check(game.banner.text == ArenaCatalog.get_def(game.progress.selected_arena).title, "Später genügt der Ort")
 
 	# Hints follow what the player holds.
 	game.progress.selected_chassis = "striker"

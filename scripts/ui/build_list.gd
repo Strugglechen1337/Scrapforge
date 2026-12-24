@@ -15,13 +15,18 @@ static func grid(game, levels: Dictionary, columns: int, wide: float, plan: bool
 	for row: Array in game.report.rows(game):
 		shares[row[0]] = row[3]
 	var ids: Array = (game.EVO_IDS + game.IDS + PilotCatalog.GEAR).filter(func(id): return int(levels.get(id, 0)) > 0)
+	if not plan:
+		# What went down with an earlier mech did its share too.
+		for id: String in shares:
+			if id not in ids and game.definitions.has(id):
+				ids.append(id)
 	# The weapons that did the most come first.
 	var order := {}
 	for i in ids.size():
 		order[ids[i]] = float(shares.get(ids[i], 0.0)) * 1000.0 - i
 	ids.sort_custom(func(a, b): return order[a] > order[b])
 	for id: String in ids:
-		out.add_child(card(game, id, int(levels[id]), wide, plan, shares.get(id, 0.0)))
+		out.add_child(card(game, id, int(levels.get(id, 0)), wide, plan, shares.get(id, 0.0)))
 	return out
 
 
@@ -55,7 +60,7 @@ static func card(game, id: String, level: int, wide: float, plan: bool, share: f
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	top.add_child(title)
-	top.add_child(GameMenus.heading("EVO" if evolved else ("MAX" if level >= 5 else "LVL %d" % level), 15, accent.lightened(0.25), HORIZONTAL_ALIGNMENT_RIGHT))
+	top.add_child(GameMenus.heading("VERLOREN" if level <= 0 else ("EVO" if evolved else ("MAX" if level >= 5 else "LVL %d" % level)), 15, accent.lightened(0.25), HORIZONTAL_ALIGNMENT_RIGHT))
 	if plan:
 		words.add_child(_next(game, id, level, evolved))
 	elif share > 0.0:

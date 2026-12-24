@@ -18,6 +18,9 @@ const TIDY_EVERY := 1.0
 const TIDY_AGE := 6.0
 const TIDY_CELL := 78.0
 const TIDY_MIN := 3
+## With this much on the floor it gathers from further away, two pieces are enough.
+const TIDY_CROWD := 110
+const TIDY_WIDE := 1.7
 ## How fast a magnet pulls, per second and unit of distance.
 const CALL_SPEED := 620.0
 
@@ -102,17 +105,19 @@ func call_in() -> void:
 ## Turns what lies close together for a while into one piece of the same worth.
 func tidy(player: Vector2, pull_range: float) -> void:
 	var cells := {}
+	var crowd := pos.size() > TIDY_CROWD
+	var wide := TIDY_CELL * (TIDY_WIDE if crowd else 1.0)
 	for i in pos.size():
 		if age[i] < TIDY_AGE or called[i] or kind[i] == RING or player.distance_to(pos[i]) < pull_range * 1.3:
 			continue
-		var cell := Vector2i((pos[i] / TIDY_CELL).floor())
+		var cell := Vector2i((pos[i] / wide).floor())
 		if not cells.has(cell):
 			cells[cell] = PackedInt32Array()
 		cells[cell].append(i)
 	var gone := PackedInt32Array()
 	for cell: Vector2i in cells:
 		var group: PackedInt32Array = cells[cell]
-		if group.size() < TIDY_MIN:
+		if group.size() < (2 if crowd else TIDY_MIN):
 			continue
 		var value := 0
 		var middle := Vector2.ZERO

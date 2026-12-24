@@ -19,6 +19,9 @@ const SURGE_PUSH := 2.7
 const SURGE_WIDTH := 0.55
 const LULL_TIME := 7.0
 const LULL := 0.35
+## Seconds a hit takes to fade, and how far below zero it runs before the next one shows.
+const SHINE_TIME := 0.12
+const SHINE_REST := -0.8
 const BOSS_SWARM := 0.5
 ## A boss flattens houses within this distance.
 const BOSS_REACH := 60.0
@@ -214,6 +217,9 @@ static func update_enemies(game, delta: float) -> void:
 		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta)
 		var diff: Vector2 = game.player - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
+		# A hit lights up and fades. Steady fire blinks instead of bleaching the target.
+		var shine: float = enemy.get("shine", SHINE_REST) - delta / SHINE_TIME
+		enemy["shine"] = (1.0 if enemy.flash > 0.0 else SHINE_REST) if shine <= SHINE_REST else shine
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
