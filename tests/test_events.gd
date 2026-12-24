@@ -46,7 +46,7 @@ func run_tests() -> void:
 
 	# The tables know every kind.
 	for kind in range(10):
-		check(SwarmPhysics.KNOCK_SCALE.size() > kind and SwarmPhysics.BODY_RADIUS.size() > kind and EnemySwarm3D.SIZES.size() > kind and EnemySwarm3D.TYPE_SCALE.size() > kind, "Gegnerart %d ist vollständig" % kind)
+		check(SwarmPhysics.KNOCK_SCALE.size() > kind and SwarmPhysics.BODY_RADIUS.size() > kind and EnemySwarm3D.SIZES.size() > kind and EnemySwarm3D.MODEL.size() > kind, "Gegnerart %d ist vollständig" % kind)
 
 	# Rammer: announces the lane, hits whoever stays, misses whoever steps aside.
 	setup(game)

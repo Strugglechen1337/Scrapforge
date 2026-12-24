@@ -85,6 +85,7 @@ var move_dir := Vector2.ZERO
 var facing := Vector2.DOWN
 var dash := PlayerDash.new()
 var swarm_physics := SwarmPhysics.new()
+var city := CityBlocks.new()
 var pickup_combo := 0
 var pickup_combo_until := 0.0
 var particles: Array[Dictionary] = []
@@ -507,6 +508,9 @@ func start_game() -> void:
 	facing = Vector2.DOWN
 	dash = PlayerDash.new()
 	swarm_physics = SwarmPhysics.new()
+	city = CityBlocks.new()
+	if ArenaCatalog.has_city(progress.selected_arena):
+		city.build(4711 if autoplay else randi())
 	pickup_combo = 0
 	pickup_combo_until = 0.0
 	particles.clear()
@@ -680,8 +684,9 @@ func _process(delta: float) -> void:
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
 	else:
 		dash.step(delta)
-		player += move_dir * (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * delta
+		player += move_dir * (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * city.drag(delta) * delta
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
+	city.trample(self, player, CityBlocks.MECH_REACH, true)
 	RunSimulation.spawn_waves(self, delta)
 	if not autoplay:
 		events.update(self, delta)

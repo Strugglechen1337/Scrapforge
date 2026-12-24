@@ -1,20 +1,20 @@
 # Scrapforge v0.2
 
-Ein modularer Roguelike-Survivor: Der Mech bewegt sich durch eine Arena, feuert automatisch und sammelt Schrott für Aufstiege und Beutekisten. Wähle Waffen- und Support-Module, schalte **Waffen-Evolutionen** (wie Schwarm-Werfer, Vulcan, Prisma-Laser, Inferno, Singularität, Bastion-Schild oder Drohnen-Schwarm) frei und stelle dich Elitegegnern sowie dem Boss nach fünf Minuten Einsatzzeit.
+Ein modularer Roguelike-Survivor: Der Mech stampft durch eine Ruinenstadt, reißt die letzten Häuser ein, feuert automatisch und sammelt Schrott für Aufstiege und Beutekisten. Wähle Waffen- und Support-Module, schalte **Waffen-Evolutionen** (wie Schwarm-Werfer, Vulcan, Prisma-Laser, Inferno, Singularität, Bastion-Schild oder Drohnen-Schwarm) frei und stelle dich Elitegegnern sowie dem Boss nach fünf Minuten Einsatzzeit.
 
-Im Hangar stehen fünf Lackierungen, **dauerhafte Hangar-Upgrades** (Hüllen-Panzerung, Waffen-Kalibrierung, Servomotoren, Schrott-Recycler, Magnetfeld-Kern), Ziele & Freischaltungen sowie die **zweite Arena (Verladehof)** mit Nachtregen und dem Belagerungs-Koloss zur Auswahl. Das Ergebnis zeigt Statistiken und den fertigen Mech; ein Screenshot lässt sich im Godot-Benutzerordner speichern. Im Einstellungsmenü werden Grafikqualität, Lautstärke für Master, Musik und Effekte, Bildschirmwackeln und Vollbild gespeichert.
+Im Hangar stehen fünf Lackierungen, **dauerhafte Hangar-Upgrades** (Hüllen-Panzerung, Waffen-Kalibrierung, Servomotoren, Schrott-Recycler, Magnetfeld-Kern), Ziele & Freischaltungen sowie drei Arenen zur Auswahl: **Ruinenstadt**, Schrott-Halle und der freischaltbare **Verladehof** mit Nachtregen und dem Titan-Goliath. Das Ergebnis zeigt Statistiken und den fertigen Mech; ein Screenshot lässt sich im Godot-Benutzerordner speichern. Im Einstellungsmenü werden Grafikqualität, Lautstärke für Master, Musik und Effekte, Bildschirmwackeln und Vollbild gespeichert.
 
-Die Arena zeigt den Colossus Walker 2 mit modularen Waffen, Spinnengegnern, Sturm-Drohnen und Bossen. Die Blender-Aufbereitung ist unter [tools/blender/](tools/blender/README.md) beschrieben. Angaben zu verwendeten Fremdassets und ihren Lizenzen stehen in [CREDITS.md](CREDITS.md).
+Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichneten Comic-Look. Sie entstehen per Skript in Blender, siehe [tools/blender/](tools/blender/README.md). Angaben zu verwendeten Fremdassets und ihren Lizenzen stehen in [CREDITS.md](CREDITS.md).
 
 ## Screenshots
 
-| Schwarm (Schrott-Halle) | Boss: Spinnen-Mech |
+| Schwarm in der Ruinenstadt | Boss: Apocalypse |
 |---|---|
-| ![Der Mech im Spinnenschwarm](docs/screenshots/schwarm.jpg) | ![Kampf gegen den Spinnen-Mech](docs/screenshots/boss.jpg) |
-| **Hangar & Dauerhafte Upgrades** | **Einsatzbericht** |
-| ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Roboters](docs/screenshots/ergebnis.jpg) |
-| **Verladehof (Zweite Arena)** | |
-| ![Verladehof mit Regen und neuen Gegnern](docs/screenshots/verladehof.jpg) | |
+| ![Der Mech im Maschinenschwarm zwischen Hausruinen](docs/screenshots/schwarm.jpg) | ![Kampf gegen den Boss Apocalypse](docs/screenshots/boss.jpg) |
+| **Der Mech reißt Häuser ein** | **Verladehof** |
+| ![Der Mech bricht durch ein Haus](docs/screenshots/einsturz.jpg) | ![Verladehof bei Nacht](docs/screenshots/verladehof.jpg) |
+| **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
+| ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
 
 ## Steuerung
 

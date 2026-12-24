@@ -76,5 +76,19 @@ func run_tests() -> void:
 	assert(fb_loaded.selected_arena == "rainyard")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fb_path))
 
+	# A save from before the ruined city opens there once.
+	var old := ConfigFile.new()
+	old.set_value("progress", "arena", "foundry")
+	old.save(fb_path)
+	var migrated := ProgressState.new()
+	migrated.load_from(fb_path)
+	assert(migrated.selected_arena == "ruins")
+	migrated.selected_arena = "foundry"
+	migrated.save(fb_path)
+	migrated = ProgressState.new()
+	migrated.load_from(fb_path)
+	assert(migrated.selected_arena == "foundry")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fb_path))
+
 	print("Fortschritts- und Hangar-Upgrade-Tests bestanden")
 	quit()

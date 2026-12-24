@@ -200,7 +200,7 @@ static func show_hangar(game) -> void:
 		var adef: Dictionary = ArenaCatalog.get_def(aid)
 		var unlocked_a: bool = game.progress.is_arena_unlocked(aid)
 		var is_sel_a: bool = (game.progress.selected_arena == aid)
-		var a_txt: String = adef["title"] if unlocked_a else (adef["title"])
+		var a_txt: String = adef["short"]
 		var ab := button(game, a_txt, func():
 			if unlocked_a:
 				game.progress.selected_arena = aid

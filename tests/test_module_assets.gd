@@ -4,12 +4,14 @@ func _initialize() -> void:
 	call_deferred("run_tests")
 
 func run_tests() -> void:
-	for id in ["minigun", "laser", "turret", "rocket", "drone", "shield"]:
+	for id in ["drone", "shield", "saw", "radar", "sensor", "thruster"]:
 		var scene := load("res://assets/third_party/sketchfab/modules/" + id + ".glb") as PackedScene
 		assert(scene != null, "Missing module " + id)
 		var instance := scene.instantiate()
 		assert(instance != null)
 		instance.free()
+	for model in ["gatling_body", "gatling_barrels", "missile_pod", "laser", "flamer", "tesla", "flak"]:
+		assert(ComicLook.mesh(model) != null, "Missing weapon " + model)
 	var robot := Robot3D.new()
 	root.add_child(robot)
 	robot.state = UpgradeState.new()
@@ -41,7 +43,7 @@ func run_tests() -> void:
 	for id in all_ids:
 		var m: Node3D = mod_script.new()
 		root.add_child(m)
-		m.build(id, 5, robot.metal, robot.dark, robot.glow, robot.accent)
+		m.build(id, 5, robot.gear)
 		_assert_no_primitives(m, id)
 		m.free()
 	robot.free()

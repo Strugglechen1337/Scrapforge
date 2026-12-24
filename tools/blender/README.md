@@ -1,3 +1,15 @@
+# Comic-Modelle (Mechs, Waffen, Gegner, Bosse, Stadt, Hangar)
+
+Alle Modelle unter `assets/comic/` entstehen aus Code, ohne Fremdassets:
+
+```powershell
+& 'D:/DevCache/blender/blender-5.2.3-windows-x64/blender.exe' -b --factory-startup -P tools/blender/concept/build.py -- swarm bosses mechs weapons city hangar noise
+```
+
+Einzelne Gruppen reichen. `kit.py` erklärt die Vertexdaten, die die Shader
+erwarten. Neue GLBs brauchen in ihrer `.import`-Datei `meshes/generate_lods=false`,
+sonst zerlegt Godot die harten Kanten.
+
 # Colossus preprocessing
 
 The source is the externally downloaded, extracted Sketchfab model; do not put

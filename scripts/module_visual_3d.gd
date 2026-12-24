@@ -5,14 +5,13 @@ const SAW_HEIGHT := 1.02
 const SAW_ORBIT_SPEED := 1.8
 const SAW_SPIN_SPEED := 14.0
 
-static var plates_normal: Texture2D
-static var plates_roughness: Texture2D
-
 var animated: Array[Node3D] = []
 var blades: Array[Node3D] = []
 var orbiters: Array[Node3D] = []
 var time := 0.0
 var mat_map: Dictionary = {}
+## Weapons grow a little with every level.
+var grown := 1.0
 var blade_radius := SAW_RADIUS
 var blade_orbit_speed := SAW_ORBIT_SPEED
 var module_id := ""
@@ -25,24 +24,17 @@ var spin_rate := 0.0
 var glow_level := 0.0
 var move_intensity := 0.0
 var saw_active_t := 0.0
-var glow_mat_ref: StandardMaterial3D
 
-func _ensure_pbr_textures() -> void:
-	if plates_normal == null:
-		plates_normal = load("res://assets/third_party/ambientcg/MetalPlates001/MetalPlates001_1K-JPG_NormalGL.jpg")
-	if plates_roughness == null:
-		plates_roughness = load("res://assets/third_party/ambientcg/MetalPlates001/MetalPlates001_1K-JPG_Roughness.jpg")
-
-func _pbr_variant(base: Material, metallic_val: float, rough_val: float) -> StandardMaterial3D:
-	_ensure_pbr_textures()
-	var mat := (base.duplicate() if base is StandardMaterial3D else StandardMaterial3D.new()) as StandardMaterial3D
-	mat.metallic = metallic_val
-	mat.roughness = rough_val
-	mat.normal_enabled = true
-	mat.normal_texture = plates_normal
-	mat.normal_scale = 0.65
-	mat.roughness_texture = plates_roughness
-	return mat
+## Part in the comic style from tools/blender/concept.
+func add_comic(asset: String, node_name: String, size := 1.0, offset := Vector3.ZERO) -> Node3D:
+	var model := MeshInstance3D.new()
+	model.name = "asset_" + node_name
+	model.mesh = ComicLook.mesh(asset)
+	model.material_override = mat_map["comic"]
+	model.position = offset
+	model.scale = Vector3.ONE * size
+	add_child(model)
+	return model
 
 func add_model(id: String, size := 1.0, offset := Vector3.ZERO, rot_deg := Vector3.ZERO, node_name := "") -> Node3D:
 	var packed := load("res://assets/models/modules/" + id + ".glb") as PackedScene
@@ -85,13 +77,7 @@ func add_sketchfab(id: String, size: float, offset := Vector3.ZERO) -> Node3D:
 func tint_asset(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh_node := node as MeshInstance3D
-		for surface in range(mesh_node.mesh.get_surface_count()):
-			var original := mesh_node.get_active_material(surface) as StandardMaterial3D
-			if original:
-				var material := original.duplicate() as StandardMaterial3D
-				material.albedo_color *= Color(0.82, 0.79, 0.74)
-				material.roughness = maxf(material.roughness, 0.58)
-				mesh_node.set_surface_override_material(surface, material)
+		mesh_node.material_override = mat_map["mat_metal" if module_id in ["drone", "hive_drone"] else "steel"]
 		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for child in node.get_children():
 		tint_asset(child)
@@ -126,7 +112,8 @@ func exhaust(pos: Vector3, is_cyan: bool) -> void:
 	add_child(flame)
 	exhaust_nodes.append(flame)
 
-func build(id: String, level: int, metal: Material, dark: Material, glow: Material, accent: Material = null) -> void:
+## `gear` is a material set from ComicLook.gear().
+func build(id: String, level: int, gear: Dictionary) -> void:
 	module_id = id
 	animated.clear()
 	blades.clear()
@@ -135,27 +122,8 @@ func build(id: String, level: int, metal: Material, dark: Material, glow: Materi
 	exhaust_nodes.clear()
 	primary_part = null
 	muzzle_marker = null
-	glow_mat_ref = glow as StandardMaterial3D
-	if accent == null:
-		accent = metal
-	var cyan := StandardMaterial3D.new()
-	cyan.albedo_color = Color("087b83")
-	cyan.emission_enabled = true
-	cyan.emission = Color("15cbd4")
-	cyan.emission_energy_multiplier = 1.2
-	var sensor_red := StandardMaterial3D.new()
-	sensor_red.albedo_color = Color("d50913")
-	sensor_red.emission_enabled = true
-	sensor_red.emission = Color("ff1020")
-	sensor_red.emission_energy_multiplier = 1.6
-	mat_map = {
-		"mat_metal": _pbr_variant(metal, 0.35, 0.62),
-		"mat_dark": _pbr_variant(dark, 0.72, 0.44),
-		"mat_accent": _pbr_variant(accent, 0.25, 0.58),
-		"mat_glow": glow,
-		"mat_cyan": cyan,
-		"mat_red": sensor_red,
-	}
+	mat_map = gear
+	grown = 0.94 + 0.05 * (level - 1)
 	var evo_base := {
 		"vulcan": "minigun",
 		"prism_laser": "laser",
@@ -164,69 +132,43 @@ func build(id: String, level: int, metal: Material, dark: Material, glow: Materi
 		"bastion": "turret",
 		"hive_drone": "drone",
 	}
-	var is_evo := id in evo_base or id in ["swarm", "shredder"]
 	if id in evo_base:
 		id = evo_base[id]
 		level = 5
-	if is_evo:
-		var evo_glow := StandardMaterial3D.new()
-		evo_glow.albedo_color = Color("c65cff")
-		evo_glow.emission_enabled = true
-		evo_glow.emission = Color("c65cff")
-		evo_glow.emission_energy_multiplier = 2.2
-		mat_map["mat_glow"] = evo_glow
+		grown = 1.18
 	match id:
 		"laser":
-			primary_part = add_sketchfab("laser", 1.0)
-			add_model("mount_bracket", 0.85, Vector3(0, 0, 0.08))
-			for i in range(maxi(0, level - 1)):
-				add_model("laser_coil", 0.85, Vector3(0, 0.02, -0.05 - i * 0.12), Vector3.ZERO, "coil_" + str(i))
+			primary_part = add_comic("laser", id, grown)
+			if level >= 3:
+				add_comic("laser", "aux", 0.6, Vector3(0.13, -0.10, 0.03))
+			if level >= 5:
+				add_comic("laser", "aux_2", 0.6, Vector3(-0.13, -0.10, 0.03))
 		"minigun":
-			primary_part = add_sketchfab("minigun", 1.05)
-			barrel_parts.append(primary_part)
-			add_model("mount_bracket", 0.85, Vector3(0, 0, 0.08))
-			if level >= 2:
-				add_model("armor_plate", 0.7, Vector3(0, 0.16, -0.04), Vector3(90, 0, 0), "shield_top")
+			primary_part = add_comic("gatling_body", id, grown)
+			barrel_parts.append(add_comic("gatling_barrels", "barrels", grown))
 			if level >= 3:
-				add_model("gun_drum", 0.95, Vector3.ZERO, Vector3.ZERO, "drum_1")
-			if level >= 4:
-				barrel_parts.append(add_sketchfab("minigun", 0.65, Vector3(0.16, -0.18, 0)))
+				add_comic("gatling_body", "body_2", 0.72, Vector3(0.18, 0.05, 0.03))
+				barrel_parts.append(add_comic("gatling_barrels", "barrels_2", 0.72, Vector3(0.18, 0.05, 0.03)))
 			if level >= 5:
-				add_model("gun_drum", 0.95, Vector3(0.32, -0.18, 0), Vector3(0, 180, 0), "drum_2")
+				add_comic("gatling_body", "body_3", 0.72, Vector3(-0.18, 0.05, 0.03))
+				barrel_parts.append(add_comic("gatling_barrels", "barrels_3", 0.72, Vector3(-0.18, 0.05, 0.03)))
 		"rocket":
-			primary_part = add_sketchfab("rocket", 0.90 + 0.08 * (level - 1))
+			primary_part = add_comic("missile_pod", id, grown)
 		"swarm":
-			primary_part = add_sketchfab("rocket", 0.8)
-			add_model("swarm_pod", 0.65, Vector3(0, 0.02, -0.14), Vector3.ZERO, "pod")
+			primary_part = add_comic("missile_pod", id, 1.12)
 		"flamethrower":
-			primary_part = add_sketchfab("flamethrower", 1.0)
-			add_model("mount_bracket", 0.85, Vector3(0, 0, 0.08))
-			add_model("flamethrower_tank", 0.95, Vector3(-0.19, -0.02, 0.02), Vector3.ZERO, "tank_1")
-			if level >= 2:
-				add_model("laser_coil", 0.85, Vector3(0, 0.04, -0.25), Vector3.ZERO, "shroud")
+			primary_part = add_comic("flamer", id, grown)
 			if level >= 3:
-				add_model("flamethrower_tank", 0.95, Vector3(0.19, -0.02, 0.02), Vector3.ZERO, "tank_2")
-			if level >= 4:
-				add_model("armor_plate", 0.75, Vector3(0, 0.16, -0.02), Vector3(90, 0, 0), "heat_shield")
+				add_comic("flamer", "aux", 0.66, Vector3(0.15, -0.06, 0.03))
 			if level >= 5:
-				var aux := add_sketchfab("flamethrower", 0.72, Vector3(0.14, -0.14, -0.05))
-				aux.name = "flamer_aux"
-			exhaust(Vector3(0, 0, -0.82), false)
+				add_comic("flamer", "aux_2", 0.66, Vector3(-0.15, -0.06, 0.03))
+			exhaust(Vector3(0, 0.02, -0.56), false)
 		"plasma":
-			primary_part = add_model("plasma", 1.0)
-			add_model("mount_bracket", 0.85, Vector3(0, 0, 0.08))
-			for i in range(maxi(0, level - 1)):
-				add_model("plasma_coil", 0.95, Vector3(0, 0, -0.22 - i * 0.14), Vector3.ZERO, "coil_" + str(i))
+			primary_part = add_comic("tesla", id, grown)
 		"turret":
-			primary_part = add_sketchfab("turret", 0.85 + 0.04 * (level - 1))
-			if level >= 2:
-				add_model("gun_drum", 0.75, Vector3(0, 0.06, 0.05), Vector3.ZERO, "feed")
-			if level >= 3:
-				add_model("armor_plate", 0.7, Vector3(-0.22, 0.08, -0.04), Vector3(0, 90, 0), "cheek_l")
+			primary_part = add_comic("flak", id, grown)
 			if level >= 4:
-				add_model("armor_plate", 0.7, Vector3(0.22, 0.08, -0.04), Vector3(0, -90, 0), "cheek_r")
-			if level >= 5:
-				add_sketchfab("turret", 0.55, Vector3(0.22, 0.12, -0.02))
+				add_comic("flak", "aux", 0.6, Vector3(0.0, 0.20, 0.06))
 		"sensor":
 			add_sketchfab("sensor", 1.0)
 			if level >= 2:
@@ -303,13 +245,13 @@ func build(id: String, level: int, metal: Material, dark: Material, glow: Materi
 				var pylon := add_model("shield_pylon", 0.9, Vector3(cos(a) * 0.36, sin(a) * 0.36, -0.30), Vector3(0, 0, rad_to_deg(a) - 90), "pylon_" + str(i))
 				pylon.name = "pylon_" + str(i)
 	var muzzle_offsets := {
-		"minigun": Vector3(0.0, 0.0, -0.53),
-		"rocket": Vector3(0.0, 0.06, -0.32),
-		"swarm": Vector3(0.0, 0.06, -0.32),
-		"turret": Vector3(0.0, 0.10, -0.26),
-		"flamethrower": Vector3(0.0, 0.0, -0.44),
-		"laser": Vector3(0.0, 0.0, -0.51),
-		"plasma": Vector3(0.0, 0.0, -0.56),
+		"minigun": Vector3(0.0, 0.0, -0.58),
+		"rocket": Vector3(0.0, 0.03, -0.30),
+		"swarm": Vector3(0.0, 0.03, -0.30),
+		"turret": Vector3(0.0, 0.10, -0.48),
+		"flamethrower": Vector3(0.0, 0.02, -0.55),
+		"laser": Vector3(0.0, -0.02, -0.60),
+		"plasma": Vector3(0.0, 0.0, -0.55),
 		"drone": Vector3(0.0, 0.14, -0.25),
 	}
 	var base_key: String = evo_base.get(id, id)
@@ -355,7 +297,7 @@ func _process(delta: float) -> void:
 			"laser", "prism_laser":
 				primary_part.position.z = fire_recoil * 0.09
 				var pulse := 1.0 + glow_level * 0.06
-				primary_part.scale = Vector3.ONE * pulse
+				primary_part.scale = Vector3.ONE * pulse * grown
 			"plasma", "singularity":
 				primary_part.position.z = fire_recoil * 0.10
 	for ex in exhaust_nodes:

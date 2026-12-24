@@ -1,6 +1,7 @@
-# Scrapforge – Fahrplan zum realistischen Look
+# Scrapforge – Fahrplan
 
-Ziel: Das Spiel sieht modern und realistisch aus und fühlt sich wuchtig an.
+Ziel: Das Spiel sieht aus wie eine gezeichnete Graphic Novel und fühlt sich
+wuchtig an.
 Hauptplattform ist der PC (Windows/Linux, Forward+). Android muss weiter
 starten und laufen, bekommt aber keine neuen Grafikeffekte.
 
@@ -9,8 +10,8 @@ alle Phasen verbindlich.
 
 ## Zielbild
 
-- **Optik:** realistisches PBR, Schrott-Industriehalle bei Nacht, düster und
-  dreckig, Orange und Cyan als Akzente. Stimmungsreferenz für Kamera,
+- **Optik:** Comic-Look mit Tuschekonturen, zerstörbare Ruinenstadt, staubig und
+  rostig, Orange und Cyan als Akzente (seit Phase 17). Stimmungsreferenz für Kamera,
   Lesbarkeit und Effektdichte: *The Riftbreaker*.
 - **Mechanik:** klassische Survivors-Formel, wie sie aktuell *Warhammer
   Survivors* umsetzt.
@@ -25,7 +26,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 
 1. **Sichtbar modularer Mech.** Jedes Bauteil sitzt am Modell, der Build ist am
    Mech ablesbar, der Abschluss ist ein Screenshot im Ergebnisbildschirm.
-2. **Realistische 3D-Grafik** statt Pixel-Look.
+2. **Gezeichneter 3D-Look** und eine Stadt, die unter dem Mech zerbricht.
 
 ## Arbeitsweise
 
@@ -70,6 +71,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 14 | Optik und Oberfläche: Kanten, Material, Boden, Hangar, UI | umgesetzt, Abnahme offen |
 | 15 | Balance: echte Kartenwerte, Bauteile, Schwierigkeitskurve | umgesetzt, Abnahme offen |
 | 16 | Ereignisse und neue Gegner: Sprengläufer, Rammer, Schildträger | umgesetzt, Abnahme offen |
+| 17 | Ruinenstadt im Comic-Look, zerstörbare Häuser, neue Modelle | umgesetzt, Abnahme offen |
 
 ---
 
@@ -342,6 +344,30 @@ Problem: Jede Runde lief gleich ab. Die Gegner wurden mehr, dann kam der Boss.
 
 Richtwert aus simulierten Runden ohne Hangar-Käufe: Gezieltes Bauen gewinnt
 weiterhin knapp die Hälfte (13 von 28).
+
+## Phase 17 – Ruinenstadt im Comic-Look
+
+Neue Stilvorgabe nach fünf Konzeptbildern: gezeichneter Look statt PBR, eine
+zerstörbare Stadt statt der Halle. Ältere Phasen, die vom realistischen Stil
+sprechen, sind damit überholt.
+
+1. `scripts/city_blocks.gd`: Straßenraster mit Häusern und Autos, bei jedem Lauf
+   anders. Der Mech walzt sie nieder (zwei Kristalle, Schaden an Gegnern daneben,
+   kurz langsamer). Bosse und stürmende Rammer auch, der Schwarm läuft herum.
+2. `scripts/city_ruins_3d.gd` und `scripts/ruin.gdshader`: Einsturz in Brocken,
+   Staub, liegen bleibender Schutt, Hochhausruinen am Rand.
+3. `tools/blender/concept/`: alle Mechs, Waffen, Gegner, Bosse, Häuser und der
+   Hangar als eigene Modelle ohne Fremdassets und ohne Texturen.
+4. `scripts/comic*.gdshader`, `scripts/ink_outline.gdshader`: Tarnung, Rost, harte
+   Lichtstufen, Tuschekonturen.
+5. Spielstände von vorher starten einmalig in der Ruinenstadt. Halle und
+   Verladehof bleiben wählbar.
+
+Messwerte (GTX 1060, „Hoch“): im Schnitt 143 FPS, 1 % Low 66, längster Frame
+16,7 ms. Bot-Runden ohne Hangar-Käufe: 9 von 14 gewonnen.
+
+Offen: weitere Bosse und Waffen aus den Konzeptbildern (Iron Swarm, Hellbringer,
+Void Reaper; Autocannon, Railgun, Mortar).
 
 ## Phase 9 – Inhalt und Tiefe
 

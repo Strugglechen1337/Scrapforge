@@ -13,7 +13,7 @@ func run_tests() -> void:
 	assert(is_equal_approx(ChassisCatalog.base_speed("vanguard"), 225.0))
 
 	# 9d: Arena catalog and new enemy kind 4
-	assert(ArenaCatalog.ARENA_IDS.size() == 2)
+	assert(ArenaCatalog.ARENA_IDS.size() == 3)
 	assert(not ArenaCatalog.has_rain("foundry"))
 	assert(ArenaCatalog.has_rain("rainyard"))
 	var drone := RunSimulation.make_enemy(4, Vector2(100, 0))
@@ -63,7 +63,7 @@ func run_tests() -> void:
 	scene.show_hangar()
 	var c_btns: Array = scene.panel.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("chassis_id"))
 	var a_btns: Array = scene.panel.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("arena_id"))
-	assert(c_btns.size() == 3 and c_btns[0].get_meta("chassis_id") == "colossus" and a_btns.size() == 2)
+	assert(c_btns.size() == 3 and c_btns[0].get_meta("chassis_id") == "colossus" and a_btns.size() == 3)
 	scene.show_unlocks()
 	var g_rows: Array = scene.panel.find_children("*", "PanelContainer", true, false).filter(func(n): return n.has_meta("unlock_goal_id"))
 	assert(g_rows.size() == UnlockCatalog.GOAL_IDS.size())

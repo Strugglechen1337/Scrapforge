@@ -39,22 +39,10 @@ static func _studio() -> Environment:
 	env.sky = sky
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.45
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	return env
-
-
-static func _material(color: Color, metallic: float, roughness: float, emission := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.metallic = metallic
-	m.roughness = roughness
-	if emission > 0.0:
-		m.emission_enabled = true
-		m.emission = color
-		m.emission_energy_multiplier = emission
-	return m
 
 
 static func _build(parent: Node, id: String, definition: UpgradeDefinition, env: Environment) -> void:
@@ -69,7 +57,7 @@ static func _build(parent: Node, id: String, definition: UpgradeDefinition, env:
 	var world := WorldEnvironment.new()
 	world.environment = env
 	view.add_child(world)
-	for entry in [[Vector3(-42, -38, 0), Color("fff1e0"), 2.6], [Vector3(-12, 150, 0), Color("9fd0ff"), 2.4]]:
+	for entry in [[Vector3(-42, -38, 0), Color("fff1e0"), 1.5], [Vector3(-12, 150, 0), Color("9fd0ff"), 1.0]]:
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = entry[0]
 		sun.light_color = entry[1]
@@ -78,7 +66,7 @@ static func _build(parent: Node, id: String, definition: UpgradeDefinition, env:
 	var module: Node3D = definition.visual_script.new()
 	view.add_child(module)
 	parent.add_child(view)
-	module.build(id, 1 if UpgradeState.EVOLUTIONS.has(id) else 3, _material(Color("8d8a84"), 0.2, 0.55), _material(Color("222b35"), 0.7, 0.42), _material(Color("ff620d"), 0.0, 0.5, 1.6), _material(Color("e97220"), 0.1, 0.55))
+	module.build(id, 1 if UpgradeState.EVOLUTIONS.has(id) else 3, ComicLook.gear(null, UpgradeState.EVOLUTIONS.has(id)))
 	module.set_process(false)
 	var box := AABB()
 	var found := false

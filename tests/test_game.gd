@@ -18,16 +18,10 @@ func run_tests() -> void:
 	game.start_game()
 	assert(game.state.level("minigun") == 1 and game.state.level("laser") == 0)
 
-	# Test enemy sizes and types (45% swarm, 80% brute, 60% ranged, boss > 200%)
+	# Small runners, mid-size gunners, big walkers; bosses tower over everything.
 	var swarm: EnemySwarm3D = game.world_3d.swarm
-	assert(is_equal_approx(swarm.enemy_scale(0), 0.45))
-	assert(is_equal_approx(swarm.enemy_scale(1), 0.80))
-	assert(is_equal_approx(swarm.enemy_scale(2), 0.60))
-	assert(swarm.enemy_scale(3) >= 2.0)
 	assert(swarm.enemy_scale(0) < swarm.enemy_scale(2) and swarm.enemy_scale(2) < swarm.enemy_scale(1))
-	assert(swarm.body_dimensions(0).x < swarm.body_dimensions(2).x and swarm.body_dimensions(2).x < swarm.body_dimensions(1).x)
-	assert(swarm.leg_count(0) == 8 and swarm.leg_count(1) == 6 and swarm.leg_count(2) == 8)
-	assert(not swarm.has_turret(0) and not swarm.has_turret(1) and swarm.has_turret(2) and swarm.has_turret(3))
+	assert(EnemySwarm3D.BOSS_SIZE > swarm.enemy_scale(1))
 
 	for kind in range(3):
 		var variant: Dictionary = game.make_enemy(kind, Vector2(300, 0))

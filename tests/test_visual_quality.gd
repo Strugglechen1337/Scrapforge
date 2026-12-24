@@ -33,13 +33,8 @@ func run() -> void:
 	check(game.world_3d.swarm.boss_rig.visible, "the boss is drawn at full swarm size")
 	check(game.world_3d.swarm.contact_shadows.multimesh.visible_instance_count == game.enemies.size(), "every enemy has a contact shadow")
 
-	var textured := 0
 	for node in game.world_3d.swarm.boss_rig.find_children("*", "MeshInstance3D", true, false):
-		for s in range(node.mesh.get_surface_count()):
-			var mat = node.get_surface_override_material(s)
-			if mat is StandardMaterial3D and mat.albedo_texture:
-				textured += 1
-	check(textured > 0, "boss keeps its authored textures")
+		check(node.material_override is ShaderMaterial and node.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR].size() > 0, "boss carries its painted vertex data")
 
 	# Muzzle light must not burn out the mech (render layer 2).
 	for lamp in game.world_3d.effects_3d.light_pool:
