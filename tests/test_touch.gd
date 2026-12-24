@@ -39,6 +39,27 @@ func run() -> void:
 	press.pressed = false
 	controls._input(press)
 	assert(controls.active_id == -1 and Input.get_action_strength("touch_right") == 0)
+	# A controller hides the buttons, the next tap brings them back.
+	assert(controls.shown)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_X
+	pad.pressed = true
+	controls._input(pad)
+	assert(not controls.shown)
+	var drift := InputEventJoypadMotion.new()
+	drift.axis_value = 0.1
+	press.pressed = true
+	controls._input(press)
+	controls._input(drift)
+	assert(controls.shown)
+	var back := InputEventKey.new()
+	back.keycode = KEY_BACK
+	back.pressed = true
+	controls._input(back)
+	assert(controls.shown and controls.active_id == -1)
+	# The resting stick lies in the half of the screen that catches the thumb.
+	assert(controls.rest_center().x + TouchControls.RADIUS < controls.size.x * 0.5)
+	assert(controls.rest_center().distance_to(controls.dash_center()) > TouchControls.RADIUS + TouchControls.DASH_RADIUS)
 	game.queue_free()
 	controls.queue_free()
 	print("Touch-Tests bestanden")

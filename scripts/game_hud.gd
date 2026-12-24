@@ -127,20 +127,22 @@ static func _build_counters(game) -> void:
 	game.scrap_label = _counter(plates, "crystal", "SCHROTT", Color("66d7f2"), 30.0, 12.0)
 	game.kills_label = _counter(plates, "skull", "ABSCHÜSSE", Color("f2c79a"), 98.0, 26.0)
 
-	var pause_btn: Button = game.button("", game.show_pause, ScrapUI.ORANGE, Vector2(46, 42))
-	pause_btn.position = Vector2(1218, 154)
+	# A thumb needs a larger target than a mouse pointer.
+	var phone := TouchControls.phone()
+	var pause_btn: Button = game.button("", game.show_pause, ScrapUI.ORANGE, Vector2(76, 70) if phone else Vector2(46, 42))
+	pause_btn.position = Vector2(1188, 152) if phone else Vector2(1218, 154)
 	pause_btn.focus_mode = Control.FOCUS_NONE
 	game.panel.add_child(pause_btn)
 	ScrapUI.anchor_horizontal(pause_btn, 1.0)
-	var glyph := ScrapUI.Glyph.new("pause", ScrapUI.TEXT_LIGHT, 22)
+	var glyph := ScrapUI.Glyph.new("pause", ScrapUI.TEXT_LIGHT, 34 if phone else 22)
 	pause_btn.add_child(glyph)
-	glyph.position = Vector2(12, 10)
+	glyph.position = Vector2(21, 18) if phone else Vector2(12, 10)
 
 
 # Below the counters: the combo and how hot the weapons are.
 static func _build_combo(game) -> void:
 	game.combo_panel = HudParts.ComboGauge.new()
-	game.combo_panel.position = Vector2(1034, 150)
+	game.combo_panel.position = Vector2(1000 if TouchControls.phone() else 1034, 150)
 	game.panel.add_child(game.combo_panel)
 	ScrapUI.anchor_horizontal(game.combo_panel, 1.0)
 
@@ -154,11 +156,8 @@ static func _counter(plates: Control, kind: String, title: String, color: Color,
 	return _on(plates, "0", Vector2(112, y - 16), 25, Color.WHITE, 104, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-# Bottom right: thruster gauge. Touch devices show a button instead (TouchControls).
+# Bottom right: thruster gauge. Gives way to the button while TouchControls are shown.
 static func make_dash_panel(game) -> void:
-	game.dash_bar = null
-	if OS.has_feature("mobile"):
-		return
 	game.dash_bar = HudParts.DashGauge.new()
 	game.dash_bar.position = Vector2(982, 624)
 	game.panel.add_child(game.dash_bar)
@@ -283,6 +282,7 @@ static func update(game) -> void:
 	if is_instance_valid(game.dash_bar):
 		var charge: float = game.dash.charge()
 		game.dash_bar.value = charge
+		game.dash_bar.visible = not game.touch_controls.shown
 
 	var sig := str(game.state.levels)
 	if sig != game.hud_module_sig and is_instance_valid(game.module_bar):
