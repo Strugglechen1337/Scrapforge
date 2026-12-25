@@ -6,6 +6,7 @@ extends RefCounted
 const OTHER := {
 	"stomp": "STAMPFER", "nuke": "ATOMRAKETE", "city": "EINSTURZ", "bomb": "KETTENREAKTION", "wreck": "BOSS-WRACK",
 	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG",
+	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME",
 }
 
 ## Source -> hull taken from enemies in this run. Evolutions count for the weapon they came from.

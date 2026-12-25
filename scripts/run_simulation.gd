@@ -215,12 +215,13 @@ static func update_enemies(game, delta: float) -> void:
 	var flying: bool = game.pilot.leap > 0.0
 	for enemy in game.enemies:
 		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta)
-		var diff: Vector2 = game.player - enemy.pos
+		var prey: Vector2 = game.allies.prey_of(game, enemy)
+		var diff: Vector2 = prey - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
 		# A hit lights up and fades. Steady fire blinks instead of bleaching the target.
 		var shine: float = enemy.get("shine", SHINE_REST) - delta / SHINE_TIME
 		enemy["shine"] = (1.0 if enemy.flash > 0.0 else SHINE_REST) if shine <= SHINE_REST else shine
-		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
+		var goal: Vector2 = prey + enemy.get("slot", Vector2.ZERO)
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
 		if stop_dist < 60.0:

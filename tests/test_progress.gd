@@ -3,6 +3,60 @@ extends SceneTree
 func _initialize() -> void:
 	call_deferred("run_tests")
 
+## Scrap alone brings everything to step 3; the last two want a victory on HART and on ALBTRAUM.
+func _test_gates() -> void:
+	var p := ProgressState.new()
+	p.scrap = 1000000
+	var everything: Array = ProgressState.UPGRADE_IDS + ProgressState.LAB_IDS + ProgressState.PILOT_UPGRADE_IDS
+	for wins in [[-1, 3], [0, 3], [1, 4], [2, 5]]:
+		if wins[0] >= 0:
+			p.difficulty = wins[0]
+			p.record_run(0, true, 0)
+		for id: String in everything:
+			var pilots: bool = ProgressState.PILOT_UPGRADES.has(id)
+			while p.train(id) if pilots else p.buy(id):
+				pass
+			var top := int((ProgressState.PILOT_UPGRADES[id] if pilots else ProgressState.upgrade_info(id)).max_level)
+			var owned := p.pilot_level(id) if pilots else p.level(id)
+			assert(owned == top - 5 + int(wins[1]), "%s steht auf %d nach Sieg %d" % [id, owned, wins[0]])
+			assert(p.gate_of(id) == [1, 1, 2, -1][int(wins[0]) + 1])
+	var spent := 0
+	for id: String in everything:
+		spent += int(p.paid[id])
+	var left := p.scrap
+	# At 1700 to 4500 scrap a run this keeps a player busy for about twenty of them.
+	assert(spent > 45000 and spent < 80000, "Alles zusammen kostet %d" % spent)
+	assert(p.reset_upgrades() + p.reset_upgrades(ProgressState.LAB_IDS) + p.reset_training() == spent and p.scrap == left + spent)
+	print("Alles zusammen kostet ", spent)
+	# A victory on the hardest level counts for the one below as well.
+	var bold := ProgressState.new()
+	bold.difficulty = 2
+	bold.record_run(0, true, 0)
+	assert(bold.step_limit("hull") == 5 and bold.has_won(1) and not ProgressState.new().has_won(0))
+
+
+## Whoever bought steps when they were cheap keeps them, and gets back what they cost then.
+func _test_old_save() -> void:
+	var path := "user://test_progress_old.cfg"
+	var cfg := ConfigFile.new()
+	cfg.set_value("progress", "scrap", 70)
+	cfg.set_value("upgrades", "hull", 5)
+	cfg.set_value("upgrades", "reserve", 2)
+	cfg.set_value("training", "suit", 1)
+	cfg.save(path)
+	var p := ProgressState.new()
+	p.load_from(path)
+	assert(p.level("hull") == 5 and p.step_limit("hull") == 5 and p.step_limit("damage") == 3)
+	assert(p.level("reserve") == 2 and p.gate_of("reserve") == 2)
+	assert(p.reset_upgrades() == 20 + 35 + 50 + 65 + 80 and p.scrap == 320)
+	p.save(path)
+	p = ProgressState.new()
+	p.load_from(path)
+	assert(p.level("hull") == 0 and p.step_limit("hull") == 5 and p.reset_upgrades() == 0)
+	assert(p.reset_training() == 15 and p.reset_upgrades(ProgressState.LAB_IDS) == 90 + 180)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
 func run_tests() -> void:
 	var p := ProgressState.new()
 	assert(p.scrap == 0)
@@ -17,14 +71,16 @@ func run_tests() -> void:
 	assert(p.scrap == 200)
 	assert(p.can_buy("hull"))
 	assert(p.buy("hull"))
-	assert(p.level("hull") == 1 and p.scrap == 180)
+	assert(p.level("hull") == 1 and p.scrap == 140)
 	assert(is_equal_approx(p.max_hp_bonus(), 15.0))
 	assert(p.buy("damage"))
-	assert(p.level("damage") == 1 and p.scrap == 155)
+	assert(p.level("damage") == 1 and p.scrap == 80)
 	assert(is_equal_approx(p.damage_multiplier(), 1.08))
 	var refunded := p.reset_upgrades()
-	assert(refunded == 45 and p.scrap == 200)
+	assert(refunded == 120 and p.scrap == 200)
 	assert(p.level("hull") == 0 and p.level("damage") == 0)
+	_test_gates()
+	_test_old_save()
 
 	# Persistence save/load
 	var test_path := "user://test_progress_phase9b.cfg"

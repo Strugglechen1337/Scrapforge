@@ -22,6 +22,20 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 | **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
 | ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
 
+## Neu in Phase 26
+
+![Pilot und Pilotin mit dem Helm unter dem Arm](docs/screenshots/piloten.jpg)
+
+| Befreite Soldaten kämpfen mit | Atompilz |
+|---|---|
+| ![Drei befreite Soldaten neben dem Mech](docs/screenshots/auftrag.jpg) | ![Atompilz über der Ruinenstadt](docs/screenshots/atompilz.jpg) |
+
+- **Drei neue Zwischenaufträge:** Gefangene Soldaten befreien, die danach eine Weile mitkämpfen; feindliche Geschütztürme einnehmen, die dann auf den Schwarm schießen; einen Stützpunkt erobern, in dessen Kreis der Mech repariert wird.
+- **Explosionen:** Feuerbälle, Druckwellen, Rauch und der Atompilz entstehen in einem eigenen Volumen-Renderer ([tools/effects/](tools/effects/)). Dazu fliegen Trümmer und Funken, der Boden wird versengt, Mündungsfeuer und Einschläge passen zur Waffe.
+- **Piloten:** Neue Gesichter mit Haut, Bart und einzelnen Haarsträhnen, Anzüge mit echtem Faltenwurf, Staub und Abrieb. Im Hangar stehen beide locker mit dem Helm unter dem Arm.
+- **Längerer Weg:** Dauerhafte Verbesserungen kosten mehr, und die beiden letzten Stufen verlangen einen Sieg auf HART und auf ALBTRAUM. NORMAL allein reicht nicht mehr für alles.
+- **Behoben:** Fiel der Mech mitten im Feuern, konnte derselbe Tastendruck auf dem Endbildschirm sofort einen neuen Einsatz starten. Menüs warten jetzt, bis die Tasten losgelassen sind.
+
 ## Neu in Phase 25
 
 ![Einsatz planen mit Vorschau von Mech, Pilot und Arena](docs/screenshots/auswahl.jpg)

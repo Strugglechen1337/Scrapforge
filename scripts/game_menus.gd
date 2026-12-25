@@ -1,6 +1,9 @@
 class_name GameMenus
 extends RefCounted
 
+## Seconds before the buttons of the report listen when the fight has just ended.
+const END_PAUSE := 1.5
+
 
 static func button(game, text: String, action: Callable, accent: Color = ScrapUI.ORANGE, min_size := Vector2(380, 54)) -> Button:
 	var b := Button.new()
@@ -293,19 +296,27 @@ static func show_hangar(game) -> void:
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.custom_minimum_size = Vector2(152, 0)
 		info.add_child(d_lbl)
-		info.add_child(ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6), max_lv))
+		var pips := ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6), max_lv)
+		pips.open = game.progress.step_limit(uid)
+		info.add_child(pips)
 		hbox.add_child(info)
 		var can_buy: bool = game.progress.can_train(uid) if for_pilot else game.progress.can_buy(uid)
-		var btn_txt := "MAX" if lv >= max_lv else str(game.progress.pilot_cost(uid) if for_pilot else game.progress.cost(uid))
+		var gate: int = game.progress.gate_of(uid)
+		var btn_txt := "MAX" if lv >= max_lv else "SIEG AUF\n%s" % Difficulty.LEVELS[gate].title if gate >= 0 else str(game.progress.pilot_cost(uid) if for_pilot else game.progress.cost(uid))
 		var buy_btn := button(game, btn_txt, func():
 			if game.progress.train(uid) if for_pilot else game.progress.buy(uid):
 				game.progress.save()
 				game.play_sfx(&"upgrade")
 				game.show_hangar()
-		, ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, Vector2(84, 44))
+		, ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, Vector2(94, 44))
 		buy_btn.disabled = not can_buy
 		buy_btn.set_meta("pilot_buy_id" if for_pilot else "progress_buy_id", uid)
-		if lv < max_lv:
+		if gate >= 0:
+			_tight(buy_btn)
+			buy_btn.add_theme_font_size_override("font_size", 13)
+			buy_btn.add_theme_color_override("font_disabled_color", Color("ffc873"))
+			buy_btn.set_meta("gate", gate)
+		elif lv < max_lv:
 			buy_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			_tight(buy_btn)
 			buy_btn.get_theme_stylebox("normal").content_margin_right = 16
@@ -856,6 +867,7 @@ static func _hull_colour(game) -> Color:
 
 
 static func show_end(game, victory: bool) -> void:
+	var fought: bool = game.mode == "playing" and not game.autoplay
 	game.play_sfx(&"victory" if victory else &"game_over")
 	game.play_music("menu")
 	game.mode = "end"
@@ -943,6 +955,8 @@ static func show_end(game, victory: bool) -> void:
 		box.add_child(heading(gained, 15, ScrapUI.CYAN))
 	if game.new_ranks > 0:
 		box.add_child(heading("MECH-RANG %d ERREICHT  ·  DAUERHAFT +%d HÜLLE, +%d %% SCHADEN" % [game.progress.rank, roundi(game.new_ranks * ProgressState.RANK_HULL), roundi(game.new_ranks * ProgressState.RANK_DAMAGE * 100.0)], 17, Color("ffc873")))
+	if game.opened_step > 0:
+		box.add_child(heading("STUFE %d IST JETZT IM HANGAR ZU HABEN" % game.opened_step, 17, UpgradeScreen.GAIN))
 	for gid: String in game.new_goals.slice(0, 2):
 		var goal: Dictionary = UnlockCatalog.GOALS[gid]
 		box.add_child(heading("FREIGESCHALTET: %s  ·  DAUERHAFT %s" % [goal.title, str(goal.perk_text).to_upper()], 16, UpgradeScreen.GAIN))
@@ -960,7 +974,7 @@ static func show_end(game, victory: bool) -> void:
 
 	var module_scroll := ScrollContainer.new()
 	var may_go_on: bool = victory and not game.endless
-	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0)
+	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0)
 	module_scroll.custom_minimum_size = Vector2(0, maxf(124.0, (262 if may_go_on else 326) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	module_scroll.add_child(BuildList.grid(game, levels, 2, 298.0, false))
@@ -992,3 +1006,9 @@ static func show_end(game, victory: bool) -> void:
 	btn_save.focus_neighbor_bottom = choices[0].get_path()
 	wire_vertical_focus(choices)
 	choices[0].grab_focus()
+	if fought:
+		game.wait_for_hands(END_PAUSE)
+		# The buttons light up when they listen, see main.wait_for_hands().
+		for row: Control in [choices[0], btn_retry, small]:
+			row.modulate.a = 0.25
+			row.create_tween().tween_property(row, "modulate:a", 1.0, 0.25).set_delay(END_PAUSE - 0.25)

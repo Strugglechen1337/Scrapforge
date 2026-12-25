@@ -16,6 +16,11 @@ const LEAP_HEIGHT := 2.6
 const HURTS_BELOW := 0.62
 ## The way the feet point when it is over: to the front left, so the camera sees the whole figure.
 const FALLEN_YAW := -0.95
+## Where the helmet sits under the left arm, seen from the hips, and the way it looks.
+const CARRIED := Vector3(0.305, 0.165, 0.085)
+const CARRIED_TURN := Vector3(-0.10, 0.55, -0.12)
+## The place on the helmet where the hand holds it.
+const HOLD := Vector3(0.045, -0.150, 0.085)
 ## Dressings: bone, place along it, radius, width, health from which the pilot wears them.
 const DRESSINGS := [["upper_arm_r", 0.52, 0.072, 0.115, 0.52], ["thigh_l", 0.42, 0.102, 0.135, 0.40], ["forearm_l", 0.45, 0.054, 0.090, 0.28]]
 
@@ -37,7 +42,10 @@ var model: Node3D
 var skeleton: Skeleton3D
 var body_mesh: MeshInstance3D
 var face: MeshInstance3D
+## The helmet in use: worn, or taken off. Her ponytail comes out of the worn one and stays behind.
 var helmet: MeshInstance3D
+var worn: MeshInstance3D
+var bare: MeshInstance3D
 var guns := {}
 var held := ""
 var material: ShaderMaterial
@@ -112,8 +120,9 @@ func dress(who: String, outfit: String) -> void:
 	dressings.clear()
 	for entry: Array in DRESSINGS:
 		dressings.append(_dressing(entry[2], entry[3]))
-	var hat := "helmet_" + next
-	helmet = _hang(hat, ComicLook.sculpt(hat, {"stuff": 2, "lights": PilotCatalog.VISORS.get(outfit, Color(0, 0, 0, 0))}))
+	worn = _hat(who, outfit)
+	bare = worn if who == "m" else _hat("m", outfit)
+	helmet = worn
 	for id: String in PilotCatalog.GUNS + ["knife", "grenade"]:
 		guns[id] = _hang("gun_" + id, ComicLook.sculpt("gun_" + id))
 		guns[id].visible = false
@@ -121,6 +130,11 @@ func dress(who: String, outfit: String) -> void:
 	set_helmet(helmeted)
 	_layers(self)
 	_pose(0.0)
+
+
+func _hat(who: String, outfit: String) -> MeshInstance3D:
+	var hat := "helmet_%s_%s" % [who, outfit]
+	return _hang(hat, ComicLook.sculpt(hat, {"stuff": 2, "lights": PilotCatalog.VISORS.get(outfit, Color(0, 0, 0, 0))}))
 
 
 func _hang(asset: String, mat: Material) -> MeshInstance3D:
@@ -143,8 +157,17 @@ func _layers(node: Node) -> void:
 
 func set_helmet(on: bool) -> void:
 	helmeted = on
+	_swap_helmet(on)
+
+
+## What is seen, without forgetting how the figure is dressed: rest() puts the helmet back on.
+func _swap_helmet(on: bool) -> void:
 	if is_instance_valid(helmet):
-		helmet.visible = on
+		helmet = worn if on else bare
+		worn.visible = false
+		bare.visible = false
+		# In the hangar it is under the arm.
+		helmet.visible = on or showing
 		face.visible = not on
 
 
@@ -197,7 +220,8 @@ func show_damage(value: float) -> void:
 	shown_damage = value
 	for node: MeshInstance3D in [body_mesh, face]:
 		node.set_instance_shader_parameter("damage", value)
-	helmet.set_instance_shader_parameter("damage", value * 0.8)
+	for hat: MeshInstance3D in [worn, bare]:
+		hat.set_instance_shader_parameter("damage", value * 0.8)
 	for i in dressings.size():
 		dressings[i].visible = 1.0 - value < float(DRESSINGS[i][4])
 
@@ -414,22 +438,28 @@ func _pose(delta: float) -> void:
 	var swing := sin(gait * TAU)
 	var local := tilt * global_basis.orthonormalized()
 	var sway := Vector3(cos(gait * TAU) * 0.022 * stride, 0, 0)
+	# In the hangar the weight rests on one leg, now and then on the other.
+	var rests := 0.0
 	if showing:
-		# Weight on one leg.
-		sway.x = 0.030 + 0.006 * sin(clock * 0.7)
+		rests = clampf(sin(clock * 0.31 + 0.9) * 2.6, -1.0, 1.0)
+		sway = Vector3(0.034 * rests + 0.004 * sin(clock * 0.7), -0.006 * (1.0 - absf(rests)), 0.004 * sin(clock * 0.53))
 	var hips: Vector3 = Vector3(0, rest_at["pelvis"].y - low, 0) + sway
 	var turn := Basis(Vector3.UP, aim_yaw * 0.35 + swing * 0.16 * stride)
 	var lean := Basis.from_euler(Vector3(local.z * 0.7 + dive * 0.55 + crouch * 0.25, 0, -local.x * 0.8))
-	var pelvis := _put("pelvis", lean * turn * Basis(Vector3.BACK, 0.05 if showing else 0.0), hips)
+	var pelvis := _put("pelvis", lean * turn * Basis(Vector3.BACK, 0.055 * rests), hips)
 	var waist := lean * Basis.from_euler(Vector3(local.z * 0.5 + 0.05 * ready + crouch * 0.25 + dive * 0.2 - recoil * 0.10 + tuck * 0.5 + hurt * 0.24, 0, hurt * (0.07 + 0.06 * sin(gait * TAU) * stride))) * Basis(Vector3.UP, aim_yaw - swing * 0.06 * stride)
 	if throw > 0.0:
 		waist *= Basis(Vector3.UP, sin(throw * PI) * 0.35)
+	if showing:
+		waist *= Basis(Vector3.BACK, -0.040 * rests) * Basis(Vector3.UP, 0.05 * rests) * Basis(Vector3.RIGHT, -0.025)
 	var chest := _put("chest", waist * Basis(Vector3.RIGHT, breath * 0.008), pelvis * _off("chest", "pelvis"))
 	var gaze := Basis(Vector3.UP, aim_yaw) * Basis(Vector3.RIGHT, -aim_pitch * 0.6 + (0.06 if not showing else 0.02 * sin(clock * 0.6)) + tuck * 0.4)
 	if showing:
-		gaze = Basis(Vector3.UP, 0.12 * sin(clock * 0.37)) * gaze
+		gaze = Basis(Vector3.UP, 0.16 * clampf(sin(clock * 0.37) * 2.0, -1.0, 1.0)) * Basis(Vector3.BACK, 0.03 * rests) * gaze
 	var head := _put("head", gaze, chest * _off("head", "chest"))
-	if down < 0.5:
+	if showing and not helmeted:
+		helmet.transform = pelvis * Transform3D(Basis.from_euler(CARRIED_TURN), CARRIED)
+	elif down < 0.5:
 		helmet.transform = head * Transform3D(Basis.IDENTITY, _head_middle())
 
 	for i in 2:
@@ -453,7 +483,7 @@ func _pose(delta: float) -> void:
 			roll = lerpf(1.15, -0.20, smoothstep(0.1, 0.85, t)) * lerpf(0.4, 1.0, run)
 		roll *= clampf(way.z, -0.5, 1.0) * stride
 		if showing:
-			spot = foot_rest + Vector3(0.02 if i == 0 else -0.05, 0, -0.02 if i == 0 else 0.07)
+			spot = foot_rest + Vector3(0.03 if i == 0 else -0.05, 0, -0.03 if i == 0 else 0.08)
 		elif stride < 0.99:
 			# A stance to shoot from.
 			spot += Vector3(0.05 if i == 0 else -0.05, 0, 0.13 if i == 0 else -0.13) * (1.0 - stride)
@@ -462,7 +492,7 @@ func _pose(delta: float) -> void:
 			roll = lerpf(roll, 0.7, tuck)
 		var knee := Vector3(0.10 if i == 0 else -0.10, 0, 1.0)
 		var end := _limb("thigh_" + s, "shin_" + s, "foot_" + s, hip, spot, turn * knee, Vector3.BACK)
-		var toe := Basis(Vector3.UP, 0.12 if i == 0 else -0.12)
+		var toe := Basis(Vector3.UP, (0.34 if i == 0 else -0.22) if showing else 0.12 if i == 0 else -0.12)
 		_put("foot_" + s, toe * Basis(Vector3.RIGHT, roll), end)
 
 	if showing:
@@ -521,7 +551,7 @@ func _lie(t: float) -> void:
 		var wrist := _limb("upper_arm_" + s, "forearm_" + s, "hand_" + s, root_at, hand.origin.lerp(rest, slow), elbow, Vector3(0, 0, -1))
 		_put("hand_" + s, hand.basis.slerp((posed["forearm_" + s] as Transform3D).basis, slow), wrist)
 	if t > 0.5:
-		set_helmet(false)
+		_swap_helmet(false)
 		helmet.visible = true
 		var roll := smoothstep(0.5, 1.0, t)
 		helmet.transform = head.interpolate_with(Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.RIGHT, 0.10), Vector3(0.66, 0.135, 0.24)), roll)
@@ -557,15 +587,36 @@ func _head_middle() -> Vector3:
 func _idle_arms(chest: Transform3D) -> void:
 	for id: String in guns:
 		guns[id].visible = false
+	if not helmeted:
+		_carry(chest)
 	for i in 2:
 		var s: String = ["l", "r"][i]
+		if i == 0 and not helmeted:
+			continue
 		var out := 1.0 if i == 0 else -1.0
 		var root_at := chest * _off("upper_arm_" + s, "chest")
-		var goal := root_at + Vector3(out * 0.085, -0.505 + 0.004 * sin(clock * 1.9), 0.075)
+		var goal := root_at + Vector3(out * 0.075, -0.500 + 0.004 * sin(clock * 1.9), 0.090)
 		var end := _limb("upper_arm_" + s, "forearm_" + s, "hand_" + s, root_at, goal, Vector3(out * 0.5, 0, -1), Vector3(0, 0, -1))
 		var fall := _off("hand_" + s, "forearm_" + s)
 		var turned := (posed["forearm_" + s] as Transform3D).basis
 		_put("hand_" + s, turned * Basis(fall.normalized(), -out * 0.25), end)
+
+
+## The left arm around the helmet: the elbow behind it, the hand below its chin.
+func _carry(chest: Transform3D) -> void:
+	var fingers := Vector3(0.38, -0.85, 0.26).normalized()
+	var thumb := (Vector3.BACK - fingers * fingers.z).normalized()
+	var palm := -Vector3(1, 0, 0)
+	palm = (palm - fingers * palm.dot(fingers) - thumb * palm.dot(thumb)).normalized()
+	var way := helmet.transform.basis.orthonormalized()
+	var tip := (way * Vector3(-0.62, 0.02, 0.62)).normalized()
+	var up := way * Vector3(-0.35, 0.90, -0.15)
+	up = (up - tip * up.dot(tip)).normalized()
+	var hand := Basis(tip, up, tip.cross(up)) * Basis(fingers, palm, fingers.cross(palm)).transposed()
+	var wrist := helmet.transform * HOLD - hand * (fingers * 0.085 + palm * 0.030)
+	var root_at := chest * _off("upper_arm_l", "chest")
+	var end := _limb("upper_arm_l", "forearm_l", "hand_l", root_at, wrist, chest.basis * Vector3(0.75, -0.25, -1.0), Vector3(0, 0, -1))
+	_put("hand_l", hand, end)
 
 
 func _armed(chest: Transform3D, delta: float) -> void:

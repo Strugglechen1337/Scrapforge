@@ -7,6 +7,7 @@ const HAULER_SIZE := 1.05
 const MAX_MARKS := 16
 const DANGER := Color("ff2a2a")
 const AIM := Color("1f8f9c")
+const REPAIR := Color("2f9e4a")
 const CODE := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 tint : source_color = vec3(1.0, 0.16, 0.16);
@@ -105,6 +106,7 @@ func update(game) -> void:
 		cargo.scale = Vector3.ONE * 1.5
 		cargo.position = Vector3(events.target.x / 50.0, 0.08, events.target.y / 50.0)
 		cargo.rotation.y = 0.4
+	_mark_allies(game)
 	if game.ride.offered():
 		circle(game.ride.at, WreckRide.REACH, game.ride.entering, ScrapUI.CYAN)
 	elif game.ride.riding():
@@ -140,6 +142,19 @@ func update(game) -> void:
 		lane(game.player + game.aim_dir * 62.0, game.aim_dir, 230.0, 30.0, 0.0, AIM)
 	for i in range(used, marks.size()):
 		marks[i].visible = false
+
+
+func _mark_allies(game) -> void:
+	var allies: RunAllies = game.allies
+	if game.events.type == "rescue":
+		circle(allies.camp, RunAllies.CAMP_REACH, game.events.progress, ScrapUI.CYAN)
+	for man in allies.soldiers:
+		if man.state == "with":
+			circle(man.pos, 21.0, 0.0, ScrapUI.CYAN)
+	for tower in allies.open_towers():
+		circle(tower.pos, RunAllies.TOWER_REACH, tower.hold, ScrapUI.CYAN)
+	if not allies.post.is_empty() and allies.post.pos.distance_to(game.player) < 900.0:
+		circle(allies.post.pos, allies.post.reach, 0.0 if allies.post.ours else allies.post.hold, REPAIR if allies.post.ours else ScrapUI.CYAN)
 
 
 func _mark_boss(boss: Dictionary) -> void:

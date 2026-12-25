@@ -25,7 +25,7 @@ static func opening(game) -> void:
 		say(game, ArenaCatalog.get_def(game.progress.selected_arena).title, "Der Boss kommt nach %d Minuten" % minutes, Color("ffc873"), false, 2.6)
 		return
 	var guns := "Zielen: rechter Stick" if game.manual_aim else "Waffen feuern von selbst"
-	say(game, "HALTE %d MINUTEN DURCH" % minutes, InputHints.pick(
+	say(game, "%d MINUTEN BIS ZUM BOSS" % minutes, InputHints.pick(
 		"Laufen: WASD  ·  Schub: UMSCHALT  ·  Waffen feuern von selbst",
 		"Laufen: linker Stick  ·  Schub: [X]  ·  " + guns,
 		"Laufen: links ziehen  ·  Schub: Knopf rechts  ·  Waffen feuern von selbst"), Color("ffc873"), false, 5.0)

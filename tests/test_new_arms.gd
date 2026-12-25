@@ -122,7 +122,9 @@ func run() -> void:
 
 	# Laboratory: bought, paid back in full, saved.
 	var lab := ProgressState.new()
-	lab.scrap = 5000
+	# The last steps want a victory on the hardest level.
+	lab.scrap = 60000
+	lab.stats["wins_2"] = 1
 	for id: String in ProgressState.LAB_IDS:
 		while lab.can_buy(id):
 			lab.buy(id)
@@ -134,7 +136,7 @@ func run() -> void:
 	again.load_from("user://labor.cfg")
 	check(again.level("nanobots") == 5 and again.difficulty == 2, "Labor und Schwierigkeit werden gespeichert")
 	lab.reset_upgrades(ProgressState.LAB_IDS)
-	check(lab.scrap == 5000 and lab.level("plates") == 0, "Zurücksetzen erstattet alles")
+	check(lab.scrap == 60000 and lab.level("plates") == 0, "Zurücksetzen erstattet alles")
 
 	# Difficulty: every level is harder than the one before, and pays more.
 	setup(game, {})

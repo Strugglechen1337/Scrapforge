@@ -28,6 +28,41 @@ def creases(scale, amp, along=(0, 1, 0), tilt=0.0, seed=0.0, sharp=2.4):
     return f
 
 
+def drape(a, b, scale, amp, seed=0.0, pinch=(), calm=(), front=(0, 0, 1)):
+    """Folds of a sleeve or a trouser leg from a to b: rings that lean one way, then the other, and
+    folds that fan out from where a joint pinches the cloth.
+    pinch: (metres from a, degrees from the front, height, reach); calm: (from, to) where it lies flat."""
+    a = vec(a)
+    m = frame(vec(b) - a, front)
+
+    def ridge(q):
+        # Round on top, sharp in the valley.
+        return np.abs(np.sin(q * math.pi)) ** .75 - .62
+
+    def f(x, y, z):
+        u, h, v = turn(m, x - a[0], y - a[1], z - a[2])
+        th = np.arctan2(u, v)
+        warp = noise(u * 13 + seed, h * 11, v * 13) * .55 + noise(u * 31, h * 27 + seed, v * 31) * .22
+        one = ridge(h * scale + .85 * np.sin(th + seed) + warp)
+        two = ridge(h * scale * 1.17 + .85 * np.sin(th + seed + 2.6) - warp + 3.3)
+        pick = np.clip(noise(np.sin(th) * 1.3 + seed * 1.7, h * 9, np.cos(th) * 1.3) * 3 + .5, 0, 1)
+        size = .55 + .45 * np.clip(noise(np.cos(th) * 1.6 + seed, h * 7 + 5, np.sin(th) * 1.6) * 2 + .5, 0, 1)
+        out = amp * (one * pick + two * (1 - pick)) * size
+        rad = np.sqrt(u * u + v * v)
+        for t, phi, tall, reach in pinch:
+            off = np.arctan2(np.sin(th - math.radians(phi)), np.cos(th - math.radians(phi)))
+            along, aside = h - t, rad * off
+            far = np.sqrt(along * along + aside * aside)
+            # The folds would meet beyond the middle: no star in the hollow of a knee.
+            fan = np.arctan2(along, np.abs(aside) + .034)
+            near = np.exp(-(far / reach) ** 2)
+            out = out * (1 - .7 * near) + tall * ridge(fan * 1.9 + seed + warp * .9 + .5 * noise(aside * 30, along * 30, 0 * u + seed)) * near
+        for lo, hi in calm:
+            out = out * (1 - .75 * np.clip((h - lo) / .012 + 1, 0, 1) * np.clip((hi - h) / .012 + 1, 0, 1))
+        return out
+    return f
+
+
 def fade(f, a, b, width=.05):
     """Restricts folds to heights between a and b."""
     return lambda x, y, z: f(x, y, z) * np.clip((y - a) / width, 0, 1) * np.clip((b - y) / width, 0, 1)
@@ -72,196 +107,7 @@ def lerp(a, b, t):
     return vec(a) * (1 - t) + vec(b) * t
 
 
-# -- head -----------------------------------------------------------------------------------------
-def head(who, style):
-    f = who == "f"
-    H = vec(JOINTS[who]["head"])
-    c = Clay(H + vec((-.150, -.215, -.215)), H + vec((.150, .175, .165)), .00125)
-    s = .945 if f else 1.0
-
-    def at(p):
-        return H + vec(p) * s
-
-    def r(v):
-        return vec(v) * s
-
-    def both(make, mat, k=0.0, cut=False):
-        for side in SIDES:
-            solid = make(side)
-            c.cut(solid, mat, k) if cut else c.add(solid, mat, k)
-
-    # Skull, then one flowing mass for cheeks, jaw and chin.
-    c.add(ellipsoid(at((0, .040, -.014)), r((.0735, .084, .096))), "skin")
-    c.add(ellipsoid(at((0, .006, .026)), r((.0640, .072, .062))), "skin", .040)
-    jaw = .036 if f else .0455
-    c.add(ellipsoid(at((0, -.044, .032)), r((.0460 if f else .0500, .054, .052))), "skin", .040)
-    both(lambda i: rod(at((i * (jaw + .009), -.030, -.004)), at((i * .020, -.082, .056)), .0165 * s, .0150 * s), "skin", .040)
-    both(lambda i: ellipsoid(at((i * .0330, -.030, .049)), r((.0210, .034, .0270))), "skin", .034)
-    c.add(ellipsoid(at((0, -.0885 if f else -.0960, .0660)), r((.0175 if f else .0255, .0165, .0190))), "skin", .028)
-    c.add(ellipsoid(at((0, -.082, .022)), r((.038, .020, .044))), "skin", .030)
-    # Forehead, brow, cheekbones: broad and shallow.
-    c.add(ellipsoid(at((0, .046, .050)), r((.054, .038, .040))), "skin", .034)
-    both(lambda i: rod(at((i * .010, .0200, .0835)), at((i * .044, .0225, .0640)), (.0060 if f else .0086) * s, (.0055 if f else .0075) * s), "skin", .020)
-    both(lambda i: ellipsoid(at((i * .0400, -.0140, .0560)), r((.0200, .0130, .0230)), (0, i * 34, i * -14)), "skin", .032)
-    c.soften(.0038)
-    # Eye sockets, eyes, lids.
-    both(lambda i: ellipsoid(at((i * .0305, .0040, .0910)), r((.0205, .0125, .0140))), None, .016, True)
-    big = .0158 if f else .0146
-    for i in SIDES:
-        eye = at((i * .0305, .0040, .0668))
-        c.add(ball(eye, big * s), "white")
-        look = vec((-.10 * i, -.03, 1.0))
-        look /= np.linalg.norm(look)
-        lid = ball(eye, (big + .0021) * s)
-        for up, edge, tip in ((1, .0056 if f else .0038, .0012), (-1, .0058, -.0003)):
-            normal = vec((i * tip * 90 * -up * .35, up, .16 * up))
-            normal = normal / np.linalg.norm(normal)
-            d0 = float(np.dot(normal, eye + vec((0, up * edge * s, 0))))
-            region = (lambda g, n, q: (lambda x, y, z: smax(g(x, y, z), q - (n[0] * x + n[1] * y + n[2] * z), .0012)))(lid[0], normal, d0)
-            c.add((region, lid[1], lid[2]), "lid" if up > 0 else "skin", .003)
-        # Lashes and the shadow in the inner corner.
-        arc = [at((i * (.0305 + q), .0040 + (edge_y), .0682 + zz)) for q, edge_y, zz in ((-.0140, .0000, .0085), (-.0070, .0056 - (0 if f else .0012), .0140), (.0010, .0078 - (0 if f else .0014), .0152), (.0085, .0062 - (0 if f else .0012), .0128), (.0155, .0014, .0070))]
-        c.add(wire(curve(arc, 5), (.0015 if f else .0010) * s), "lash", 0)
-        # Brow: a flat bow, thick inside.
-        lift = .0050 if f else .0015
-        line = c.snap(c.d, curve([at((i * .0105, .0170 + lift * .3, .0935)), at((i * .0260, .0225 + lift, .0880)), at((i * .0410, .0255 + lift, .0740)), at((i * .0490, .0205 + lift, .0630))], 6), None, .0004)
-        c.add(wire(line, (.0022 if f else .0034) * s, (.0008 if f else .0016) * s), "brow", .0015)
-    # Nose.
-    w = .86 if f else 1.0
-    c.add(rod(at((0, .0140, .0855)), at((0, -.0225, .1050)), .0072 * w * s, .0082 * w * s), "skin", .012)
-    c.add(ellipsoid(at((0, -.0265, .1055)), r((.0098 * w, .0085, .0100))), "skin", .008)
-    both(lambda i: ellipsoid(at((i * .0118 * w, -.0290, .0955)), r((.0070 * w, .0068, .0098))), "skin", .006)
-    both(lambda i: ellipsoid(at((i * .0056 * w, -.0358, .1015)), r((.0032, .0024, .0046))), "hollow", .002, True)
-    # Mouth: round over the teeth, lips with a clear line between them.
-    c.add(ellipsoid(at((0, -.0560, .0720)), r((.0300, .0230, .0225))), "skin", .016)
-    full = .98 if f else .70
-    half = .0205 if f else .0235
-    c.add(wire(curve([at((-half, -.0580, .0830)), at((-.0100, -.0528, .0938)), at((-.0032, -.0514, .0963)), at((0, -.0526, .0966)), at((.0032, -.0514, .0963)), at((.0100, -.0528, .0938)), at((half, -.0580, .0830))], 5), .0034 * full * s), "lip", .004)
-    c.add(wire(curve([at((-half * .86, -.0600, .0840)), at((-.0090, -.0638, .0925)), at((0, -.0650, .0950)), at((.0090, -.0638, .0925)), at((half * .86, -.0600, .0840))], 5), .0043 * full * s), "lip", .004)
-    c.cut(wire(curve([at((-half * 1.10, -.0588, .0855)), at((-.0100, -.0577, .0972)), at((0, -.0586, .1003)), at((.0100, -.0577, .0972)), at((half * 1.10, -.0588, .0855))], 5), .0012 * s), None, .0016)
-    c.cut(ellipsoid(at((0, -.0755, .0910)), r((.0150, .0045, .0060))), None, .010)
-    # Ears.
-    for i in SIDES:
-        c.add(ellipsoid(at((i * .0770, -.0020, -.0100)), r((.0070, .0290, .0180)), (12, i * 22, i * -8)), "skin", .008)
-        c.cut(ellipsoid(at((i * .0850, .0010, -.0060)), r((.0050, .0170, .0090)), (12, i * 22, i * -8)), "hollow2", .005)
-        c.add(ellipsoid(at((i * .0765, -.0285, .0000)), r((.0050, .0080, .0070))), "skin", .006)
-    # Neck with its two cords.
-    neck = .047 if f else .057
-    c.add(tube(at((0, -.030, -.020)), at((0, -.215, -.036)), [(-.03, neck * .9, neck * .95), (.06, neck, neck * .98), (.13, neck * .96, neck * .95)]), "skin", .022)
-    both(lambda i: rod(at((i * .056, -.040, -.012)), at((i * .026, -.140, .012)), .0110 * s, .0075 * s), "skin", .016)
-    if not f:
-        c.add(ellipsoid(at((0, -.132, .0235)), r((.0085, .013, .0085))), "skin", .018)
-    base = c.keep()
-    hair(c, base, who, style, at, s)
-    if not (style == "desert" and who == "m"):
-        headset(c, who, style, at, s)
-    return c
-
-
-def lock(points, r0, r1, flat=.55):
-    """One tuft of hair."""
-    return wire(curve(points, 5), r0, r1)
-
-
-def hair(c, base, who, style, at, s):
-    rng = np.random.default_rng(12)
-    f = who == "f"
-    if style == "desert":
-        turban(c, base, who, at, s)
-        return
-
-    def scalp(low):
-        """Where the short hair grows: above a line that dips behind the ears."""
-        def g(x, y, z):
-            x, y, z = (x - at((0, 0, 0))[0]) / s, (y - at((0, 0, 0))[1]) / s, (z - at((0, 0, 0))[2]) / s
-            # Forehead, a step in front of the ear, the nape.
-            ahead = np.clip((z - .018) / .022, 0, 1)
-            ahead = ahead * ahead * (3 - 2 * ahead)
-            front = (.071 if f else .069) - .10 * np.maximum(np.abs(x) - .028, 0)
-            line = front * ahead + (-.012 - (.010 - z) * .55) * (1 - ahead)
-            line = np.maximum(line, -.072)
-            return (line + low - y + .0045 * noise(x * 90, 0 * y, z * 90)) * .7
-        return g, at((-.10, -.09, -.12)), at((.10, .14, .10))
-
-    fuzz = lambda x, y, z: noise(x * 420, y * 150, z * 300) * .0010
-    c.lay(base, scalp(0.0), .0022 if f else .0034, "shaved" if f else "hair_short", .003, .002, fuzz)
-
-    # Tufts from the hairline over the crown.
-    if f:
-        # Combed back over a full crown, in strands.
-        c.add(ellipsoid(at((0, .058, -.010)), vec((.066, .066, .086)) * s), "hair", .010)
-        c.paint(((lambda x, y, z: np.maximum(np.maximum(at((0, .052, 0))[1] - y, at((0, 0, .010))[2] - z), np.abs(x) - .052 * s)), at((-.09, 0, 0)), at((.09, .14, .12))), "hair", ["shaved"])
-        c.add(rod(at((0, .100, -.060)), at((0, .072, -.108)), .034 * s, .017 * s), "hair", .02)
-        for q in range(54):
-            u = (q + rng.uniform(0, 1)) / 54 * 2 - 1
-            x0 = u * .060
-            puff = .0045 * (1 - u * u) + rng.uniform(0, .004)
-            pts = []
-            for z0 in (.082, .068, .046, .010, -.040, -.080, -.112):
-                k = 1 - .82 * max(0.0, (.010 - z0) / .122) ** 1.5
-                px = x0 * k * (1 + .06 * math.sin(z0 * 60 + q))
-                top = .058 + .068 * math.sqrt(max(.02, 1 - (px / .069) ** 2 - ((z0 + .010) / .090) ** 2))
-                if z0 < -.09:
-                    top = .072 + .012 * (1 - abs(u))
-                if z0 > .06:
-                    top = (.071 if z0 > .08 else .096) - abs(px) * .28
-                pts.append(at((px, top + puff * (1 if -.09 < z0 < .06 else .3), z0 - 8.0 * px * px * (z0 > .04))))
-            # They grow out of the hairline.
-            pts[:2] = c.snap(base, pts[:2], None, .002)
-            c.add(lock(pts, .0052 * s, .0042 * s), "hair" if q % 3 else "hair_light", .0018)
-        # Braided side, band, tail.
-        for i in SIDES:
-            path = c.snap(base, curve([at((i * .048, .074, .058)), at((i * .070, .066, .020)), at((i * .074, .062, -.030)), at((i * .050, .066, -.085)), at((i * .012, .070, -.112))], 6), None, .004)
-            for q, p in enumerate(path):
-                way = path[min(q + 1, len(path) - 1)] - path[max(q - 1, 0)]
-                way = way / np.linalg.norm(way) + vec((0, .75 if q % 2 else -.75, 0))
-                way /= np.linalg.norm(way)
-                c.add(rod(p - way * .0052, p + way * .0052, .0040 * s), "hair" if q % 2 else "hair_light", .0006)
-        c.add(ellipsoid(at((0, .070, -.115)), vec((.019, .017, .012)) * s), "band", .004)
-        for q in range(22):
-            a, b = rng.uniform(-1, 1), rng.uniform(-1, 1)
-            long = rng.uniform(.75, 1.15)
-            c.add(lock([at((a * .008, .070 + b * .008, -.118)), at((a * .024, .078 + b * .018, -.150)), at((a * .034, .040 + b * .016, -.172 - .010 * abs(b))), at((a * .030, .070 - .100 * long, -.168 + b * .018))], .0068 * s, .0010 * s), "hair" if q % 3 else "hair_light", .003)
-        # Loose strands at the temples.
-        c.add(lock([at((.034, .088, .076)), at((.050, .074, .080)), at((.058, .040, .076)), at((.057, .008, .070))], .0040 * s, .0008 * s), "hair", .002)
-        c.add(lock([at((-.040, .086, .070)), at((-.054, .064, .072)), at((-.060, .036, .064))], .0032 * s, .0008 * s), "hair", .002)
-    else:
-        # Combed forward and up from the crown, a short crest above the forehead.
-        def crown(x, z):
-            return .040 + .0865 * math.sqrt(max(0.03, 1 - (x / .080) ** 2 - ((z + .014) / .101) ** 2))
-        c.add(ellipsoid(at((0, .068, -.004)), vec((.060, .061, .076)) * s), "hair", .010)
-        c.add(ellipsoid(at((0, .076, .050)), vec((.050, .024, .029)) * s), "hair", .014)
-        for q in range(170):
-            u = rng.uniform(-1, 1)
-            v = rng.uniform(0, 1) ** .8
-            x = u * (.044 + .016 * min(1, v * 4) - .012 * v)
-            z = .050 - v * .134
-            front = max(0.0, 1 - v * 3.2)
-            long = .030 + .014 * rng.uniform(0, 1)
-            drift = .10 + rng.uniform(-.16, .16) - u * .10
-            pts = []
-            for t in (0, .4, .75, 1.0):
-                px, pz = x + drift * long * t, z + long * t * (1 - .25 * front)
-                up = crown(px, min(pz, .066)) + (.0070 + .0030 * t) * (1 - (px / .066) ** 2) + (.004 * t * t) * front
-                pts.append(at((px, up, pz)))
-            c.add(lock(pts, .0078 * s, .0016 * s), "hair" if q % 3 else "hair_light", .0026)
-
-
-def turban(c, base, who, at, s):
-    if who == "f":
-        wrap = lambda x, y, z: .0052 * (np.minimum(np.abs(np.sin((y + .38 * x + .10 * z) * 150 + noise(x * 14, y * 14, z * 14) * 1.6)) * 1.8, 1) - .3)
-        c.lay(base, (lambda x, y, z: (at((0, .046, 0))[1] - y) - .10 * (at((0, 0, .02))[2] - z), at((-.12, -.03, -.14)), at((.12, .16, .13))), .0135, "scarf", .008, .002, wrap)
-        c.add(ellipsoid(at((.004, .030, -.118)), vec((.020, .017, .013)) * s), "scarf", .006, creases(60, .002))
-        for i, long in ((-1, .125), (1, .095)):
-            pts = [at((i * .006, .026, -.122)), at((i * .030, .008, -.150)), at((i * .046, -.040, -.160)), at((i * .062, -long, -.150 - .020 * i))]
-            c.add(merge([hull([q + vec((e * .012, u * .012, u * .003)) for q in seg for e in (-1, 1) for u in (-.15, .15)], .003) for seg in zip(pts, pts[1:])], .006), "scarf", .003, creases(38, .0024, (1, 0, 0)))
-    else:
-        # Cloth cap, dust goggles on the forehead.
-        c.lay(base, (lambda x, y, z: at((0, .054, 0))[1] - y - .16 * (at((0, 0, .03))[2] - z), at((-.12, -.03, -.14)), at((.12, .17, .13))), .010, "scarf", .006, .002, creases(22, .0032, (0, 1, 0), .4))
-        c.lay(base, strap_on(c, (base), [at((0, .070, .100)), at((.075, .062, .040)), at((.082, .050, -.030)), at((.050, .040, -.100)), at((0, .036, -.118)), at((-.050, .040, -.100)), at((-.082, .050, -.030)), at((-.075, .062, .040)), at((0, .070, .100))], .0110), .0155, "strap", .002)
-        goggles(c, at((0, .074, .100)), s, -18)
-
-
+# -- gear for the head, see faces.py --------------------------------------------------------------
 def goggles(c, mid, s, pitch=0):
     m = matrix((pitch, 0, 0)).T
     for i in SIDES:
@@ -286,8 +132,12 @@ def headset(c, who, style, at, s):
     if not ears:
         c.add(ellipsoid(at((-.086, -.004, -.004)), vec((.009, .013, .013)) * s), "gun", .001)
     if ears and not f:
-        band = [at((i * .092 * math.cos(a), .010 + .1325 * math.sin(a), -.012)) for i, a in [(1, .10), (1, .5), (1, .95), (1, 1.3), (1, 1.571), (-1, 1.3), (-1, .95), (-1, .5), (-1, .10)]]
+        band = [at((i * .0955 * math.cos(a), .010 + .1425 * math.sin(a), -.012)) for i, a in [(1, .10), (1, .5), (1, .95), (1, 1.3), (1, 1.571), (-1, 1.3), (-1, .95), (-1, .5), (-1, .10)]]
         line = curve(band, 5)
+        # It presses the hair down; without a gap the two would stain each other.
+        for a, b in zip(line, line[1:]):
+            if min(a[1], b[1]) > at((0, .052, 0))[1]:
+                c.cut(rod(a, b, .0125 * s), None, 0)
         for a, b in zip(line, line[1:]):
             c.add(hull([q + vec((0, 0, e * .0095)) + n * u for q in (a, b) for e in (-1, 1) for u in (-.0026, .0026) for n in [np.append((q - at((0, .010, -.012)))[:2] / np.linalg.norm((q - at((0, .010, -.012)))[:2]), 0).astype(np.float32)]], .0006), "gun", 0)
     elif ears:
@@ -317,7 +167,8 @@ def body(who, style):
     top = vec((0, 1.555 + y0, 0))
     low = vec((0, .825 if not f else .815, 0))
     k = (top[1] - low[1]) / .73
-    belly = blend(fade(creases(15, .0062, (0, 1, 0), .35, 2.0), 1.00, 1.30 + y0, .06), fade(creases(12, .0050, (.5, 1, 0), -.5, 7.0), .80, .98, .05))
+    belly = blend(fade(drape((0, .80, 0), (0, 1.4, 0), 17, .0085, 2.0, ((.60 + y0, 78, .0080, .12), (.60 + y0, -78, .0080, .12), (.60 + y0, 150, .0060, .11), (.60 + y0, -150, .0060, .11))), 1.00, 1.44 + y0, .05),
+                  fade(drape((0, .70, 0), (0, 1.0, 0), 13, .0058, 7.0, ((.135, 0, .0085, .10), (.13, 180, .0070, .10))), .74, .99, .04))
     c.add(tube(low, top, [(q[0] * k, *q[1:]) for q in t], square=2.35), suit, 0, belly)
     # Muscles under the cloth: chest, shoulders to neck, back.
     for i in SIDES:
@@ -332,24 +183,25 @@ def body(who, style):
         q = .94 if f else 1.0
         wid = 1.05 if f else 1.0
         c.add(tube(hip, knee, [(-.06, .078 * wid, .092), (.02, .097 * wid, .108, 0, -.002), (.12, .096 * wid, .106, 0, .002), (.24, .084 * q, .096, 0, .006), (.34, .073 * q, .083, 0, .004), (.43, .068 * q, .076), (.50, .060, .066)], square=2.15), suit, .035,
-              blend(creases(12, .0058, knee - hip, .8 * i, 3.0 + i), fade(creases(24, .0050, knee - hip, .2, 5.0 + i), .47, .66, .05)))
+              drape(hip, knee, 13, .0066, 3.0 + i, ((.02, -70 * i, .0100, .11), (.43, 180, .0120, .085), (.40, 40 * i, .0060, .07)), ((.150, .165), (.220, .235))))
         # Bulging cloth over the boot.
         c.add(tube(knee, ankle, [(-.06, .060, .066), (.02, .067 * q, .072), (.09, .073 * q, .080, 0, -.008), (.17, .080 * q, .090, 0, -.014), (.225, .074 * q, .084, 0, -.012), (.262, .050, .058, 0, -.008)], square=2.1), suit, .03,
-              blend(creases(17, .0085, ankle - knee, .5 * i, 9.0 + i), creases(34, .0036, ankle - knee, -.3, 4.0)))
+              blend(drape(knee, ankle, 21, .0125, 9.0 + i, ((.00, 180, .0100, .075),)), creases(40, .0024, ankle - knee, -.3, 4.0)))
     # Sleeves.
     for i in SIDES:
         sh, el, wr = (side(i, J[n]) for n in ("shoulder", "elbow", "wrist"))
-        a = .88 if f else 1.10
+        a = .84 if f else 1.00
         c.add(ellipsoid(sh + vec((i * .010, -.010, 0)), (.066 * a, .074 * a, .066 * a)), suit, .05)
         c.add(tube(sh, el, [(-.03, .058 * a, .060 * a), (.05, .066 * a, .068 * a), (.13, .064 * a, .068 * a, 0, .004), (.22, .055 * a, .060 * a), (.30, .050 * a, .055 * a), (.34, .044 * a, .046 * a)], square=2.1), suit, .03,
-              blend(creases(16, .0060, el - sh, .7 * i, 1.0 + i), fade(creases(30, .0045, el - sh, .3, 6.0), 1.13 + y0, 1.32 + y0, .05)))
+              drape(sh, el, 19, .0072, 1.0 + i, ((.045, -80 * i, .0085, .075), (.315, 10, .0095, .070)), ((.180, .206),)))
         c.add(tube(el, wr, [(-.04, .044 * a, .046 * a), (.03, .055 * a, .057 * a), (.10, .053 * a, .056 * a), (.18, .044 * a, .047 * a), (.245, .037 * a, .040 * a)], square=2.1), suit, .025,
-              creases(24, .0055, wr - el, -.6 * i, 8.0 + i))
+              drape(el, wr, 25, .0075, 8.0 + i, ((.00, 10, .0085, .060),)))
     if f and style == "standard":
         c.paint(((lambda x, y, z: np.maximum(np.abs(x) - (.135 + .02 * np.sin(y * 40)), np.maximum(1.02 - y, y - 1.40))), vec((-.2, 1.0, -.2)), vec((.2, 1.42, .2))), "suit2", ["suit"])
         for i in SIDES:
             hip, knee = side(i, J["hip"]), side(i, J["knee"])
-            c.paint(hull([(i * x, y, z) for x, y in ((.0, .93), (.085, .90), (.090, .70), (.050, .62), (.0, .62)) for z in (-.2, .2)], .004), "suit2", ["suit"])
+            c.paint(hull([(i * x, y, z) for x, y in ((.0, .93), (.085, .90), (.090, .70), (.050, .62), (.0, .62)) for z in (.0, .2)], .004), "suit2", ["suit"])
+            c.paint(hull([(i * x, y, z) for x, y in ((.0, .80), (.060, .78), (.078, .70), (.050, .62), (.0, .62)) for z in (-.2, .01)], .004), "suit2", ["suit"])
             sh, el = side(i, J["shoulder"]), side(i, J["elbow"])
             c.paint(ring(sh, el, .045, .175, .12), "suit2", ["suit"])
     base = c.keep()
@@ -444,6 +296,7 @@ def boots(c, J, who, style, side):
                 return an + up * t + aside * x * q + out * z
             guard = [(-.034, .055), (.034, .055), (.048, .115), (.052, .215), (.036, .245), (-.036, .245), (-.052, .215), (-.048, .115)]
             region = hull([G(x, t2, z) for x, t2 in guard for z in (.022, .14)], .006)
+            keep = c.ironed(keep, region[1], region[2])
             c.lay(keep, region, .0170, "plate", .006)
             c.lay(keep, hull([G(x * .60, .150 + (t2 - .150) * .74, z) for x, t2 in guard for z in (.022, .14)], .006), .0215, "plate", .006)
             for x, t2 in ((-.040, .205), (.040, .205), (-.034, .085), (.034, .085)):
@@ -490,14 +343,20 @@ def bands(c, base, a, b, low, high, count, seed=0):
 def fur(c, mid, axis, rx, rz, r, count, mat="fur"):
     m = frame(axis)
     rng = np.random.default_rng(int(count))
-    for ringno in range(2):
-        for q in range(count * 2):
-            a = math.tau * (q + ringno * .5) / (count * 2)
+    # Rows of fine tufts that lie over each other; neighbours lean the same way.
+    rows, each = 4, count * 5
+    lean = rng.uniform(0, math.tau, 6)
+    for ringno in range(rows):
+        for q in range(each):
+            a = math.tau * (q + ringno * .37 + rng.uniform(-.3, .3)) / each
             out = m[0] * math.cos(a) * rx + m[2] * math.sin(a) * rz
             n = out / np.linalg.norm(out)
-            p = mid + out + m[1] * (ringno - .5) * r * .8
-            way = n * .9 + m[1] * rng.uniform(-.9, .9) + np.cross(n, m[1]) * rng.uniform(-.7, .7)
-            c.add(wire([p - n * r * .3, p + way * r * .55, p + way * r * 1.05 + m[1] * rng.uniform(-.4, .1) * r], r * .55, r * .10), mat, r * .22)
+            high = (ringno / (rows - 1) - .5) * 2
+            p = mid + out + m[1] * high * r * .55
+            swing = .55 * math.sin(a * 5 + lean[ringno]) + rng.uniform(-.30, .30)
+            way = n * (.95 - .25 * abs(high)) + m[1] * (high * .75 + rng.uniform(-.28, .28)) + np.cross(n, m[1]) * swing
+            long = r * rng.uniform(.72, 1.10)
+            c.add(wire([p - n * r * .3, p + way * long * .55, p + way * long + m[1] * rng.uniform(-.34, -.10) * r], r * .30, r * .045), mat, r * .07)
 
 
 def collar(c, base, who, style, y0):
@@ -505,7 +364,7 @@ def collar(c, base, who, style, y0):
     nk = vec(JOINTS[who]["neck"])
     r = .062 if f else .074
     # Roll-neck shirt.
-    c.add(tube(nk + vec((0, -.03, -.004)), nk + vec((0, .075, -.012)), [(0, r * 1.05, r * 1.02), (.05, r, r * .98), (.085, r * .95, r * .95), (.10, r * .88, r * .88)]), "shirt", .004, creases(46, .0030, (0, 1, 0), .15, 3.0))
+    c.add(tube(nk + vec((0, -.03, -.004)), nk + vec((0, .075, -.012)), [(0, r * .98, r * 1.02), (.05, r * .95, r * 1.02), (.085, r * .92, r * 1.00), (.10, r * .86, r * .93)]), "shirt", .004, creases(46, .0030, (0, 1, 0), .15, 3.0))
     if style == "arctic":
         fur(c, nk + vec((0, .010, -.010)), (0, 1, -.35), r * 1.75, r * 1.60, .043, 17)
         for i in SIDES:
@@ -524,16 +383,17 @@ def collar(c, base, who, style, y0):
             tall = .055 + .026 * np.clip((open_ - .5) / 1.2, 0, 1) - .10 * np.clip(.55 - open_, 0, 1)
             rad = np.sqrt((x0 / 1.04) ** 2 + z1 ** 2)
             grow = r * 1.30 + .16 * np.clip(y1 + .02, -.05, .1)
-            d = np.abs(rad - grow) - .0078
+            d = np.abs(rad - grow) - .0098
             d = smax(d, y1 - tall, .004)
             d = smax(d, -.075 - y1, .004)
             return smax(d, (.26 - open_) * .08, .004)
-        c.add((g, nk + vec((-.15, -.10, -.15)), nk + vec((.15, .11, .16))), "suit", .008, creases(20, .0018, (0, 1, 0), .2, 1.0))
+        c.add((g, nk + vec((-.15, -.10, -.15)), nk + vec((.15, .11, .16))), "suit", .008, creases(20, .0012, (0, 1, 0), .2, 1.0))
 
 
 def armour(c, base, J, who, style, side, y0, w):
     f = who == "f"
     front = lambda pts, z=(.03, .24): hull([(x * w, y + y0, q) for x, y in pts for q in z], .006)
+    base = c.ironed(base, (-.19 * w, 1.20 + y0, .03), (.19 * w, 1.46 + y0, .22))
     if style in ("standard", "desert", "blackops"):
         # Breast plate: broad wings, raised middle, collar notch, lower tab with its lamp.
         plate = [(-.172, 1.400), (-.128, 1.446), (.128, 1.446), (.172, 1.400), (.168, 1.318), (.112, 1.262), (-.112, 1.262), (-.168, 1.318)]

@@ -288,10 +288,7 @@ func _endless(game: Node) -> void:
 	check(game.mode == "playing" and not game.boss_spawned and game.ride.offered(), "Weitere Bosse beenden nichts und lassen wieder ein Wrack")
 	check(is_equal_approx(game.boss_at, game.elapsed + RunSimulation.ENDLESS_GAP), "Der übernächste Boss ist geplant")
 	game.total_scrap = 65
-	game.hp = 0.0
-	game._process(STEP)
-	for i in 40:
-		game._process(0.1)
+	_lose(game)
 	check(game.mode == "end", "Der Tod beendet den Endloskampf")
 	check(progress.scrap == banked + 25, "Nur neuer Schrott kommt dazu: %d statt %d" % [progress.scrap, banked + 25])
 	check(progress.stats["bosses_defeated"] == 2 and progress.stats["runs_completed"] == 1, "Ein Einsatz, zwei Bosse")
@@ -299,11 +296,19 @@ func _endless(game: Node) -> void:
 	check(button_with(game, "go_endless") == null, "Danach geht es nicht noch einmal weiter")
 	# A lost run offers nothing.
 	setup(game)
-	game.hp = 0.0
-	game._process(STEP)
-	for i in 40:
-		game._process(0.1)
+	_lose(game)
 	check(game.mode == "end" and button_with(game, "go_endless") == null, "Nach einer Niederlage kein Endloskampf")
+
+
+## First the mech, then the pilot who was thrown out of it.
+func _lose(game: Node) -> void:
+	for hull in 2:
+		game.pilot.safe = 0.0
+		game.hp = 0.0
+		game._process(STEP)
+		for i in 40:
+			if game.pilot.falling():
+				game._process(0.1)
 
 
 ## Every run leaves the mech a little stronger.

@@ -270,10 +270,12 @@ static func _update_event(game) -> void:
 	var tint := Color.WHITE if running else (ScrapUI.CYAN if events.success else ScrapUI.TEXT_MUTED)
 	game.event_title.add_theme_color_override("font_color", tint)
 	game.event_bar.visible = running
-	game.event_hint.visible = running
+	game.event_hint.visible = running or not events.hint().is_empty()
 	if running:
 		game.event_bar.value = events.progress
 		game.event_hint.text = "%s  ·  %d S" % [events.hint(), ceili(events.time_left)]
+	else:
+		game.event_hint.text = events.hint()
 
 
 static func update(game) -> void:

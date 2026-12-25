@@ -8,7 +8,11 @@ wird vereinfacht und mit gebackenen Texturen ausgegeben:
 & 'D:/DevCache/blender/blender-5.2.3-windows-x64/blender.exe' -b --factory-startup -P tools/blender/sculpt/build_people.py -- m standard
 ```
 
-Ein Modell dauert drei bis vier Minuten.
+Ein Modell dauert drei bis fünf Minuten und braucht bis zu 2 GB Arbeitsspeicher,
+also höchstens drei zugleich bauen. Zum Ausprobieren:
+`HEAD_ONLY=1` baut nur den Kopf, `SKIN=1000` kleinere Texturen, `SCULPT_OUT` legt
+das Ergebnis in einen anderen Ordner. Köpfe und Haare stehen in `faces.py`,
+Körper und Falten in `people.py`, Farben in `look.py`.
 
 # Comic-Modelle (Mechs, Waffen, Gegner, Bosse, Stadt, Hangar)
 

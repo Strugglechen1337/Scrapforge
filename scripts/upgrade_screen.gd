@@ -135,6 +135,8 @@ static func open_crate(game) -> void:
 
 
 static func _begin(game, title: String, subtitle: String, look: String, badge := "") -> VBoxContainer:
+	if game.mode == "playing" and not game.autoplay:
+		game.wait_for_hands(0.3)
 	game.mode = "upgrade"
 	game.clear_ui()
 	game.upgrade_cards.clear()

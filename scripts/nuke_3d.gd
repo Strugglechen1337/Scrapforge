@@ -1,29 +1,23 @@
 class_name Nuke3D
 extends Node3D
-## Shows Nuke: the launch box to collect, the missile with its smoke, and a drawn mushroom cloud.
+## Shows Nuke: the launch box to collect, the missile with its smoke, and the mushroom cloud.
 
-const SKIRT := 24
-const STEM := 34
-const COLLAR := 12
-const CAP := 64
 const TRAIL := 34
 const TOP := 34.0
-## Direction from the floor to the camera, which never turns.
-const VIEW := Vector3(0.307, 0.793, 0.527)
+## Half the width of the picture of the cloud in metres, and how its 16 pages are spread over its life. Must
+## match NUKE_PACE in tools/effects/blast_render.gd.
+const CLOUD_REACH := 5.4
+const CLOUD_PACE := 1.7
 const HATCH_TIME := 0.55
 
 var box: MeshInstance3D
 var missile: MeshInstance3D
 var aim: MeshInstance3D
 var front: MeshInstance3D
-var wreath: MeshInstance3D
-## Far and near halves: two round the cap, two round the stem.
-var hoops: Array[MeshInstance3D] = []
-var puffs: MultiMesh
+var cloud: MeshInstance3D
 var smoke: MultiMesh
 var lamp: OmniLight3D
 var glint: OmniLight3D
-var cap_spots := PackedVector3Array()
 
 
 func _ready() -> void:
@@ -41,32 +35,22 @@ func _ready() -> void:
 	flat.size = Vector2(2, 2)
 	aim = _part(flat, ComicLook.shader_material("nuke_ground", {"mode": 0}))
 	front = _part(flat, ComicLook.shader_material("nuke_ground", {"mode": 1}))
-	wreath = _part(flat, ComicLook.shader_material("nuke_ground", {"mode": 4}))
-	for i in 4:
-		var material := ComicLook.shader_material("nuke_ground", {"mode": 2 + i % 2})
-		material.render_priority = -1 if i % 2 == 0 else 1
-		hoops.append(_part(flat, material))
-	for node: MeshInstance3D in [aim, front, wreath] + hoops:
+	var picture := ComicLook.shader_material("comic_book", {"book": load("res://assets/effects/nuke.png"), "seat": 0.17, "glow": 0.25, "grid": 4.0})
+	picture.render_priority = 7
+	cloud = _part(QuadMesh.new(), picture)
+	cloud.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2.5, 2))
+	for node: MeshInstance3D in [aim, front, cloud]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	puffs = _billows("nuke_cloud", {}, SKIRT + STEM + COLLAR + CAP)
-	smoke = _billows("comic_puff", {"ink": 0.75, "opacity": 0.98}, TRAIL)
+	smoke = _billows("puff", {"opacity": 0.98}, TRAIL)
 	lamp = OmniLight3D.new()
 	lamp.light_color = Color("ffb464")
 	lamp.omni_range = 26.0
 	lamp.visible = false
 	add_child(lamp)
-	var spots: Array[Vector3] = []
-	for i in CAP:
-		var y := 1.0 - 2.0 * (i + 0.5) / CAP
-		var a := i * 2.39996
-		spots.append(Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)))
-	# Far side first, so that the near side covers it.
-	spots.sort_custom(func(p: Vector3, q: Vector3) -> bool: return p.dot(VIEW) < q.dot(VIEW))
-	cap_spots = PackedVector3Array(spots)
 	# Drawn once while the game loads, so nothing compiles in the middle of a fight.
-	for multi: MultiMesh in [puffs, smoke]:
-		for i in multi.instance_count:
-			_puff(multi, i, Vector3(0, -3, 0), 0.5, Color.WHITE)
+	cloud.position = Vector3(0, -30, 0)
+	for i in smoke.instance_count:
+		_puff(smoke, i, Vector3(0, -3, 0), 0.5, Color.WHITE)
 
 
 func _billows(shader: String, values: Dictionary, count: int) -> MultiMesh:
@@ -105,11 +89,8 @@ func update(game) -> void:
 	var lying := not nuke.pickups.is_empty()
 	aim.visible = flying
 	front.visible = landed and nuke.wave < Nuke.WAVE_REACH * 0.6
-	wreath.visible = landed
+	cloud.visible = landed
 	lamp.visible = landed and nuke.since_impact() < 1.6
-	for hoop in hoops:
-		hoop.visible = landed
-	puffs.visible_instance_count = -1 if landed else 0
 	smoke.visible_instance_count = -1 if flying else 0
 	if glint:
 		glint.visible = not nuke.active()
@@ -171,48 +152,6 @@ func _cloud(nuke: Nuke, goal: Vector3) -> void:
 	front.set_instance_shader_parameter("fade", clampf(1.0 - nuke.wave / (Nuke.WAVE_REACH * 0.6), 0.0, 1.0))
 	lamp.position = goal + Vector3(0, 3.5, 0)
 	lamp.light_energy = 14.0 * pow(clampf(1.0 - t / 1.6, 0.0, 1.0), 2.0)
-	var grow := 1.0 - pow(1.0 - clampf(t / 2.0, 0.0, 1.0), 3.0)
-	var left := 1.0 - smoothstep(Nuke.CLOUD * 0.62, Nuke.CLOUD, t)
-	var heat := clampf(1.12 - t / 3.6, 0.0, 1.0)
-	var high := 0.5 + grow * 5.0
-	wreath.position = goal + Vector3(0, 0.05, 0)
-	wreath.scale = Vector3.ONE * (1.0 + grow * 3.6)
-	wreath.set_instance_shader_parameter("fade", clampf(1.25 - t / 3.4, 0.0, 1.0))
-	for i in hoops.size():
-		var upper := i < 2
-		var open := 1.0 - pow(1.0 - clampf((t - (0.10 if upper else 0.30)) / 1.5, 0.0, 1.0), 2.0)
-		hoops[i].position = goal + Vector3(0, high * (1.02 if upper else 0.40), 0)
-		hoops[i].scale = Vector3.ONE * maxf(open * (3.3 if upper else 1.7), 0.01)
-		hoops[i].set_instance_shader_parameter("fade", clampf(1.3 - t / 2.4, 0.0, 1.0) * minf(open * 3.0, 1.0))
-	var n := 0
-	# Smoke rolls away over the floor, again the far side first.
-	for i in SKIRT:
-		var a := _far_to_near(i, SKIRT)
-		var out := 0.5 + grow * (1.45 + 0.35 * sin(i * 5.0))
-		_puff(puffs, n, goal + Vector3(cos(a) * out, 0.3 + 0.12 * sin(i * 3.0), sin(a) * out), 0.6 + grow * 0.50, Color(heat * 0.95, 0.0, 0.0, left))
-		n += 1
-	# A pillar of fire, wider at the foot and under the cap.
-	for i in STEM:
-		var k := (i + 0.5) / STEM
-		var a := i * 2.4 + t * 1.6
-		var wide := (0.20 + 0.42 * pow(absf(k - 0.45) * 1.9, 2.0)) * (0.4 + grow * 0.6)
-		_puff(puffs, n, goal + Vector3(cos(a) * wide, 0.25 + k * high * 0.86, sin(a) * wide), 0.75 + grow * 0.55, Color(heat * (1.15 - 0.25 * absf(k - 0.4)), 1.0, 0.0, left * (1.0 - smoothstep(2.6, 4.0, t) * 0.55)))
-		n += 1
-	for i in COLLAR:
-		var a := _far_to_near(i, COLLAR)
-		_puff(puffs, n, goal + Vector3(cos(a) * 0.55 * grow, high * 0.41, sin(a) * 0.55 * grow), 0.35 + grow * 0.42, Color(heat * 0.7, 0.0, 0.0, left))
-		n += 1
-	# The cap boils: every billow swells and sinks on its own.
-	var wide := 0.35 + grow * 1.22
-	for i in CAP:
-		var spot := cap_spots[i]
-		var boil := 1.0 + 0.07 * sin(t * 2.6 + i * 1.7)
-		var at := Vector3(spot.x * wide, maxf(spot.y, -0.45) * wide * 0.78, spot.z * wide) * boil
-		var low := smoothstep(0.35, -0.6, spot.y)
-		_puff(puffs, n, goal + Vector3(0, high, 0) + at, 0.5 + grow * (0.72 + 0.22 * sin(i * 4.1)), Color(heat * (0.62 + 0.45 * low), 0.0, 0.0, left))
-		n += 1
-
-
-## Angles round a circle, starting away from the camera and alternating towards it.
-static func _far_to_near(i: int, count: int) -> float:
-	return atan2(-VIEW.z, -VIEW.x) + PI * i / count * (1.0 if i % 2 else -1.0)
+	cloud.position = goal + Vector3(0, 0.2, 0)
+	cloud.scale = Vector3.ONE * CLOUD_REACH * 2.0
+	cloud.set_instance_shader_parameter("page", 15.0 * pow(clampf(t / Nuke.CLOUD, 0.0, 1.0), 1.0 / CLOUD_PACE))

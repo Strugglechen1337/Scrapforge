@@ -45,6 +45,10 @@ var fires: Array[Dictionary] = []
 var reinforcements: Array[Dictionary] = []
 ## Which boss comes next; -1 draws one of the arena.
 var next_boss := -1
+## Until this moment (milliseconds) a screen that opened in the middle of the fight takes no input.
+var hands_off := 0
+const SECURE_EVERY := 60.0
+var secured_at := 0.0
 var crystals: Array[Vector2] = []
 var crates: Array[Vector2] = []
 ## Repair kits on the floor.
@@ -65,6 +69,7 @@ var next_magnet := WeaponLogic.MAGNET_FIRST
 var white_flash := 0.0
 var next_elite_at := 28.0
 var events := RunEvents.new()
+var allies := RunAllies.new()
 var combo := ComboMeter.new()
 var ride := WreckRide.new()
 ## Who sits in what: the way out of a burning mech, life on foot, tanks and found mechs.
@@ -81,6 +86,8 @@ var endless_from := 0.0
 var booked := {}
 ## Goals and ranks this run brought, for the end screen.
 var new_goals: Array[String] = []
+## Step of the hangar upgrades that this victory put on sale, 0 if none.
+var opened_step := 0
 var new_ranks := 0
 var elapsed := 0.0
 var spawn_clock := 0.0
@@ -524,7 +531,9 @@ func _bank_run(victory: bool) -> void:
 	var ranks: int = bosses_down - int(booked.get("bosses", 0))
 	if booked.is_empty():
 		ranks += 1 if elapsed >= ProgressState.RANK_TIME else 0
+		var open_before := progress.step_limit("hull")
 		new_goals.append_array(progress.record_run(kills, victory, evo_count))
+		opened_step = progress.step_limit("hull") if progress.step_limit("hull") > open_before else 0
 	else:
 		new_goals.append_array(progress.record_more(kills - booked.kills, bosses_down - booked.bosses, evo_count - booked.evos))
 	new_ranks += progress.raise_rank(ranks)
@@ -655,6 +664,19 @@ func play_music(which: String) -> void:
 		am.play_music(which)
 
 
+## Whoever still hammers on a button when the screen changes must not choose something unseen.
+func wait_for_hands(seconds: float) -> void:
+	hands_off = Time.get_ticks_msec() + int(seconds * 1000.0)
+
+
+func _input(event: InputEvent) -> void:
+	if Time.get_ticks_msec() >= hands_off or not mode in ["end", "upgrade"]:
+		return
+	if event is InputEventMouseMotion or event is InputEventScreenDrag or event is InputEventJoypadMotion or not event.is_pressed():
+		return
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(updater) and is_instance_valid(updater.overlay):
 		return
@@ -736,6 +758,7 @@ func spark(at: Vector2, color: Color, count: int) -> void:
 
 
 func start_game() -> void:
+	secured_at = 0.0
 	AudioManager.play_music("combat")
 	weapons = preload("res://scripts/weapons_3d.gd").new()
 	special = SpecialWeapons.new()
@@ -763,6 +786,7 @@ func start_game() -> void:
 	rerolls = UpgradeScreen.rerolls(progress)
 	next_elite_at = 28.0
 	events = RunEvents.new()
+	allies = RunAllies.new()
 	combo = ComboMeter.new()
 	ride = WreckRide.new()
 	boss_at = RunSimulation.BOSS_AT * Mutations.factor(progress.mutations, "boss_at")
@@ -771,6 +795,7 @@ func start_game() -> void:
 	endless_from = 0.0
 	booked = {}
 	new_goals.clear()
+	opened_step = 0
 	new_ranks = 0
 	elapsed = 0.0
 	RunBanner.opening(self)
@@ -1001,6 +1026,11 @@ func _process(delta: float) -> void:
 	damage_texts = damage_texts.filter(func(d): return d.life > 0)
 	if elapsed >= boss_at and not boss_spawned:
 		spawn_boss()
+		secured_at = -INF
+	# If the app dies in the middle of a run the scrap must not be gone.
+	if elapsed - secured_at >= SECURE_EVERY:
+		secured_at = elapsed
+		secure_run()
 	var direction := Aiming.left_stick()
 	if direction == Vector2.ZERO:
 		direction = Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
@@ -1041,12 +1071,15 @@ func _process(delta: float) -> void:
 			player = city.outside(player, 17.0)
 	elif not pilot.falling():
 		city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
+	if not pilot.falling() and pilot.leap <= 0.0 and not ride.riding():
+		player = allies.outside(self, player, 17.0 if pilot.on_foot() else CityBlocks.MECH_REACH)
 	pilot.update(self, delta)
 	if pilot.driving() and not ride.riding():
 		pilot.crush(self, delta)
 	RunSimulation.spawn_waves(self, delta)
 	if not autoplay:
 		events.update(self, delta)
+	allies.update(self, delta)
 	AudioManager.set_listener(player)
 	combo.update(delta)
 	ride.update(self, delta)

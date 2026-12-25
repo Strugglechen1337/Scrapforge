@@ -1,6 +1,6 @@
 shader_type spatial;
-// A drawn explosion: one of the books from tools/effects/explosions.py, always turned to the camera.
-// The books carry their colours multiplied with alpha: ink covers, glow only adds light.
+// An explosion: one of the books from tools/effects/blast_render.gd, always turned to the camera.
+// The books carry their colours multiplied with alpha: smoke covers, fire only adds light.
 render_mode unshaded, blend_premul_alpha, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 #include "res://scripts/veil.gdshaderinc"
 #include "res://scripts/book.gdshaderinc"
@@ -9,6 +9,7 @@ uniform sampler2D book : filter_linear_mipmap, repeat_disable;
 // Height of the seat of the explosion within the frame, 0 bottom to 1 top.
 uniform float seat = 0.5;
 uniform float glow = 1.0;
+uniform float grid = 6.0;
 instance uniform float page = 0.0;
 instance uniform float turn = 0.0;
 instance uniform float flip = 1.0;
@@ -28,7 +29,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 ink = book_page(book, UV, page, 4.0);
+	vec4 ink = book_page(book, UV, page, grid);
 	ink *= mix(0.30, 1.0, hero_gap(VERTEX, VIEW_MATRIX));
 	ALBEDO = ink.rgb * (1.0 + glow * smoothstep(0.35, 1.0, max(ink.r, ink.b)));
 	ALPHA = ink.a;

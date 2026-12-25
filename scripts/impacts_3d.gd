@@ -47,7 +47,7 @@ func _ready() -> void:
 	stone.roughness = 1.0
 	chip.material = stone
 	var quad := QuadMesh.new()
-	quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.5, "opacity": 0.92})
+	quad.material = ComicLook.shader_material("puff", {"opacity": 0.92})
 	var glint := QuadMesh.new()
 	glint.size = Vector2(0.10, 0.10)
 	glint.material = CombatEffects3D.soft_material(true)

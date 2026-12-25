@@ -5,8 +5,8 @@ extends RefCounted
 
 const LEVELS := [
 	{"title": "NORMAL", "hint": "Der Schwarm wird mit jeder Minute zäher.", "hp": 1.0, "bite": 1.0, "spawns": 1.0, "boss": 1.0, "scrap": 0.0},
-	{"title": "HART", "hint": "Zähere Gegner, mehr davon und bissiger. Für einen ausgebauten Hangar.", "hp": 1.45, "bite": 1.4, "spawns": 1.15, "boss": 1.35, "scrap": 0.5},
-	{"title": "ALBTRAUM", "hint": "Nur für voll ausgebaute Mechs. Jeder Fehler tut weh.", "hp": 2.0, "bite": 1.9, "spawns": 1.3, "boss": 1.75, "scrap": 1.0},
+	{"title": "HART", "hint": "Zähere Gegner, mehr davon und bissiger. Ein Sieg öffnet Stufe 4 im Hangar.", "hp": 1.45, "bite": 1.4, "spawns": 1.15, "boss": 1.35, "scrap": 0.5},
+	{"title": "ALBTRAUM", "hint": "Jeder Fehler tut weh. Ein Sieg öffnet Stufe 5 im Hangar.", "hp": 2.0, "bite": 1.9, "spawns": 1.3, "boss": 1.75, "scrap": 1.0},
 ]
 ## What five minutes add to the hull of the swarm and to its damage.
 const GROWTH := 1.4
