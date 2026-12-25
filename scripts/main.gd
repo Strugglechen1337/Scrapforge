@@ -26,6 +26,9 @@ var state = UpgradeState.new()
 var progress := ProgressState.new()
 var run_scrap_banked := false
 var last_banked_scrap := 0
+## Everything collected is kept, however the run ends. A victory puts this share on top.
+const VICTORY_BONUS := 0.5
+var victory_bonus := 0
 var definitions: Dictionary = {}
 var skins: Dictionary = {}
 var selected_skin := "standard"
@@ -90,6 +93,8 @@ var level := 1
 var kills := 0
 var mode := "menu"
 var panel: Control
+## The gauges of the running fight. They wait behind cards and pause: building them anew would hang the picture.
+var hud_panel: Control
 var faded_mode := ""
 var status: Label
 var hp_bar: ForgeBar
@@ -130,6 +135,8 @@ var shake_enabled := true
 var numbers_enabled := true
 ## The player points the weapons with the right stick, see Aiming.
 var manual_aim := false
+## Phones with fast screens: even sixty pictures look calmer than a rate that jumps around below 120.
+var full_rate := false
 var shake := 0.0
 var shake_offset := Vector2.ZERO
 var camera_feedback := CameraFeedback.new()
@@ -190,6 +197,7 @@ func _ready() -> void:
 	for skin_id in SKIN_IDS:
 		skins[skin_id] = load("res://data/skins/" + skin_id + ".tres")
 	load_settings()
+	apply_frame_rate()
 	if DisplayServer.get_name() != "headless":
 		progress.load_from()
 		if not progress.is_livery_unlocked(selected_skin):
@@ -334,6 +342,7 @@ func save_settings(path: String = SETTINGS_PATH) -> void:
 	cfg.set_value("display", "shake_enabled", shake_enabled)
 	cfg.set_value("display", "numbers", numbers_enabled)
 	cfg.set_value("controls", "manual_aim", manual_aim)
+	cfg.set_value("display", "full_rate", full_rate)
 	cfg.set_value("display", "language", language)
 	cfg.set_value("display", "fullscreen", fullscreen_enabled)
 	cfg.set_value("display", "graphics_quality", graphics_quality)
@@ -350,11 +359,17 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 		numbers_enabled = bool(cfg.get_value("display", "numbers", true))
 		CombatEffects3D.numbers = numbers_enabled
 		manual_aim = bool(cfg.get_value("controls", "manual_aim", false))
+		full_rate = bool(cfg.get_value("display", "full_rate", false))
 		language = str(cfg.get_value("display", "language", "de"))
 		fullscreen_enabled = bool(cfg.get_value("display", "fullscreen", false))
 		var quality := str(cfg.get_value("display", "graphics_quality", "hoch"))
 		if quality in ["hoch", "mittel", "niedrig"]:
 			graphics_quality = quality
+
+
+## Only phones get a limit. On a PC the screen itself sets the pace.
+func apply_frame_rate() -> void:
+	Engine.max_fps = 60 if OS.has_feature("mobile") and not full_rate else 0
 
 
 func select_skin(skin_id: String, path: String = SETTINGS_PATH) -> void:
@@ -379,8 +394,10 @@ func _boot_cover() -> void:
 	layer.add_child(cover)
 	add_child(layer)
 	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var rehearsal := UpgradeScreen.rehearse(self)
 	while is_instance_valid(world_3d) and Engine.get_frames_drawn() < world_3d.boot_until + 2:
 		await get_tree().process_frame
+	rehearsal.queue_free()
 	var tween := cover.create_tween().set_ignore_time_scale(true)
 	tween.tween_property(cover, "color:a", 0.0, 0.24)
 	tween.tween_callback(layer.queue_free)
@@ -388,7 +405,13 @@ func _boot_cover() -> void:
 
 func clear_ui() -> void:
 	if is_instance_valid(panel):
-		panel.queue_free()
+		if panel == hud_panel and mode in ["upgrade", "pause", "settings"]:
+			panel.visible = false
+			panel.process_mode = Node.PROCESS_MODE_DISABLED
+		else:
+			panel.queue_free()
+	if mode not in ["upgrade", "pause", "settings"] and is_instance_valid(hud_panel) and hud_panel != panel:
+		hud_panel.queue_free()
 	panel = Control.new()
 	panel.theme = ScrapUI.get_theme()
 	add_child(panel)
@@ -438,6 +461,7 @@ func show_settings() -> void:
 
 
 func show_pause() -> void:
+	secure_run()
 	GameMenus.show_pause(self)
 
 
@@ -486,7 +510,12 @@ func _bank_run(victory: bool) -> void:
 	for evo_id: String in EVO_IDS:
 		if pilot.mech_state(self).level(evo_id) > 0:
 			evo_count += 1
-	last_banked_scrap += progress.add_run_scrap(total_scrap - int(booked.get("scrap", 0)))
+	var gained := progress.add_run_scrap(total_scrap - int(booked.get("scrap", 0)))
+	if victory and booked.is_empty():
+		victory_bonus = roundi(gained * VICTORY_BONUS)
+		progress.scrap += victory_bonus
+	last_banked_scrap += gained + victory_bonus * int(booked.is_empty())
+	progress.unfinished = 0
 	progress.record_best("best_combo", combo.best)
 	if endless:
 		progress.record_best("best_endless", int(elapsed - endless_from))
@@ -501,6 +530,43 @@ func _bank_run(victory: bool) -> void:
 	new_ranks += progress.raise_rank(ranks)
 	booked = {"scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
 	progress.save()
+
+
+func in_run() -> bool:
+	return mode in ["playing", "upgrade", "pause"] or (mode == "settings" and resume_mode == "pause")
+
+
+## The app may be closed at any moment: writes down what this run is worth so far. If the run goes on and
+## ends the usual way, _bank_run() takes the note back.
+func secure_run() -> void:
+	if autoplay or run_scrap_banked or not in_run():
+		return
+	progress.unfinished = progress.scrap_worth(total_scrap - int(booked.get("scrap", 0)))
+	progress.save()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			secure_run()
+		NOTIFICATION_APPLICATION_PAUSED:
+			secure_run()
+			# Whoever comes back finds the pause menu, not a mech in the middle of a swarm.
+			if mode == "playing" and not autoplay and not pilot.falling():
+				show_pause()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			_go_back()
+
+
+## The back gesture of a phone does what [ESC] does and only leaves the game from the title picture.
+func _go_back() -> void:
+	if mode == "menu":
+		get_tree().quit()
+		return
+	var press := InputEventAction.new()
+	press.action = "ui_cancel"
+	press.pressed = true
+	Input.parse_input_event(press)
 
 
 ## The victory is banked; the same run goes on until the mech falls.
@@ -524,6 +590,22 @@ func go_endless() -> void:
 
 func build_hud() -> void:
 	GameHUD.build(self)
+	hud_panel = panel
+
+
+## Brings the waiting gauges back. Returns false if there are none.
+func _wake_hud() -> bool:
+	if not is_instance_valid(hud_panel) or hud_panel.is_queued_for_deletion() or hud_panel == panel:
+		return false
+	if is_instance_valid(panel):
+		panel.queue_free()
+	panel = hud_panel
+	panel.visible = true
+	panel.process_mode = Node.PROCESS_MODE_INHERIT
+	faded_mode = mode
+	_update_safe_layout()
+	update_hud()
+	return true
 
 
 func make_boss_bar() -> void:
@@ -698,6 +780,7 @@ func start_game() -> void:
 	hp = max_hp()
 	run_scrap_banked = false
 	last_banked_scrap = 0
+	victory_bonus = 0
 	xp = 0
 	xp_rest = 0.0
 	total_scrap = 0
@@ -733,7 +816,8 @@ func start_game() -> void:
 
 func resume_game() -> void:
 	mode = "playing"
-	build_hud()
+	if not _wake_hud():
+		build_hud()
 
 
 ## A heavy shot pushes the mech and the view back. `strength` is 1 for a rocket.

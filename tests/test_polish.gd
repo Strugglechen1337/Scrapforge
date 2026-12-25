@@ -147,6 +147,14 @@ func run_tests() -> void:
 			mech.pressed.emit()
 			await process_frame
 		check(game.progress.is_chassis_unlocked(game.progress.selected_chassis), "Nur freigeschaltete Mechs")
+	# The two small pictures replace the big one, and only here.
+	var lenses: Portraits3D = game.world_3d.portraits
+	check(lenses.running and root.disable_3d and lenses.pilot.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "Mech und Pilot sind im Bild")
+	for arena: String in ArenaCatalog.ARENA_IDS:
+		check(MutationScreen._photo(arena) != null, "Bild der Arena %s" % arena)
+	game.start_game()
+	game.world_3d.update_view()
+	check(not lenses.running and not root.disable_3d and lenses.mech.render_target_update_mode == SubViewport.UPDATE_DISABLED, "Im Einsatz zeichnet wieder die große Kamera")
 
 	print("test_polish: %d Fehler" % failures)
 	game.queue_free()

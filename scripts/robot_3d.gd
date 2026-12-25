@@ -36,6 +36,11 @@ const HEEL := -0.13
 const TOE := 0.17
 const HEEL_FIRST := -0.24
 const TOE_OFF := 0.52
+## How each body goes down: metres the torso drops, how far it tips forwards and to the side.
+const FALLS := {
+	"colossus": [0.44, 0.30, 0.13], "vanguard": [0.56, -0.62, 0.20], "assault": [0.46, 0.16, 0.10],
+	"bastion_mech": [0.54, 0.52, 0.22], "artillery": [0.52, 0.40, -0.16],
+}
 ## Below this share of its hull the mech starts to limp. At a quarter it is a wreck on legs.
 const LIMPS_BELOW := 0.62
 ## How hard a shot throws the mech back, and how far to the side of the weapon it twists.
@@ -265,6 +270,12 @@ func update_parts() -> void:
 			part.position += part.basis.orthonormalized() * Vector3(-0.18, -0.08, 0.02)
 		if mod_id in BIG_WEAPONS or UpgradeState.base_of(mod_id) in BIG_WEAPONS:
 			part.scale *= 1.4 * (1.0 + 0.03 * (int(part.get_meta("level")) - 1))
+		if fallen > 0.01 and sock_name in ["left_arm", "right_arm"]:
+			# The hand lets go: the gun lies next to the wreck.
+			var side := 1.0 if sock_name == "left_arm" else -1.0
+			var lying := Transform3D((Basis(Vector3.UP, side * 0.85) * Basis(Vector3.BACK, side * 1.1)).scaled(part.scale), Vector3(side * 0.95, 0.16, 0.62))
+			part.transform = part.transform.interpolate_with(lying, minf(fallen, 1.0))
+			continue
 		_aim_part(part, UpgradeState.base_of(mod_id))
 
 
@@ -428,7 +439,7 @@ func _show_damage(damage: float, delta: float) -> void:
 		for node in parts.find_children("*", "MeshInstance3D", true, false):
 			node.set_instance_shader_parameter("damage", next * 0.8)
 	if wreckage == null:
-		if damage < 0.35 or ComicLook.lite():
+		if damage < MechDamage.SPARKS_FROM or ComicLook.lite():
 			return
 		wreckage = MechDamage.new()
 		add_child(wreckage)
@@ -507,15 +518,16 @@ func _pose(game, speed: float, delta: float) -> void:
 	# The bad leg is the left one: the body drops onto it and jerks up again.
 	lowered += limp * 0.075 * maxf(sin(gait), 0.0)
 	lowered -= sin(clock * 1.8) * 0.006 * alive
-	lowered += fallen * 0.44
+	var fall: Array = FALLS.get(chassis_id, FALLS.colossus)
+	lowered += fallen * float(fall[0])
 
 	var local_tilt := tilt * global_basis.orthonormalized()
 	var ache := wounded * (0.10 + 0.02 * sin(clock * 2.3))
-	var twitch := (sin(clock * 47.0) * sin(clock * 5.3) * maxf(sin(clock * 1.7), 0.0)) * wounded * 0.035 * alive
+	var sway := sin(clock * 2.9) * sin(clock * 1.3) * wounded * 0.022 * alive
 	var lean := Basis.from_euler(Vector3(
-		local_tilt.z + dash_lean * 0.24 + crouch * 0.22 + ache * alive + beat * 0.018 * stride + fallen * 0.30,
+		local_tilt.z + dash_lean * 0.24 + crouch * 0.22 + ache * alive + beat * 0.018 * stride + fallen * fall[1],
 		0.0,
-		-local_tilt.x + shift * 0.9 + limp * 0.11 * sin(gait) * signf(hips["thigh_l"].x) + twitch + fallen * 0.13 * signf(hips["thigh_l"].x)))
+		-local_tilt.x + shift * 0.9 + limp * 0.11 * sin(gait) * signf(hips["thigh_l"].x) + sway + fallen * fall[2] * signf(hips["thigh_l"].x)))
 	var turn := aim_yaw + twist * 0.13 - sin(gait) * 0.07 * stride
 	var waist := lean * Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -body_recoil * 0.17)
 	var back := Basis(Vector3.UP, aim_yaw) * Vector3(0, 0, -body_recoil * 0.09)

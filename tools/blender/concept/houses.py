@@ -182,6 +182,91 @@ def car(seed, col, van=False):
     return h
 
 
+def wheels(h, places, r, w):
+    for x, z in places:
+        side = 1 if z > 0 else -1
+        h.chunk(2, (x, r, z))
+        n = len(h.faces)
+        h.cyl((x, r, z - side * w), (x, r, z + side * .02), r, None, 12, "dark", (.10, .10, .10))
+        h.cyl((x, r, z), (x, r, z + side * .035), r * .55, None, 8, "dark", (.45, .36, .3))
+        for q in range(n, len(h.faces)):
+            h.faces[q] = (h.faces[q][0], h.faces[q][1], SURF["dark" if q < n + 14 else "rust"], h.faces[q][3])
+
+
+def jeep(seed, col):
+    """Armoured off-roader: high, broad wheels, bull bar, roof hatch and a roof rack."""
+    h = House(seed)
+    dark, glass = (.12, .12, .12), (.10, .13, .15)
+
+    def part(kind, c, *solids):
+        h.chunk(kind, c)
+        for s in solids:
+            h.solid(*s)
+    part(0, (0, .28, 0), ((0, .30, 0), (1.34, .20, .58), "rust", col, (.98, .95)), ((0, .18, 0), (1.18, .08, .44), "dark", dark))
+    # Cabin: posts and roof around dark glass.
+    part(0, (-.16, .52, 0), ((-.17, .50, 0), (.80, .22, .56), "dark", glass, (.90, .88)), ((-.17, .425, 0), (.84, .07, .60), "rust", shade(col, 1.05)))
+    for x in (-.55, -.17, .20):
+        part(2, (x, .51, .27), ((x, .51, .275), (.055, .22, .03), "rust", shade(col, .95)), ((x, .51, -.275), (.055, .22, .03), "rust", shade(col, .95)))
+    part(0, (-.18, .64, 0), ((-.18, .635, 0), (.78, .05, .54), "rust", shade(col, 1.12), (.95, .92)), ((-.10, .675, 0), (.24, .04, .24), "rust", shade(col, .7), (.85, .85)))
+    part(2, (-.18, .70, .22), ((-.18, .70, .22), (.72, .02, .02), "dark", dark), ((-.18, .70, -.22), (.72, .02, .02), "dark", dark), ((-.50, .70, 0), (.02, .02, .44), "dark", dark))
+    part(0, (.46, .43, 0), ((.45, .425, 0), (.40, .07, .52), "rust", shade(col, .92), (.94, .92)), ((.45, .47, 0), (.16, .02, .20), "dark", dark))
+    part(1, (.69, .30, 0), ((.675, .33, 0), (.03, .13, .40), "dark", dark), ((.72, .26, 0), (.05, .07, .60), "rust", shade(col, .6)), ((.735, .40, .17), (.02, .20, .02), "dark", (.2, .2, .2)), ((.735, .40, -.17), (.02, .20, .02), "dark", (.2, .2, .2)), ((.735, .49, 0), (.02, .02, .36), "dark", (.2, .2, .2)))
+    part(1, (.68, .35, .22), ((.685, .35, .23), (.02, .06, .08), "glow", (.9, .62, .25)), ((.685, .35, -.23), (.02, .06, .08), "glow", (.9, .62, .25)))
+    for s in (-1, 1):
+        part(2, (-.17, .30, s * .30), ((-.17, .32, s * .30), (.44, .15, .03), "rust", shade(col, 1.1)), ((-.17, .19, s * .33), (.52, .03, .07), "dark", dark))
+    for x in (-.43, .42):
+        for s in (-1, 1):
+            part(0, (x, .36, s * .30), ((x, .37, s * .30), (.40, .05, .14), "rust", shade(col, .8), (.8, .9)))
+    part(1, (-.70, .38, 0), ((-.70, .40, 0), (.07, .24, .24), "dark", dark, (.9, .7)))
+    wheels(h, [(-.43, .31), (.42, .31), (-.43, -.31), (.42, -.31)], .17, .15)
+    h.part = 0
+    for _ in range(6):
+        a = h.rng.uniform(0, math.tau)
+        h.solid((math.cos(a) * .85, .02, math.sin(a) * .52), (.10, .03, .08), "fixed", (.26, .24, .22), (.7, .7), (0, h.rng.uniform(0, 90), 0))
+    return h
+
+
+def bus(seed, col, stripe):
+    """City bus. Posts between open windows, seats inside, a roof in four plates."""
+    h = House(seed)
+    L, Wd, lo, hi = 3.0, .78, .46, .80
+    dark = (.12, .12, .12)
+
+    def part(kind, c, *solids):
+        h.chunk(kind, c)
+        for s in solids:
+            h.solid(*s)
+    n = 4
+    step = L / n
+    for i in range(n):
+        x = -L / 2 + step * (i + .5)
+        part(0, (x, .20, 0), ((x, .20, 0), (step * .99, .07, Wd * .95), "dark", (.16, .16, .16)))
+        for s in (-1, 1):
+            part(2, (x, .33, s * Wd / 2), ((x, .32, s * (Wd / 2 - .015)), (step * .985, .27, .03), "rust", shade(col, h.rng.uniform(.92, 1.08))), ((x, .43, s * (Wd / 2)), (step * .985, .05, .02), "rust", stripe))
+            for q in (-.5, .0):
+                px = x + step * q + .03
+                part(2, (px, .62, s * Wd / 2), ((px, .62, s * (Wd / 2 - .015)), (.05, hi - lo + .02, .03), "rust", shade(col, .9)))
+        if i != 1:
+            part(0, (x, .84, 0), ((x, .83, 0), (step * .985, .06, Wd), "rust", shade(col, h.rng.uniform(1.0, 1.16)), (.99, .90)))
+        else:
+            # Here the roof is torn open.
+            part(0, (x - .2, .84, .1), ((x - .22, .83, .12), (step * .42, .05, Wd * .7), "rust", shade(col, .8), (.8, .9), (0, 0, -9)))
+            part(0, (x + .28, .83, 0), ((x + .29, .82, -.06), (.12, .05, Wd * .8), "rust", shade(col, .8), (.9, .8), (0, 0, 12)))
+        for s in (-1, 1):
+            part(1, (x, .36, s * .2), ((x, .33, s * .2), (.18, .06, .22), "dark", (.30, .12, .09)), ((x - .08, .43, s * .2), (.04, .22, .22), "dark", (.34, .14, .10)))
+    part(1, (L / 2, .35, 0), ((L / 2, .32, 0), (.05, .28, Wd * .98), "rust", shade(col, 1.05)), ((L / 2 + .03, .24, 0), (.04, .07, Wd), "dark", dark))
+    part(1, (L / 2, .62, 0), ((L / 2 - .01, .63, .0), (.04, .34, .04), "dark", dark), ((L / 2 - .01, .63, .36), (.05, .36, .05), "rust", col), ((L / 2 - .01, .63, -.36), (.05, .36, .05), "rust", col), ((L / 2, .79, 0), (.05, .08, Wd * .92), "dark", (.08, .08, .08)))
+    part(1, (L / 2, .33, .28), ((L / 2 + .03, .34, .28), (.02, .07, .10), "glow", (.9, .62, .25)), ((L / 2 + .03, .34, -.28), (.02, .07, .10), "glow", (.9, .62, .25)))
+    part(1, (-L / 2, .5, 0), ((-L / 2, .34, 0), (.05, .32, Wd * .98), "rust", shade(col, .85)), ((-L / 2, .66, 0), (.04, .30, Wd * .9), "dark", (.13, .15, .16)))
+    part(0, (-.9, .89, 0), ((-.92, .88, 0), (.34, .06, .32), "rust", shade(col, .7), (.85, .85)))
+    wheels(h, [(-.95, .37), (.92, .37), (-.95, -.37), (.92, -.37)], .155, .12)
+    h.part = 0
+    for _ in range(10):
+        a = h.rng.uniform(0, math.tau)
+        h.solid((math.cos(a) * 1.6, .02, math.sin(a) * .62), (.11, .03, .09), "fixed", (.28, .26, .24), (.7, .7), (0, h.rng.uniform(0, 90), 0))
+    return h
+
+
 CONCRETE, SAND, BRICK, DIRTY = (.56, .53, .48), (.62, .54, .43), (.53, .33, .24), (.46, .46, .44)
 
 
@@ -194,6 +279,8 @@ def all_houses():
         "house_e": house(12, 2, 3, 1, "plaster", DIRTY, .55, roof=True),
         "car_a": car(5, (.50, .30, .20)),
         "car_b": car(6, (.36, .42, .42), True),
+        "jeep": jeep(7, (.34, .36, .27)),
+        "bus": bus(9, (.60, .57, .50), (.52, .27, .15)),
         # Skyline around the arena: taller, never collapses.
         "tower_a": house(21, 5, 3, 6, "plaster", CONCRETE, .8, tank=True),
         "tower_b": house(23, 6, 3, 5, "brick", BRICK, .9, (.58, .52, .46)),
@@ -213,6 +300,60 @@ def rubble(seed, n=26, r=1.0, col=CONCRETE):
         c = {"plaster": col, "brick": BRICK, "rust": (.46, .29, .2)}[surf]
         long = g.random() < .3
         h.solid((math.cos(a) * d, k * r * .28 * g.uniform(.5, 1) + s * .15, math.sin(a) * d), (s * (2.4 if long else 1), s * (.22 if long else .5), s * (.3 if long else .8)), "fixed" if surf == "plaster" else surf, shade(c, g.uniform(.65, 1.1)), (g.uniform(.7, 1), g.uniform(.7, 1)), (g.uniform(-35, 35), g.uniform(0, 180), g.uniform(-35, 35)))
+    return h
+
+
+def wreckage(seed):
+    """What a fallen pilot leans against, at -z: broken slabs of a wall with their steel, bricks around."""
+    h = House(seed)
+    g = h.rng
+    grey, pale = (.50, .48, .45), (.58, .55, .50)
+
+    def stone(c, s, surf="concrete", col=grey, rot=(0, 0, 0), rough=.24, count=20):
+        """A lump of concrete: random points on a box, so no edge is straight."""
+        pts = []
+        for _ in range(count):
+            p = [g.uniform(-1, 1) for _ in range(3)]
+            p[g.randrange(3)] = g.choice((-1, 1))
+            pts.append([p[k] * s[k] / 2 * g.uniform(1 - rough, 1) for k in range(3)])
+        n = len(h.faces)
+        h.hull(pts, "paint", shade(col, g.uniform(.82, 1.08)), .008, origin=c, rot=rot)
+        for i in range(n, len(h.faces)):
+            f = h.faces[i]
+            h.faces[i] = (f[0], f[1], SURF[surf], f[3])
+
+    def steel(a, b, c):
+        for p, q in ((a, b), (b, c)):
+            n = len(h.faces)
+            h.cyl(p, q, .010, None, 6, "metal", (.30, .17, .11))
+            for i in range(n, len(h.faces)):
+                f = h.faces[i]
+                h.faces[i] = (f[0], f[1], SURF["rust"], f[3])
+
+    # The slab at the back and the one the pilot leans on.
+    stone((-.14, .40, -.80), (.62, .98, .17), "concrete", pale, (-24, 6, 7), .16, 34)
+    stone((.42, .27, -.86), (.50, .66, .20), "plaster", pale, (-14, -18, -16), .18, 28)
+    stone((.03, .12, -.62), (.66, .30, .40), rot=(-10, 8, 3), rough=.20, count=30)
+    stone((-.52, .10, -.60), (.36, .26, .34), rot=(8, 34, -9))
+    stone((.52, .10, -.46), (.34, .24, .30), rot=(-6, 52, 12))
+    stone((-.40, .07, -.98), (.52, .20, .42), rot=(4, 15, 6))
+    for k in range(3):
+        x = -.33 + .17 * k
+        top = Vector((x + .03, .80 - .05 * k, -.98))
+        bend = top + Vector((g.uniform(-.05, .05), .16, -.05))
+        steel(top, bend, bend + Vector((g.uniform(-.14, .14), .07, g.uniform(.02, .12))))
+    for _ in range(9):
+        a = g.uniform(math.radians(195), math.radians(345))
+        d = g.uniform(.72, 1.15)
+        s = g.uniform(.07, .16)
+        stone((math.cos(a) * d, s * .28, math.sin(a) * d * .9 - .05), (s * 1.3, s, s), rot=(g.uniform(-20, 20), g.uniform(0, 180), g.uniform(-20, 20)), count=14)
+    for x, z in ((.40, .46), (-.50, .60), (.62, -.05), (-.70, -.12), (.30, .82)):
+        s = g.uniform(.05, .10)
+        stone((x, s * .3, z), (s * 1.4, s, s), rot=(0, g.uniform(0, 180), g.uniform(-14, 14)), count=14)
+    for _ in range(11):
+        a = g.uniform(0, math.tau)
+        d = g.uniform(.62, 1.10)
+        h.solid((math.cos(a) * d, .032, math.sin(a) * d * .9 - .1), (.15, .062, .072), "brick", shade(BRICK, g.uniform(.75, 1.15)), (.96, .94), (g.uniform(-9, 9), g.uniform(0, 180), g.uniform(-9, 9)))
     return h
 
 

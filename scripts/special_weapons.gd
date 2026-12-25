@@ -131,6 +131,8 @@ func _strike(game, id: String, level: int, damage: float) -> bool:
 			SwarmPhysics.knock(next, next.pos - game.player, 90.0)
 			var at := Vector3(next.pos.x / 50.0, WeaponLogic.target_height(next), next.pos.y / 50.0)
 			game.world_3d.bolts.strike(from, at)
+			if jump == 0 and not ComicLook.lite():
+				game.world_3d.effects_3d.blow(next.pos, "shock", 1.15, 0.7)
 			game.world_3d.effects_3d.hit(next.pos, (next.pos - game.player).normalized())
 			if jump < 2:
 				game.world_3d.effects_3d.damage(next.pos, int(hit), hit > damage)

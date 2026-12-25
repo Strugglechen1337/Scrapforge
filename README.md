@@ -22,6 +22,16 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 | **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
 | ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
 
+## Neu in Phase 25
+
+![Einsatz planen mit Vorschau von Mech, Pilot und Arena](docs/screenshots/auswahl.jpg)
+
+- **Einsatz planen:** Vor dem Start stehen drei Vorschauen nebeneinander: der gewählte Mech mit Hülle, Tempo und Schutz, der Pilot und ein Bild der Arena.
+- **Echtes Feuer:** Flammen, Rauch und der Strahl des Flammenwerfers stammen aus einer Strömungssimulation in Blender, dazu kommen sechs Arten von Explosionen. Alles entsteht per Skript in [tools/effects/](tools/effects/).
+- **Sichtbare Schäden:** Mechs und Panzer gehen in vier Stufen kaputt, vom Einschussloch bis zum brennenden Wrack. Getroffene Häuser, Autos und Container brennen, Piloten tragen Verbände und zerrissene Anzüge.
+- **Schrott bleibt:** Wer fällt oder aufgibt, behält den ganzen Schrott, ein Sieg bringt 50 % mehr. Auch beim Schließen mitten im Einsatz geht nichts verloren.
+- **Ruhigerer Klang:** Effekte liegen jetzt unter der Musik und wiederholen sich weniger aufdringlich.
+
 ## Neu in Phase 24
 
 - **Lesbarer Kampf:** Explosionen öffnen sich vor dem Mech, Treffer blitzen kurz auf statt Gegner weiß zu färben, Schadenszahlen sind kleiner und lassen sich abschalten. Liegende Erfahrung sammelt sich zu größeren Stücken.

@@ -123,6 +123,12 @@ def main():
     if "city" in groups:
         for name, mesh in houses.all_houses().items():
             single(name, mesh, distance=.9)
+    if "cars" in groups:
+        single("jeep", houses.jeep(7, (.34, .36, .27)), distance=.5)
+        single("bus", houses.bus(9, (.60, .57, .50), (.52, .27, .15)), distance=.5)
+    if "wreckage" in groups:
+        single("wreckage", houses.wreckage(12), distance=.3)
+    if "city" in groups:
         single("rubble_a", houses.rubble(31), distance=.4)
         single("rubble_b", houses.rubble(35, 34, 1.6, houses.SAND), distance=.4)
         single("pipes", houses.pipes(41), distance=.8)

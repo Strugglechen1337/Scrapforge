@@ -2,6 +2,7 @@ shader_type spatial;
 // Mechs, weapons, bosses and small objects of the comic style.
 render_mode specular_disabled;
 #include "res://scripts/comic.gdshaderinc"
+#include "res://scripts/battle.gdshaderinc"
 
 uniform vec4 paint : source_color = vec4(0.30, 0.31, 0.21, 1.0);
 uniform vec4 camo : source_color = vec4(0.19, 0.20, 0.14, 1.0);
@@ -36,9 +37,9 @@ void vertex() {
 void fragment() {
 	bool fixed = fixed_class > -0.5;
 	float cls = fixed ? fixed_class : round(UV.y);
-	vec3 base = fixed ? fixed_base.rgb : pow(COLOR.rgb, vec3(2.2));
+	vec3 base = fixed ? fixed_base.rgb : comic_colour(COLOR.rgb);
 	float ao = fixed ? 1.0 : COLOR.a;
-	vec3 n = normalize(local_n);
+	vec3 n = comic_way(local_n);
 	vec2 uv = comic_uv(local, n) * detail;
 	vec4 fine = texture(grunge, uv * 1.7);
 	vec3 col = base;
@@ -73,43 +74,13 @@ void fragment() {
 		if (skin) {
 			col = comic_rust(col, uv * 1.3 + 0.61, ao, rust + damage * 0.24);
 		}
-		float worst = smoothstep(0.55, 0.9, damage);
 		col = mix(col, vec3(dot(col, vec3(0.35))) * vec3(1.0, 0.82, 0.70), damage * 0.45);
 		col *= mix(1.0, 0.45, damage * smoothstep(0.42, 0.62, texture(grunge, uv * 0.23 + 0.3).r));
-		// Bullet holes: black core, torn bright rim, scorched ring.
-		for (int k = 0; k < 2; k++) {
-			vec2 grid = uv * (k == 0 ? 6.2 : 2.3) + float(k) * 7.3;
-			vec2 cell = floor(grid);
-			vec3 h = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
-			// The big holes only come late.
-			if (h.z > (k == 0 ? damage * 0.55 - 0.06 : worst * 0.34)) {
-				continue;
-			}
-			vec2 d = fract(grid) - 0.32 - h.xy * 0.36;
-			float a = atan(d.y, d.x);
-			float jag = sin(a * 6.0 + h.x * 40.0) * 0.45 + sin(a * 11.0 + h.y * 40.0) * 0.35;
-			float r = length(d) / (k == 0 ? 0.15 : 0.25) - jag * 0.22;
-			col *= mix(0.30, 1.0, smoothstep(0.9, 1.9, r));
-			// Only the side away from the light shows its bent edge.
-			col = mix(col, vec3(0.20, 0.17, 0.14), step(r, 0.98) * step(d.x * 0.4, d.y) * (skin ? 0.9 : 0.3));
-			col = mix(col, vec3(0.012, 0.010, 0.010), step(r, 0.80));
-			// Something burns inside the big ones.
-			if (k == 1) {
-				float glut = texture(grunge, uv * 1.1 + TIME * 0.05).r;
-				float fire = step(r, 0.62) * smoothstep(0.50, 0.62, glut);
-				emit += mix(vec3(1.1, 0.14, 0.015), vec3(1.6, 0.55, 0.08), smoothstep(0.7, 0.8, glut)) * fire * worst;
-			}
-			if (r < 0.78) {
-				gloss = 0.0;
-			}
-		}
+		float shine = gloss;
+		battle_holes(col, emit, shine, uv, skin ? 1.0 : 0.0, damage);
+		gloss = shine;
 		if (cls > 2.5 && cls < 3.5) {
-			// Lamps and the visor turn from their colour to a weak orange and flicker.
-			float weak = smoothstep(0.55, 0.72, damage);
-			emit = mix(emit, vec3(1.0, 0.36, 0.05) * dot(emit, vec3(0.5)), weak);
-			emit *= mix(1.0, 0.25 + 0.75 * step(0.25, fract(sin(floor(TIME * 11.0)) * 43.7)), weak);
-			emit *= 1.0 - smoothstep(0.95, 1.0, damage);
-			col = mix(col, vec3(0.02), smoothstep(0.95, 1.0, damage));
+			battle_lamp(col, emit, damage);
 		}
 	}
 	col *= comic_strokes(uv * 1.3);
@@ -122,6 +93,6 @@ void fragment() {
 
 void light() {
 	DIFFUSE_LIGHT += comic_diffuse(NORMAL, LIGHT, ATTENUATION, LIGHT_COLOR);
-	float h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(0.93, 0.955, h) * gloss * 0.5;
+	float h = max(dot(NORMAL, comic_way(LIGHT + VIEW)), 0.0);
+	DIFFUSE_LIGHT += LIGHT_COLOR * min(ATTENUATION, NEAREST) * smoothstep(0.93, 0.955, h) * gloss * 0.5;
 }

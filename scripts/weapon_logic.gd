@@ -198,7 +198,7 @@ static func land(game, shell: Dictionary) -> void:
 			game.hit_flash = 0.5
 			game.feedback("player_shot")
 		game.play_sfx(&"explosion", shell.pos)
-		game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius)
+		game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius, "inferno" if shell.get("burns", false) else "ground")
 		if shell.get("burns", false):
 			BossAttacks.ignite(game, shell.pos)
 		return
@@ -217,7 +217,7 @@ static func land(game, shell: Dictionary) -> void:
 	game.feedback("heavy_hit")
 	SwarmPhysics.knock_area(game.enemies, shell.pos, shell.radius, 440.0)
 	game.play_sfx(&"explosion", shell.pos)
-	game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius)
+	game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius, "shrapnel" if shell.get("by", "") == "mines" else "ground")
 
 
 static func update_bullets(game, delta: float) -> void:
@@ -354,7 +354,6 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 		game.world_3d.effects_3d.explode(bullet.pos, 0)
 	elif is_rocket or is_swarm or is_cannon:
 		game.world_3d.effects_3d.burst(bullet.pos, "explosion")
-	game.hit_flash = 0.15
 	if enemy.kind in CameraFeedback.BOSS_KINDS:
 		game.feedback("boss_hit")
 	game.spark(bullet.pos, game.CYAN, 5)
