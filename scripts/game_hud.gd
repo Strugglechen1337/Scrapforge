@@ -39,6 +39,7 @@ static func build(game) -> void:
 
 	make_dash_panel(game)
 	make_boss_bar(game)
+	make_event_panel(game)
 	update(game)
 
 
@@ -159,9 +160,56 @@ static func make_boss_bar(game) -> void:
 	game.boss_panel.add_child(game.boss_bar)
 
 
+# Same place as the boss bar; events never run during the boss fight.
+static func make_event_panel(game) -> void:
+	var pointer := EventPointer.new()
+	pointer.game = game
+	game.panel.add_child(pointer)
+	pointer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	game.event_panel = Control.new()
+	game.event_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	game.event_panel.position = Vector2(400, 74)
+	game.event_panel.custom_minimum_size = Vector2(480, 70)
+	game.event_panel.visible = false
+	game.panel.add_child(game.event_panel)
+	ScrapUI.anchor_horizontal(game.event_panel, 0.5)
+	game.event_title = game.heading("", 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	game.event_title.add_theme_font_override("font", ScrapUI.font(700, 3))
+	game.event_title.custom_minimum_size = Vector2(480, 0)
+	game.event_panel.add_child(game.event_title)
+	game.event_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(320, 10))
+	game.event_bar.max_value = 1.0
+	game.event_bar.trail = false
+	game.event_bar.position = Vector2(80, 34)
+	game.event_panel.add_child(game.event_bar)
+	game.event_hint = game.heading("", 16, Color("c9d3dc"), HORIZONTAL_ALIGNMENT_CENTER)
+	game.event_hint.position = Vector2(0, 48)
+	game.event_hint.custom_minimum_size = Vector2(480, 0)
+	game.event_panel.add_child(game.event_hint)
+
+
+static func _update_event(game) -> void:
+	var events: RunEvents = game.events
+	game.event_panel.visible = events.visible()
+	if not events.visible():
+		return
+	var running := events.active()
+	game.event_title.text = events.title()
+	var tint := Color.WHITE if running else (ScrapUI.CYAN if events.success else ScrapUI.TEXT_MUTED)
+	game.event_title.add_theme_color_override("font_color", tint)
+	game.event_bar.visible = running
+	game.event_hint.visible = running
+	if running:
+		game.event_bar.value = events.progress
+		game.event_hint.text = "%s  ·  %d S" % [events.hint(), ceili(events.time_left)]
+
+
 static func update(game) -> void:
 	if not is_instance_valid(game.hp_bar):
 		return
+	if is_instance_valid(game.event_panel):
+		_update_event(game)
 	var hull_int := maxi(0, int(round(game.hp)))
 	var max_hull: float = game.max_hp()
 	game.hp_bar.max_value = max_hull

@@ -1,0 +1,120 @@
+class_name FloorMarkers3D
+extends Node3D
+## Warnings and goals painted with light on the floor: blast circles, ram lanes and the zone.
+## Red means danger, cyan means reward. Also carries the crate of the current event.
+
+const MAX_MARKS := 16
+const DANGER := Color("ff2a2a")
+const CODE := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color = vec3(1.0, 0.16, 0.16);
+uniform float fill = 0.0;
+uniform bool lane = false;
+uniform float metres = 1.0;
+void fragment() {
+	float a;
+	if (lane) {
+		float side = abs(UV.x - 0.5) * 2.0;
+		float along = 1.0 - UV.y;
+		float edge = smoothstep(0.80, 0.92, side) * (1.0 - smoothstep(0.94, 1.0, side));
+		float arrow = step(0.72, fract(along * metres * 0.75 + abs(UV.x - 0.5) * 0.9 )) * (1.0 - smoothstep(0.6, 0.8, side));
+		a = edge * 0.9 + arrow * 0.30 + step(along, fill) * 0.22 * (1.0 - smoothstep(0.85, 0.95, side));
+		a *= smoothstep(0.0, 0.08, along) * smoothstep(0.0, 0.15, 1.0 - along);
+	} else {
+		vec2 p = (UV - 0.5) * 2.0;
+		float r = length(p);
+		float w = 0.05 / metres;
+		float edge = smoothstep(1.0 - w * 2.6, 1.0 - w * 1.6, r) * (1.0 - smoothstep(1.0 - w * 0.6, 1.0, r));
+		float dash = 0.35 + 0.65 * step(0.25, fract(atan(p.y, p.x) / 6.28318 * floor(metres * 8.0) + TIME * 0.12));
+		float inner = (1.0 - smoothstep(fill - 0.03, fill + 0.001, r)) * step(0.001, fill);
+		a = edge * dash + inner * (0.10 + 0.22 * r * r);
+	}
+	ALBEDO = tint * 1.7;
+	ALPHA = clamp(a, 0.0, 1.0);
+}
+"""
+
+var marks: Array[MeshInstance3D] = []
+var used := 0
+var cargo: Node3D
+
+
+func _ready() -> void:
+	var shader := Shader.new()
+	shader.code = CODE
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.orientation = PlaneMesh.FACE_Y
+	for i in range(MAX_MARKS):
+		var mark := MeshInstance3D.new()
+		mark.mesh = quad
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		mark.material_override = material
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mark.visible = i == 0
+		mark.scale = Vector3.ONE * 0.001
+		add_child(mark)
+		marks.append(mark)
+	cargo = load("res://assets/third_party/sketchfab/props/crate_scifi.glb").instantiate()
+	if not OS.has_feature("mobile"):
+		var glow := OmniLight3D.new()
+		glow.light_color = ScrapUI.CYAN
+		glow.light_energy = 5.0
+		glow.omni_range = 4.0
+		glow.position = Vector3(0.3, 1.9, 0.5)
+		cargo.add_child(glow)
+	add_child(cargo)
+	cargo.visible = false
+
+
+func circle(at: Vector2, radius: float, fill: float, tint: Color) -> void:
+	_mark(at, Vector3(radius / 25.0, 1.0, radius / 25.0), 0.0, fill, tint, false, radius / 50.0)
+
+
+## A lane from `at` in direction `heading`.
+func lane(at: Vector2, heading: Vector2, length: float, width: float, fill: float) -> void:
+	_mark(at + heading * length * 0.5, Vector3(width / 50.0, 1.0, length / 50.0), atan2(-heading.x, -heading.y), fill, DANGER, true, length / 50.0)
+
+
+func _mark(at: Vector2, size: Vector3, yaw: float, fill: float, tint: Color, is_lane: bool, metres: float) -> void:
+	if used >= MAX_MARKS:
+		return
+	var mark := marks[used]
+	used += 1
+	mark.visible = true
+	mark.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(size), Vector3(at.x / 50.0, 0.045, at.y / 50.0))
+	var material: ShaderMaterial = mark.material_override
+	material.set_shader_parameter("tint", tint)
+	material.set_shader_parameter("fill", fill)
+	material.set_shader_parameter("lane", is_lane)
+	material.set_shader_parameter("metres", metres)
+
+
+func update(game) -> void:
+	used = 0
+	cargo.visible = false
+	var events: RunEvents = game.events
+	if events.type == "zone":
+		circle(events.target, RunEvents.ZONE_RADIUS, events.progress, ScrapUI.CYAN)
+		cargo.visible = true
+		cargo.scale = Vector3.ONE * 0.8
+		cargo.position = Vector3(events.target.x / 50.0, 0.08, events.target.y / 50.0)
+		cargo.rotation.y = 0.4
+	for enemy in game.enemies:
+		match enemy.kind:
+			EnemyTraits.RAMMER:
+				if enemy.get("phase", "") == "windup":
+					lane(enemy.pos, enemy.heading, EnemyTraits.RAM_SPEED * EnemyTraits.RAM_TIME, EnemyTraits.RAM_WIDTH * 2.0, 1.0 - enemy.phase_time / EnemyTraits.RAM_WINDUP)
+			EnemyTraits.BOMBER:
+				if enemy.has("fuse"):
+					circle(enemy.pos, EnemyTraits.BLAST_RADIUS, 1.0 - enemy.fuse / EnemyTraits.FUSE_TIME, DANGER)
+			EnemyTraits.HAULER:
+				circle(enemy.pos, 58.0, 0.0, ScrapUI.CYAN)
+				cargo.visible = true
+				cargo.scale = Vector3.ONE * 0.55
+				cargo.position = Vector3(enemy.pos.x / 50.0, 1.30 + sin(game.elapsed * 5.0) * 0.04, enemy.pos.y / 50.0)
+				var heading: Vector2 = enemy.get("heading", Vector2.DOWN)
+				cargo.rotation.y = atan2(heading.x, heading.y)
+	for i in range(used, marks.size()):
+		marks[i].visible = false

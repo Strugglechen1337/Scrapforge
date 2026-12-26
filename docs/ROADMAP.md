@@ -69,6 +69,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 13 | Spielgefühl: Rückstoß, Schwarmabstand, Schub, Schrott-Sog | umgesetzt, Abnahme offen |
 | 14 | Optik und Oberfläche: Kanten, Material, Boden, Hangar, UI | umgesetzt, Abnahme offen |
 | 15 | Balance: echte Kartenwerte, Bauteile, Schwierigkeitskurve | umgesetzt, Abnahme offen |
+| 16 | Ereignisse und neue Gegner: Sprengläufer, Rammer, Schildträger | umgesetzt, Abnahme offen |
 
 ---
 
@@ -322,6 +323,25 @@ Richtwert aus simulierten Runden eines mittelmäßigen Bots ohne Hangar-Käufe:
 Gezieltes Bauen gewinnt etwa jede zweite Runde, wahlloses Bauen selten. Vorher
 waren es 1 von 6 und 0 von 2. Ein Bot ersetzt kein Spielgefühl, die Abnahme
 erfolgt durch Spielen.
+
+## Phase 16 – Ereignisse und neue Gegner
+
+Problem: Jede Runde lief gleich ab. Die Gegner wurden mehr, dann kam der Boss.
+
+1. `scripts/enemy_traits.gd`: Sprengläufer (ab 40 s, zündet neben dem Spieler,
+   früh zerstört reißt er den Schwarm mit), Rammer (ab 75 s, kündigt seine Bahn
+   an) und Schildträger (ab 110 s, vorn gepanzert, gegen Explosionen, Seite und
+   Rücken offen).
+2. `scripts/run_events.gd`: etwa alle 46 s ein Ereignis, nie während des
+   Bosskampfs. Schrott-Transporter jagen, aus einem Ring ausbrechen, eine Zone
+   halten. Erfolg gibt immer eine Kiste.
+3. `scripts/floor_markers_3d.gd`: Jeder starke Angriff steht vorher am Boden. Rot
+   heißt Gefahr, Cyan heißt Belohnung. Ein Pfeil am Bildrand zeigt Ziele
+   außerhalb der Sicht (`scripts/ui/event_pointer.gd`).
+4. Die Modelle entstehen aus vorhandenen Teilen, ohne neue Fremdassets.
+
+Richtwert aus simulierten Runden ohne Hangar-Käufe: Gezieltes Bauen gewinnt
+weiterhin knapp die Hälfte (13 von 28).
 
 ## Phase 9 – Inhalt und Tiefe
 
