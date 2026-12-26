@@ -46,9 +46,13 @@ func run() -> void:
 	check(game.elapsed - elapsed < 0.2, "während des Notausstiegs läuft die Welt in Zeitlupe")
 	check(game.hp <= 0.0 and run.falling(), "nichts passiert von allein")
 	for i in 300:
-		if game.mode == "playing":
+		if run.falling():
 			steps(1)
-	check(game.mode == "end", "ohne Tastendruck ist der Einsatz vorbei")
+	check(game.mode == "playing" and run.on_foot(), "ohne Tastendruck schleudert der Sitz den Piloten hinaus")
+	check(game.hp < game.max_hp() * 0.4, "wer zu spät kommt, ist angeschlagen")
+	game.hp = 0.0
+	steps(1)
+	check(game.mode == "end", "erst mit dem Piloten ist der Einsatz vorbei")
 
 	# In time: the pilot goes on alone.
 	fresh()
@@ -72,7 +76,7 @@ func run() -> void:
 	steps(60)
 	check(run.leap <= 0.0 and game.world_3d.stage.pilot.visible and game.world_3d.robot.destroyed, "der Pilot steht, das Wrack brennt")
 	check(game.world_3d.actor() == game.world_3d.stage.pilot, "die Waffen hängen am Piloten")
-	check(progress.stats["ejections"] == 1, "der Ausstieg wird gezählt")
+	check(progress.stats["ejections"] == 2, "jeder Ausstieg wird gezählt, auch der verspätete")
 	run.next_hull = 1000.0
 
 	# He shoots, learns and never gets modules of a mech.
@@ -230,5 +234,26 @@ func run() -> void:
 	game.hangar_tab = "mech"
 	game.show_hangar()
 	check(game.hangar_buttons.size() == game.SKIN_IDS.size(), "alle Lackierungen im Hangar")
+	for who: String in ["m", "f"]:
+		var figure := Pilot3D.new()
+		figure.showing = true
+		figure.helmeted = false
+		root.add_child(figure)
+		figure.dress(who, "standard")
+		for i in 3:
+			await process_frame
+		var hand: Vector3 = (figure.posed["hand_l"] as Transform3D).origin
+		check(figure.face.visible and figure.helmet.visible, "im Hangar sieht man Gesicht und Helm (%s)" % who)
+		check(hand.distance_to(figure.helmet.position) < 0.30, "der Helm liegt im linken Arm (%s)" % who)
+		figure.showing = false
+		figure.set_helmet(true)
+		check(figure.helmet == figure.worn and figure.worn.visible and not figure.face.visible and (figure.bare == figure.worn or not figure.bare.visible), "im Einsatz sitzt der Helm auf dem Kopf (%s)" % who)
+		figure.down = 1.0
+		figure._pose(0.0)
+		check(figure.face.visible and figure.helmet == figure.bare and figure.helmet.visible, "liegend rollt der Helm weg (%s)" % who)
+		figure.rest()
+		figure._pose(0.0)
+		check(figure.worn.visible and not figure.face.visible, "im nächsten Einsatz sitzt der Helm wieder (%s)" % who)
+		figure.queue_free()
 	print("PILOT OK" if not failed else "PILOT FAILED")
 	quit(1 if failed else 0)

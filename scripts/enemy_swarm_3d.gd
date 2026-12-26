@@ -57,6 +57,8 @@ var boss_sparks_r: Node3D
 
 ## The beaten boss as a wreck or under the control of the player, see WreckRide.machine().
 var machine := {}
+## What besieging enemies look at, see RunAllies.
+var camp := Vector2.INF
 
 var time := 0.0
 var prewarm_boss_frames := 2
@@ -370,6 +372,8 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		var yaw := atan2(player.x - e.pos.x, player.y - e.pos.y)
 		if e.has("heading"):
 			yaw = atan2(e.heading.x, e.heading.y)
+		elif e.has("siege") and camp != Vector2.INF:
+			yaw = atan2(camp.x - e.pos.x, camp.y - e.pos.y)
 		var moved := 0.0
 		if e.has("seen"):
 			# Nudges from the neighbours and turns at corners arrive as one flowing movement.

@@ -32,17 +32,17 @@ func _stages(progress: ProgressState) -> void:
 	check(progress.base_stage == 1, "Die Basis beginnt als Feldstützpunkt")
 	for id: String in ["vanguard", "assault", "bastion_mech", "artillery"]:
 		check(not progress.is_chassis_unlocked(id) and ProgressState.unlock_hint(id) != "", "%s ist am Anfang gesperrt und sagt, wie man ihn bekommt" % id)
-	progress.scrap = 399
-	check(not progress.extend_base() and progress.scrap == 399, "Ohne genug Schrott wächst nichts")
-	progress.scrap = 2000
+	progress.scrap = 1199
+	check(not progress.extend_base() and progress.scrap == 1199, "Ohne genug Schrott wächst nichts")
+	progress.scrap = 7000
 	var hull := progress.max_hp_bonus()
-	check(progress.extend_base() and progress.scrap == 1600, "Stufe 2 kostet 400")
+	check(progress.extend_base() and progress.scrap == 5800, "Stufe 2 kostet 1200")
 	check(progress.is_chassis_unlocked("assault") and not progress.is_chassis_unlocked("artillery"), "Stufe 2 bringt den Assault")
 	check(is_equal_approx(progress.max_hp_bonus(), hull + 15.0), "Stufe 2 bringt Hülle")
 	check(not progress.extend_base(), "Stufe 3 braucht einen besiegten Boss")
 	progress.stats["bosses_defeated"] = 1
 	var power := progress.damage_multiplier()
-	check(progress.extend_base() and progress.scrap == 100, "Stufe 3 kostet 1500")
+	check(progress.extend_base() and progress.scrap == 800, "Stufe 3 kostet 5000")
 	check(progress.is_chassis_unlocked("artillery") and progress.damage_multiplier() > power, "Stufe 3 bringt Artillery und Schaden")
 	progress.scrap = 99999
 	check(not progress.extend_base(), "Nach Stufe 3 ist Schluss")

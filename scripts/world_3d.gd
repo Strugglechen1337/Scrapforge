@@ -33,6 +33,7 @@ var farewell := 0.0
 var markers: FloorMarkers3D
 var pickups: Pickups3D
 var nuke_view: Nuke3D
+var allies_view: Allies3D
 var collection_ring: MeshInstance3D
 var hangar_stage: Node3D
 var hangar_robot: Robot3D
@@ -205,6 +206,8 @@ func _ready() -> void:
 	add_child(nuke_view)
 	markers = FloorMarkers3D.new()
 	add_child(markers)
+	allies_view = Allies3D.new()
+	add_child(allies_view)
 
 	# Pre-allocate object pools for projectiles and crystals so combat never stalls on allocations.
 	if ComicLook.lite():
@@ -672,6 +675,7 @@ func update_view() -> void:
 	swarm.visible = not in_hangar and not last_look
 	effects_3d.visible = not in_hangar
 	nuke_view.visible = not in_hangar
+	allies_view.visible = not in_hangar and not last_look
 	if city_view:
 		city_view.visible = not in_hangar
 	markers.visible = not in_hangar and not last_look
@@ -762,11 +766,13 @@ func update_view() -> void:
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 	RenderingServer.global_shader_parameter_set(&"hero", Vector3(game.player.x / 50.0, 0.45 if game.pilot.phase == PilotRun.FOOT else 1.0, game.player.y / 50.0))
 	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
+	swarm.camp = game.allies.camp
 	actor().set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
 	if prewarm_frames == 0:
 		markers.update(game)
+		allies_view.update(game, delta)
 		stage.gadgets.update(game, delta)
 	if ComicLook.lite():
 		update_plain_projectiles()
@@ -840,7 +846,7 @@ func update_plain_projectiles() -> void:
 func setup_rocket_trails() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 0.8
-	quad.material = ComicLook.shader_material("comic_fire", {"soot": 0.0})
+	quad.material = ComicLook.shader_material("lick")
 	var fire_proc := ParticleProcessMaterial.new()
 	fire_proc.direction = Vector3.UP
 	fire_proc.spread = 25.0
@@ -858,7 +864,7 @@ func setup_rocket_trails() -> void:
 	fire_proc.color_ramp = CombatEffects3D.fade_ramp(Color(1.0, 0.7, 0.25, 1.0), Color(1.0, 0.3, 0.04, 0.8))
 	var smoke_quad := QuadMesh.new()
 	smoke_quad.size = Vector2.ONE
-	smoke_quad.material = ComicLook.shader_material("comic_puff", {"opacity": 0.92})
+	smoke_quad.material = ComicLook.shader_material("puff", {"opacity": 0.7})
 	var smoke_proc := ParticleProcessMaterial.new()
 	smoke_proc.direction = Vector3.UP
 	smoke_proc.spread = 30.0
@@ -868,7 +874,7 @@ func setup_rocket_trails() -> void:
 	smoke_proc.scale_min = 0.6
 	smoke_proc.scale_max = 0.85
 	smoke_proc.scale_curve = CombatEffects3D.grow_curve()
-	smoke_proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.95, 0.92, 0.87, 0.9), Color(0.72, 0.68, 0.62, 0.55))
+	smoke_proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.80, 0.77, 0.74, 0.85), Color(0.62, 0.60, 0.58, 0.5))
 	for i in range(MAX_ROCKET_TRAILS):
 		var holder := Node3D.new()
 		add_child(holder)

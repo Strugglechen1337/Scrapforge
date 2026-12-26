@@ -3,60 +3,62 @@ class_name ProgressState
 
 const PROGRESS_PATH := "user://progress.cfg"
 const UPGRADE_IDS := ["hull", "damage", "speed", "scrap", "magnet"]
+## Scrap for every step. The first ones come quickly, the last ones are worth a whole evening.
+const MECH_COSTS := [60, 200, 500, 1100, 2200]
+const LAB_COSTS := [150, 400, 900, 1800, 3200]
+const PILOT_COSTS := [50, 150, 400, 900, 1700]
+const RESERVE_COSTS := [300, 1000, 2500]
+## The last two steps of everything want more than scrap: a victory on this level of Difficulty or a harder one.
+const GATES := [1, 2]
 const UPGRADES := {
 	"hull": {
 		"title": "HÜLLEN-PANZERUNG",
 		"desc": "+15 Max-Hülle pro Stufe",
 		"max_level": 5,
-		"base_cost": 20,
-		"step_cost": 15,
+		"costs": MECH_COSTS,
 	},
 	"damage": {
 		"title": "WAFFEN-KALIBRIERUNG",
 		"desc": "+8 % Schaden pro Stufe",
 		"max_level": 5,
-		"base_cost": 25,
-		"step_cost": 20,
+		"costs": MECH_COSTS,
 	},
 	"speed": {
 		"title": "SERVOMOTOREN",
 		"desc": "+6 % Tempo pro Stufe",
 		"max_level": 5,
-		"base_cost": 20,
-		"step_cost": 15,
+		"costs": MECH_COSTS,
 	},
 	"scrap": {
 		"title": "SCHROTT-RECYCLER",
 		"desc": "+20 % Schrott-Ausbeute pro Stufe",
 		"max_level": 5,
-		"base_cost": 25,
-		"step_cost": 20,
+		"costs": MECH_COSTS,
 	},
 	"magnet": {
 		"title": "MAGNETFELD-KERN",
 		"desc": "+15 Sammelradius pro Stufe",
 		"max_level": 5,
-		"base_cost": 15,
-		"step_cost": 15,
+		"costs": MECH_COSTS,
 	},
 }
 
 ## What the laboratory works on. More expensive, for scrap that is left over.
 const LAB_IDS := ["plates", "nanobots", "hunter", "analysis", "reserve"]
 const LAB := {
-	"plates": {"title": "VERBUNDPLATTEN", "desc": "-2 % erlittener Schaden pro Stufe", "max_level": 5, "base_cost": 60, "step_cost": 50},
-	"nanobots": {"title": "NANOBOTS", "desc": "+0,12 Hülle pro Sekunde und Stufe", "max_level": 5, "base_cost": 60, "step_cost": 50},
-	"hunter": {"title": "BOSSJÄGER", "desc": "+6 % Schaden gegen Bosse pro Stufe", "max_level": 5, "base_cost": 60, "step_cost": 50},
-	"analysis": {"title": "KAMPFANALYSE", "desc": "+5 % Erfahrung pro Stufe", "max_level": 5, "base_cost": 70, "step_cost": 55},
-	"reserve": {"title": "ERSATZTEILLAGER", "desc": "1× mehr neu würfeln pro Stufe", "max_level": 3, "base_cost": 90, "step_cost": 90},
+	"plates": {"title": "VERBUNDPLATTEN", "desc": "-2 % erlittener Schaden pro Stufe", "max_level": 5, "costs": LAB_COSTS},
+	"nanobots": {"title": "NANOBOTS", "desc": "+0,12 Hülle pro Sekunde und Stufe", "max_level": 5, "costs": LAB_COSTS},
+	"hunter": {"title": "BOSSJÄGER", "desc": "+6 % Schaden gegen Bosse pro Stufe", "max_level": 5, "costs": LAB_COSTS},
+	"analysis": {"title": "KAMPFANALYSE", "desc": "+5 % Erfahrung pro Stufe", "max_level": 5, "costs": LAB_COSTS},
+	"reserve": {"title": "ERSATZTEILLAGER", "desc": "1× mehr neu würfeln pro Stufe", "max_level": 3, "costs": RESERVE_COSTS},
 }
 
 ## Stages of the base. "cost" and "bosses" are what the step to this stage takes.
 const BASE := [
 	{},
 	{"title": "FELDSTÜTZPUNKT", "cost": 0, "bosses": 0, "perk": {}, "text": ""},
-	{"title": "INDUSTRIE-HANGAR", "cost": 400, "bosses": 0, "perk": {"hull": 15.0}, "text": "+15 HÜLLE  ·  MECH ASSAULT"},
-	{"title": "FESTUNGSBASIS", "cost": 1500, "bosses": 1, "perk": {"damage": 0.10}, "text": "+10 % SCHADEN  ·  MECH ARTILLERY"},
+	{"title": "INDUSTRIE-HANGAR", "cost": 1200, "bosses": 0, "perk": {"hull": 15.0}, "text": "+15 HÜLLE  ·  MECH ASSAULT"},
+	{"title": "FESTUNGSBASIS", "cost": 5000, "bosses": 1, "perk": {"damage": 0.10}, "text": "+10 % SCHADEN  ·  MECH ARTILLERY"},
 ]
 const BASE_MAX := 3
 
@@ -82,10 +84,10 @@ var outfits := {}
 var pilot_levels := {}
 const PILOT_UPGRADE_IDS := ["suit", "aim", "training", "salvage"]
 const PILOT_UPGRADES := {
-	"suit": {"title": "KAMPFANZUG", "desc": "+12 Leben zu Fuß pro Stufe", "max_level": 5, "base_cost": 15, "step_cost": 15},
-	"aim": {"title": "SCHIESSTRAINING", "desc": "+8 % Schaden zu Fuß pro Stufe", "max_level": 5, "base_cost": 20, "step_cost": 15},
-	"training": {"title": "FELDERFAHRUNG", "desc": "Steigt mit 1 Upgrade mehr aus", "max_level": 5, "base_cost": 25, "step_cost": 25},
-	"salvage": {"title": "SPÜRNASE", "desc": "Mehr Hüllen, öfter legendäre", "max_level": 5, "base_cost": 25, "step_cost": 25},
+	"suit": {"title": "KAMPFANZUG", "desc": "+12 Leben zu Fuß pro Stufe", "max_level": 5, "costs": PILOT_COSTS},
+	"aim": {"title": "SCHIESSTRAINING", "desc": "+8 % Schaden zu Fuß pro Stufe", "max_level": 5, "costs": PILOT_COSTS},
+	"training": {"title": "FELDERFAHRUNG", "desc": "Steigt mit 1 Upgrade mehr aus", "max_level": 5, "costs": PILOT_COSTS},
+	"salvage": {"title": "SPÜRNASE", "desc": "Mehr Hüllen, öfter legendäre", "max_level": 5, "costs": PILOT_COSTS},
 }
 var stats: Dictionary = {
 	"total_kills": 0,
@@ -99,6 +101,19 @@ var stats: Dictionary = {
 	"ejections": 0,
 	"hulls": 0,
 	"legends": 0,
+	"wins_0": 0,
+	"wins_1": 0,
+	"wins_2": 0,
+}
+## What was really paid for the steps the player owns, so a reset gives back exactly that.
+var paid := {}
+## The highest step ever owned. Those can be bought again whatever GATES says.
+var reached := {}
+## Prices of the steps before the costs were lists: first step and what each further one added.
+const OLD_COSTS := {
+	"hull": [20, 15], "damage": [25, 20], "speed": [20, 15], "scrap": [25, 20], "magnet": [15, 15],
+	"plates": [60, 50], "nanobots": [60, 50], "hunter": [60, 50], "analysis": [70, 55], "reserve": [90, 90],
+	"suit": [15, 15], "aim": [20, 15], "training": [25, 25], "salvage": [25, 25],
 }
 ## Every real run and every boss raises the rank of the mech that fought by one, for good.
 const MAX_RANK := 40
@@ -132,19 +147,57 @@ func pilot_level(id: String) -> int:
 
 
 func pilot_cost(id: String) -> int:
-	return int(PILOT_UPGRADES[id]["base_cost"]) + pilot_level(id) * int(PILOT_UPGRADES[id]["step_cost"])
+	return _step_cost(PILOT_UPGRADES[id], pilot_level(id))
 
 
 func can_train(id: String) -> bool:
-	return PILOT_UPGRADES.has(id) and pilot_level(id) < int(PILOT_UPGRADES[id]["max_level"]) and scrap >= pilot_cost(id)
+	return PILOT_UPGRADES.has(id) and pilot_level(id) < step_limit(id) and scrap >= pilot_cost(id)
 
 
 func train(id: String) -> bool:
 	if not can_train(id):
 		return false
-	scrap -= pilot_cost(id)
+	_pay(id, pilot_cost(id), pilot_level(id) + 1)
 	pilot_levels[id] = pilot_level(id) + 1
 	return true
+
+
+static func _step_cost(cfg: Dictionary, owned: int) -> int:
+	var costs: Array = cfg["costs"]
+	return int(costs[mini(owned, costs.size() - 1)])
+
+
+func _pay(id: String, price: int, step: int) -> void:
+	scrap -= price
+	paid[id] = int(paid.get(id, 0)) + price
+	reached[id] = maxi(int(reached.get(id, 0)), step)
+
+
+## Has the player won on this level of Difficulty or on a harder one?
+func has_won(on: int) -> bool:
+	for i in range(on, Difficulty.LEVELS.size()):
+		if int(stats["wins_%d" % i]) > 0:
+			return true
+	return false
+
+
+## How far an upgrade can be bought right now.
+func step_limit(id: String) -> int:
+	var top := int((PILOT_UPGRADES[id] if PILOT_UPGRADES.has(id) else upgrade_info(id))["max_level"])
+	var limit := top - GATES.size()
+	for on: int in GATES:
+		if has_won(on):
+			limit += 1
+	return clampi(maxi(limit, int(reached.get(id, 0))), 0, top)
+
+
+## Level of Difficulty that has to be won for the next step, -1 if none is in the way.
+func gate_of(id: String) -> int:
+	var owned := pilot_level(id) if PILOT_UPGRADES.has(id) else level(id)
+	var top := int((PILOT_UPGRADES[id] if PILOT_UPGRADES.has(id) else upgrade_info(id))["max_level"])
+	if owned >= top or owned < step_limit(id):
+		return -1
+	return GATES[clampi(owned - (top - GATES.size()), 0, GATES.size() - 1)]
 
 
 ## Paint for the mech and the matching outfit are won together.
@@ -255,6 +308,7 @@ func record_run(run_kills: int, won: bool, evo_count: int) -> Array[String]:
 	stats["runs_completed"] = int(stats.get("runs_completed", 0)) + 1
 	if won:
 		stats["bosses_defeated"] = int(stats.get("bosses_defeated", 0)) + 1
+		stats["wins_%d" % difficulty] += 1
 	stats["evolutions_unlocked"] = int(stats.get("evolutions_unlocked", 0)) + maxi(0, evo_count)
 	return _reward_goals()
 
@@ -280,22 +334,20 @@ func cost(id: String) -> int:
 	var cfg := upgrade_info(id)
 	if cfg.is_empty():
 		return 0
-	return int(cfg["base_cost"]) + level(id) * int(cfg["step_cost"])
+	return _step_cost(cfg, level(id))
 
 
 func can_buy(id: String) -> bool:
 	var cfg := upgrade_info(id)
 	if cfg.is_empty():
 		return false
-	if level(id) >= int(cfg["max_level"]):
-		return false
-	return scrap >= cost(id)
+	return level(id) < step_limit(id) and scrap >= cost(id)
 
 
 func buy(id: String) -> bool:
 	if not can_buy(id):
 		return false
-	scrap -= cost(id)
+	_pay(id, cost(id), level(id) + 1)
 	levels[id] = level(id) + 1
 	return true
 
@@ -303,23 +355,24 @@ func buy(id: String) -> bool:
 func reset_upgrades(ids := UPGRADE_IDS) -> int:
 	var refunded := 0
 	for id: String in ids:
-		var cfg := upgrade_info(id)
-		var lv := level(id)
-		for i in range(lv):
-			refunded += int(cfg["base_cost"]) + i * int(cfg["step_cost"])
+		refunded += _refund(id)
 		levels[id] = 0
-	scrap += refunded
 	return refunded
 
 
 func reset_training() -> int:
 	var refunded := 0
 	for id: String in PILOT_UPGRADE_IDS:
-		for i in pilot_level(id):
-			refunded += int(PILOT_UPGRADES[id]["base_cost"]) + i * int(PILOT_UPGRADES[id]["step_cost"])
+		refunded += _refund(id)
 		pilot_levels[id] = 0
-	scrap += refunded
 	return refunded
+
+
+func _refund(id: String) -> int:
+	var back := int(paid.get(id, 0))
+	paid[id] = 0
+	scrap += back
+	return back
 
 
 func add_run_scrap(base_scrap: int) -> int:
@@ -387,6 +440,9 @@ func save(path: String = PROGRESS_PATH) -> void:
 		cfg.set_value("stats", k, int(stats[k]))
 	for id: String in UPGRADE_IDS + LAB_IDS:
 		cfg.set_value("upgrades", id, level(id))
+	for id: String in UPGRADE_IDS + LAB_IDS + PILOT_UPGRADE_IDS:
+		cfg.set_value("paid", id, int(paid.get(id, 0)))
+		cfg.set_value("reached", id, int(reached.get(id, 0)))
 	cfg.save(path)
 
 
@@ -434,3 +490,10 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	for id: String in UPGRADE_IDS + LAB_IDS:
 		var max_lv := int(upgrade_info(id)["max_level"])
 		levels[id] = clampi(int(cfg.get_value("upgrades", id, 0)), 0, max_lv)
+	for id: String in UPGRADE_IDS + LAB_IDS + PILOT_UPGRADE_IDS:
+		var owned := pilot_level(id) if PILOT_UPGRADES.has(id) else level(id)
+		# Saves from before the steps cost more: everything stays, and counts for what it cost then.
+		var first: int = OLD_COSTS[id][0]
+		var more: int = OLD_COSTS[id][1]
+		paid[id] = maxi(0, int(cfg.get_value("paid", id, owned * first + owned * (owned - 1) / 2 * more)))
+		reached[id] = maxi(owned, int(cfg.get_value("reached", id, owned)))

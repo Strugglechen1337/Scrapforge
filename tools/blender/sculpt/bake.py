@@ -7,7 +7,7 @@ import os
 import bpy
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "sculpt")
+OUT = os.environ.get("SCULPT_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "sculpt")
 
 
 def light_mesh(clay, faces, smooth=0):
@@ -43,7 +43,44 @@ def light_mesh(clay, faces, smooth=0):
     return low
 
 
-def unwrap(objects, scales, margin):
+def folded_over(ob, clay, size=700):
+    """Triangles that lie under others on the same piece of the texture, the more hidden one of each two."""
+    me = ob.data
+    n = len(me.polygons)
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    start = np.empty(n, np.int32)
+    me.polygons.foreach_get("loop_start", start)
+    corner = uv[start[:, None] + np.arange(3)]
+    lo = corner.reshape(-1, 2).min(0)
+    corner = (corner - lo) / (corner.reshape(-1, 2).max(0) - lo).max() * size
+    mid, nor = np.empty(n * 3, np.float32), np.empty(n * 3, np.float32)
+    me.polygons.foreach_get("center", mid)
+    me.polygons.foreach_get("normal", nor)
+    mid, nor = (np.stack([q[0::3], q[2::3], -q[1::3]], 1) for q in (mid, nor))
+    open_ = sum(np.clip(clay.sample(clay.d, mid + nor * t) / t, 0, 1) for t in (.008, .02, .04))
+    pix, who = [], []
+    for i, (a, b, c) in enumerate(corner):
+        det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(det) < 1e-6:
+            continue
+        x, y = np.meshgrid(np.arange(int(min(a[0], b[0], c[0])), int(max(a[0], b[0], c[0])) + 1), np.arange(int(min(a[1], b[1], c[1])), int(max(a[1], b[1], c[1])) + 1))
+        x, y = x.ravel(), y.ravel()
+        px, py = x + .5 - c[0], y + .5 - c[1]
+        u, v = ((b[1] - c[1]) * px + (c[0] - b[0]) * py) / det, ((c[1] - a[1]) * px + (a[0] - c[0]) * py) / det
+        ok = np.minimum(np.minimum(u, v), 1 - u - v) > .06
+        pix.append(y[ok] * (size * 2) + x[ok])
+        who.append(np.full(ok.sum(), i))
+    pix, who = np.concatenate(pix), np.concatenate(who)
+    order = np.lexsort((-open_[who], pix))
+    pix, who = pix[order], who[order]
+    under = np.concatenate([[False], pix[1:] == pix[:-1]])
+    lost = np.bincount(who[under], minlength=n) > .15 * np.maximum(np.bincount(who, minlength=n), 1)
+    return lost
+
+
+def unwrap(objects, scales, margin, clays=None):
     bpy.ops.object.select_all(action="DESELECT")
     for ob in objects:
         ob.data.uv_layers.new(name="UV")
@@ -52,6 +89,21 @@ def unwrap(objects, scales, margin):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=0.0, scale_to_bounds=False)
+    if clays:
+        # The inside of a collar, the back of a strap: their own pieces, or they stain what lies above.
+        bpy.ops.object.mode_set(mode="OBJECT")
+        count = 0
+        for ob, clay in zip(objects, clays):
+            lost = folded_over(ob, clay)
+            count += lost.sum()
+            ob.data.polygons.foreach_set("select", lost)
+            ob.data.update()
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        print("FOLDED OVER", count)
+        if count:
+            bpy.ops.uv.smart_project(angle_limit=1.0, island_margin=0.0, scale_to_bounds=False)
+        bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -179,7 +231,8 @@ detect_3d/compress_to=0
 """
 
 
-def textures(name, objects, clays, painter, size):
+def textures(name, objects, clays, painter, size, relief_of=None):
+    """`relief_of(look, clay)`: slope of details finer than the clay, as a vector per point."""
     colour = np.zeros((size * size, 3), np.float32)
     relief = np.zeros((size * size, 3), np.float32)
     mask = np.zeros((size * size, 3), np.float32)
@@ -199,6 +252,10 @@ def textures(name, objects, clays, painter, size):
             hn = look["n"]
             flip = (hn * n[s]).sum(1) < 0.05
             hn = np.where(flip[:, None], n[s], hn)
+            if relief_of:
+                slope = relief_of(look, clay)
+                hn = hn - (slope - (slope * hn).sum(1)[:, None] * hn)
+                hn = hn / np.linalg.norm(hn, axis=1, keepdims=True)
             r = np.stack([(hn * t[s]).sum(1), (hn * b[s]).sum(1), (hn * n[s]).sum(1)], 1)
             r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6)
             colour[pix[s]], relief[pix[s]], mask[pix[s]] = col, r * .5 + .5, msk

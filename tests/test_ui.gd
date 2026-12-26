@@ -114,6 +114,13 @@ func run() -> void:
 	for card in game.upgrade_cards:
 		assert(card.custom_minimum_size.y >= 48 and card.custom_minimum_size.x >= 48)
 	assert(root.gui_get_focus_owner() == game.upgrade_cards[0])
+	# Whoever is still hammering on a button takes no card by accident.
+	assert(game.hands_off > 0)
+	game.wait_for_hands(30.0)
+	send_joy_button(JOY_BUTTON_A)
+	await process_frame
+	assert(game.mode == "upgrade")
+	game.hands_off = 0
 
 	send_joy_button(JOY_BUTTON_DPAD_RIGHT)
 	await process_frame

@@ -63,7 +63,23 @@ jobs:
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
           EOF
-          keytool -genkeypair -keystore "$RUNNER_TEMP/scrapforge-debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Scrapforge Debug,O=Scrapforge,C=US' -noprompt
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          set -eu
+          # Android only installs an update over the old app when both carry the same signature.
+          keystore="$RUNNER_TEMP/scrapforge-debug.keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          elif [ "$GITHUB_REPOSITORY" = 'Strugglechen1337/Scrapforge' ]; then
+            echo '::error::The secret ANDROID_DEBUG_KEYSTORE is missing, updates would no longer install'
+            exit 1
+          else
+            echo '::warning::No signing key in this fork, using a throwaway one'
+            keytool -genkeypair -keystore "$keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Scrapforge Debug,O=Scrapforge,C=US' -noprompt
+          fi
+          keytool -list -keystore "$keystore" -storepass android -alias androiddebugkey > /dev/null
       - name: Import and export
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/scrapforge-debug.keystore

@@ -331,6 +331,16 @@ class Clay:
         """The body as it is now, for things that lie on it."""
         return self.d.copy()
 
+    def ironed(self, base, lo, hi, radius=.02):
+        """`base` without its folds between lo and hi, for hard plates that lie on cloth."""
+        cut, _ = self.block(lo, hi, radius)
+        part = Clay.__new__(Clay)
+        part.d, part.h = base[cut].copy(), self.h
+        part.soften(radius)
+        out = base.copy()
+        out[cut] = np.minimum(part.d, base[cut] + .004)
+        return out
+
     def lay(self, base, region, thick, mat, soft=0.003, k=0.0, fold=None):
         """A layer on top of `base` inside `region`: straps, plates, patches."""
         f, lo, hi = region

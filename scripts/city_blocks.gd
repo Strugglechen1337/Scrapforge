@@ -210,12 +210,19 @@ func outside(pos: Vector2, radius: float) -> Vector2:
 		var id := near(pos)
 		if id < 0:
 			return pos
-		var house := houses[id]
-		var half: Vector2 = house.half + Vector2.ONE * radius
-		var offset: Vector2 = pos - house.pos
-		var inside := half - offset.abs()
-		if inside.x <= 0.0 or inside.y <= 0.0:
+		var out := push_out(houses[id], pos, radius)
+		if out == pos:
 			return pos
+		pos = out
+	return pos
+
+
+## `pos`, moved to the nearest wall if it lies inside the house.
+static func push_out(house: Dictionary, pos: Vector2, radius: float) -> Vector2:
+	var half: Vector2 = house.half + Vector2.ONE * radius
+	var offset: Vector2 = pos - house.pos
+	var inside := half - offset.abs()
+	if inside.x > 0.0 and inside.y > 0.0:
 		var axis := 0 if inside.x < inside.y else 1
 		pos[axis] = house.pos[axis] + half[axis] * (signf(offset[axis]) if offset[axis] != 0.0 else 1.0)
 	return pos
@@ -228,7 +235,7 @@ func trample(game, pos: Vector2, reach: float, by_player := false) -> int:
 		return 0
 	for offset: Vector2 in [Vector2.ZERO, Vector2(reach, 0), Vector2(-reach, 0), Vector2(0, reach), Vector2(0, -reach)]:
 		var id := near(pos + offset)
-		if id >= 0 and gap_to(houses[id], pos) < reach:
+		if id >= 0 and gap_to(houses[id], pos) < reach and not (houses[id].get("guarded", false) and (by_player or reach < RunSimulation.BOSS_REACH)):
 			collapse(game, id, pos, by_player)
 			count += 1
 	return count
@@ -237,7 +244,8 @@ func trample(game, pos: Vector2, reach: float, by_player := false) -> int:
 ## Damage from a shot or a blast at `at`. Returns true if the building came down.
 func hurt(game, id: int, at: Vector2, damage: float, by_player := true) -> bool:
 	var house := houses[id]
-	if not house.standing or damage <= 0.0:
+	# What is being fought over, or carries our flag, only falls to a boss or a nuke.
+	if not house.standing or damage <= 0.0 or house.get("guarded", false):
 		return false
 	if house.stage == 0:
 		house.hit = at - house.pos
@@ -260,7 +268,7 @@ func blast(game, at: Vector2, radius: float, damage: float, by_player := true) -
 		return
 	for id in houses.size():
 		var house := houses[id]
-		if not house.standing or absf(house.pos.x - at.x) > house.half.x + radius or absf(house.pos.y - at.y) > house.half.y + radius:
+		if not house.standing or house.get("guarded", false) or absf(house.pos.x - at.x) > house.half.x + radius or absf(house.pos.y - at.y) > house.half.y + radius:
 			continue
 		var gap := gap_to(house, at)
 		if gap < radius:

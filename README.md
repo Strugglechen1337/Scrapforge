@@ -1,79 +1,112 @@
-# Scrapforge v0.2
+<div align="center">
 
-Ein modularer Roguelike-Survivor: Der Mech stampft durch eine Ruinenstadt, reißt die letzten Häuser ein, feuert automatisch und sammelt Schrott für Aufstiege und Beutekisten. Wähle Waffen- und Support-Module, schalte **Waffen-Evolutionen** (wie Schwarm-Werfer, Vulcan, Prisma-Laser, Inferno, Singularität, Bastion-Schild oder Drohnen-Schwarm) frei und stelle dich Elitegegnern sowie dem Boss nach fünf Minuten Einsatzzeit.
+<img src="docs/screenshots/titel.jpg" alt="Scrapforge: Mech und Pilotin im Hangar" width="100%">
 
-Gebäude halten Schüsse auf, zeigen Treffer und brechen Stück für Stück zusammen. Elitegegner tragen ab und zu einen Sprengkopf: Wer ihn einsammelt, startet eine Atomrakete, die den ganzen Schwarm auslöscht.
+<h3>Steig in deinen Mech, halte fünf Minuten durch und zerlege den Boss.</h3>
 
-Fällt der Mech aus, ist der Einsatz nicht vorbei: Mit einem schnellen Tastendruck springt der Pilot heraus und kämpft zu Fuß weiter. Auf der Karte findet er **Panzer** und Mechs zum Einsteigen, mit Glück einen legendären. Verloren ist erst, wenn der Pilot stirbt.
+<p>Ein Survivor-Roguelike im Comic-Look für Windows, Linux und Android.</p>
 
-Im Hangar stehen zwei Piloten mit Training und Outfits, neun Lackierungen (vier davon freischaltbar), **dauerhafte Hangar-Upgrades** (Hüllen-Panzerung, Waffen-Kalibrierung, Servomotoren, Schrott-Recycler, Magnetfeld-Kern), Ziele & Freischaltungen sowie drei Arenen zur Auswahl: **Ruinenstadt**, Schrott-Halle und der freischaltbare **Verladehof** mit Nachtregen und dem Titan-Goliath. Das Ergebnis zeigt Statistiken und den fertigen Mech; ein Screenshot lässt sich im Godot-Benutzerordner speichern. Im Einstellungsmenü werden Grafikqualität, Lautstärke für Master, Musik und Effekte, Bildschirmwackeln und Vollbild gespeichert.
+<p>
+<a href="https://github.com/Strugglechen1337/Scrapforge/releases/latest"><img src="https://img.shields.io/github/v/release/Strugglechen1337/Scrapforge?style=for-the-badge&label=Version&color=d8741f&labelColor=14181d" alt="Aktuelle Version"></a>
+<a href="https://github.com/Strugglechen1337/Scrapforge/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Strugglechen1337/Scrapforge/ci.yml?branch=main&style=for-the-badge&label=Tests&labelColor=14181d" alt="Status der Tests"></a>
+<img src="https://img.shields.io/badge/Godot-4.7.2-478cbf?style=for-the-badge&logo=godotengine&logoColor=white&labelColor=14181d" alt="Godot 4.7.2">
+<img src="https://img.shields.io/badge/Controller-ja-2bd4e0?style=for-the-badge&labelColor=14181d" alt="Mit Controller spielbar">
+</p>
 
-Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichneten Comic-Look. Sie entstehen per Skript in Blender, siehe [tools/blender/](tools/blender/README.md) und [tools/blender/sculpt/](tools/blender/sculpt/). Angaben zu verwendeten Fremdassets und ihren Lizenzen stehen in [CREDITS.md](CREDITS.md).
+<h3>
+<a href="https://github.com/Strugglechen1337/Scrapforge/releases/latest/download/Scrapforge-windows-x86_64.zip">⬇ Windows</a>
+&nbsp;·&nbsp;
+<a href="https://github.com/Strugglechen1337/Scrapforge/releases/latest/download/Scrapforge-android.apk">⬇ Android</a>
+&nbsp;·&nbsp;
+<a href="https://github.com/Strugglechen1337/Scrapforge/releases/latest/download/Scrapforge-linux-x86_64.zip">⬇ Linux</a>
+</h3>
 
-## Screenshots
+<img src="docs/screenshots/film.webp" alt="Spielszenen: Schwarm, Atomrakete, Boss, Panzer und Verladehof" width="100%">
 
-| Schwarm in der Ruinenstadt | Boss: Apocalypse |
+</div>
+
+## Worum geht es?
+
+Dein Mech stampft durch eine Ruinenstadt, reißt die letzten Häuser ein und feuert auf alles, was sich bewegt. Jeder Aufstieg schraubt ein neues Teil an, und du siehst es am Modell. Nach fünf Minuten kommt der Boss.
+
+Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämpft zu Fuß weiter, bis er einen Panzer oder einen neuen Mech findet. **Verloren ist erst, wenn der Pilot fällt.**
+
+| | |
 |---|---|
-| ![Der Mech im Maschinenschwarm zwischen Hausruinen](docs/screenshots/schwarm.jpg) | ![Kampf gegen den Boss Apocalypse](docs/screenshots/boss.jpg) |
-| **Der Mech reißt Häuser ein** | **Verladehof** |
-| ![Der Mech bricht durch ein Haus](docs/screenshots/einsturz.jpg) | ![Verladehof bei Nacht](docs/screenshots/verladehof.jpg) |
-| **Unterwegs im Panzer** | **Pilotin im Hangar** |
-| ![Spähpanzer mit Kettenspuren im Gefecht](docs/screenshots/panzer.jpg) | ![Pilotin mit Training und Outfits](docs/screenshots/pilot.jpg) |
-| **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
-| ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
+| 🤖 **5 Mechs, 2 Piloten** | Jeder Mech mit eigener Startwaffe und eigenem Tempo. Rex und Nova haben je fünf Outfits. |
+| 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution. |
+| 💥 **Alles geht kaputt** | Häuser, Autos und Container stürzen ein und brennen. Auch dein Mech zeigt jeden Treffer. |
+| ☢️ **Atomrakete** | Elitegegner tragen ab und zu einen Sprengkopf. Einsammeln, zurücklehnen. |
+| 🛡️ **3 Panzer** | Auf der Karte verteilt: Einsteigen und selbst fahren. |
+| 🎯 **6 Zwischenaufträge** | Transporter jagen, Soldaten befreien, Türme und Stützpunkte erobern. |
+| 👹 **5 Bosse, 3 Karten** | Ruinenstadt, Schrott-Halle und Verladehof, jede mit eigenem Aufbau und eigener Boss-Auswahl. |
+| 🔧 **Hangar** | Schrott bleibt dir auch nach einer Niederlage. Damit werden Mech, Pilot und Basis dauerhaft stärker. |
 
-## Neu in Phase 25
+## Bilder
 
-![Einsatz planen mit Vorschau von Mech, Pilot und Arena](docs/screenshots/auswahl.jpg)
+| Schwarm in der Ruinenstadt | Bosskampf: Apocalypse |
+|:---:|:---:|
+| ![Der Mech im Maschinenschwarm zwischen brennenden Ruinen](docs/screenshots/schwarm.jpg) | ![Kampf gegen den Boss Apocalypse](docs/screenshots/boss.jpg) |
+| **Atomrakete** | **Im Panzer mit befreiten Soldaten** |
+| ![Atompilz über der Ruinenstadt](docs/screenshots/atompilz.jpg) | ![Belagerungspanzer mit Soldaten vor feindlichen Türmen](docs/screenshots/panzer.jpg) |
+| **Schrott-Halle: Hellbringer** | **Verladehof** |
+| ![Der Boss Hellbringer in der Schrott-Halle](docs/screenshots/halle.jpg) | ![Kampf zwischen Gleisen und Containern](docs/screenshots/verladehof.jpg) |
+| **Aufstieg** | **Einsatz planen** |
+| ![Drei Karten beim Aufstieg](docs/screenshots/aufstieg.jpg) | ![Mech, Pilot, Karte und Schwierigkeit wählen](docs/screenshots/auswahl.jpg) |
+| **Hangar** | **Pilotin Nova** |
+| ![Mech im Hangar mit dauerhaften Upgrades](docs/screenshots/hangar.jpg) | ![Pilotin mit Training und Outfits](docs/screenshots/pilot.jpg) |
 
-- **Einsatz planen:** Vor dem Start stehen drei Vorschauen nebeneinander: der gewählte Mech mit Hülle, Tempo und Schutz, der Pilot und ein Bild der Arena.
-- **Echtes Feuer:** Flammen, Rauch und der Strahl des Flammenwerfers stammen aus einer Strömungssimulation in Blender, dazu kommen sechs Arten von Explosionen. Alles entsteht per Skript in [tools/effects/](tools/effects/).
-- **Sichtbare Schäden:** Mechs und Panzer gehen in vier Stufen kaputt, vom Einschussloch bis zum brennenden Wrack. Getroffene Häuser, Autos und Container brennen, Piloten tragen Verbände und zerrissene Anzüge.
-- **Schrott bleibt:** Wer fällt oder aufgibt, behält den ganzen Schrott, ein Sieg bringt 50 % mehr. Auch beim Schließen mitten im Einsatz geht nichts verloren.
-- **Ruhigerer Klang:** Effekte liegen jetzt unter der Musik und wiederholen sich weniger aufdringlich.
+## Installieren
 
-## Neu in Phase 24
+**Windows:** ZIP herunterladen, **ganz entpacken** und `Scrapforge.exe` starten. Die `.pck` muss daneben liegen bleiben. Das Spiel ist nicht signiert, deshalb fragt Windows beim ersten Start eventuell nach: *Weitere Informationen* → *Trotzdem ausführen*.
 
-- **Lesbarer Kampf:** Explosionen öffnen sich vor dem Mech, Treffer blitzen kurz auf statt Gegner weiß zu färben, Schadenszahlen sind kleiner und lassen sich abschalten. Liegende Erfahrung sammelt sich zu größeren Stücken.
-- **Schwarmwellen:** Ab 1:16 Minuten kommt alle 46 Sekunden ein dichter Schub von einer Seite, danach ist kurz Luft. Wellen, Bosse und Funde werden groß angesagt.
-- **Magnet:** Liegt viel Erfahrung herum, erscheint ab und zu ein Magnet, der alles auf einmal heranzieht.
-- **Einsatzbericht:** Am Ende steht, welche Waffe wie viel Schaden gemacht hat. Die Pause zeigt den Aufbau und was zur nächsten Evolution fehlt.
-- **Bedienung:** Laufen folgt genau der Richtung auf dem Bildschirm. Alle Tastenhinweise passen sich an Tastatur, Controller oder Touch an. Mech, Pilot und Arena lassen sich direkt vor dem Start wechseln.
+**Android:** APK herunterladen, öffnen und die Installation aus dieser Quelle erlauben. Das Gerät braucht einen 64-Bit-Prozessor (arm64). Wer noch Version 0.3.0 hat, muss sie einmalig deinstallieren. Ab 0.4.0 lassen sich Updates einfach darüber installieren.
 
-## Neu in Phase 23
+**Linux:** ZIP entpacken und `Scrapforge.x86_64` starten.
 
-- **Zielen von Hand:** In den Einstellungen lässt sich `SELBST ZIELEN` einschalten. Dann bestimmt der rechte Stick (oder die Maus, am Handy ein zweiter Stick rechts), wohin geschossen wird; ausgeschaltet zielt der Mech von selbst. Ein Druck auf den rechten Stick wechselt mitten im Einsatz.
-- **Schwierigkeit:** Vor dem Einsatz stehen NORMAL, HART (+50 % Schrott) und ALBTRAUM (+100 % Schrott) zur Wahl. Bosse halten deutlich mehr aus und rufen Helfer, Panzer sind selten geworden.
-- **Neue Waffen:** Blitzspule, Kältewerfer, Minenleger und Scheibenwerfer, jede mit eigener Evolution, dazu die Module Energiezelle, Nanowerkstatt, Panzerbrecher und Stachelpanzer.
-- **Labor:** Der dritte Reiter im Hangar bietet fünf weitere dauerhafte Verbesserungen.
-- **Klang:** Alle Effekte und die Musik sind neu. Die Kampfmusik hat zwei Schichten, die zweite setzt ein, wenn es eng wird. Beides entsteht per Skript in [tools/audio/](tools/audio/).
+Beim Start schaut das Spiel nach, ob es eine neue Version gibt, und zeigt sie an. Heruntergeladen wird nur, wenn du es willst.
 
 ## Steuerung
 
-- Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs. Beim Aufstieg würfelt R die Karten neu, zweimal je Lauf.
-- Controller: linker Stick bewegt den Mech, X oder RB löst den Schub aus, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert. Y würfelt die Aufstiegskarten neu.
-- Der Schub ist ein kurzer Ausfallschritt mit 2,5 Sekunden Abklingzeit. Währenddessen nimmt der Mech keinen Schaden und drängt Gegner zur Seite.
-- Notausstieg: Leertaste, E oder Enter, am Controller A, X, Y oder RB, auf dem Handy irgendwo tippen. Zum Einsteigen stellt sich der Pilot eine Sekunde neben ein Fundstück.
-- Panzer lenkt man wie den Mech. Er dreht über die Ketten und fährt rückwärts, wenn man hinter ihn steuert; der Turm zielt selbst.
-- Touch: links den Stick ziehen, rechts unten SCHUB antippen (die Tasten verschwinden, sobald ein Controller benutzt wird); Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
+| | Tastatur | Controller | Touch |
+|---|---|---|---|
+| Bewegen | WASD oder Pfeiltasten | linker Stick | links ziehen |
+| Schub (kurz unverwundbar) | Umschalt | X oder RB | SCHUB |
+| Notausstieg | Leertaste, E oder Enter | A, X, Y oder RB | irgendwo tippen |
+| Karten neu würfeln | R | Y | antippen |
+| Pause | Escape | Start | antippen |
 
-## Entwicklung und Plattformen
+Der Mech zielt von selbst. Wer lieber selbst zielt, schaltet in den Einstellungen `SELBST ZIELEN` ein und nimmt den rechten Stick oder die Maus. In Panzer und Fundstücke steigt der Pilot ein, wenn er eine Sekunde daneben steht.
 
-Das Projekt verwendet Godot 4.7.2 und enthält Exportvorgaben für Windows x86-64, Linux x86-64 und Android arm64. Projekt importieren und Tests ausführen:
+## Was ist neu?
+
+Das steht im [Änderungsprotokoll](docs/CHANGELOG.md) und bei den [Releases](https://github.com/Strugglechen1337/Scrapforge/releases). Wohin es geht, steht im [Fahrplan](docs/ROADMAP.md).
+
+<details>
+<summary><b>Selbst bauen und mitentwickeln</b></summary>
+
+<br>
+
+Das Projekt braucht nur [Godot 4.7.2](https://godotengine.org/). Einmal importieren, dann laufen Spiel und Tests:
 
 ```sh
 godot --headless --editor --path . --quit
-godot --headless --path . --script res://tests/test_ui.gd
-godot --headless --path . --script res://tests/test_audio.gd
-# Ebenso alle weiteren tests/test_*.gd ausführen.
+for t in tests/test_*.gd; do godot --headless --path . --script "res://$t" || exit 1; done
 ```
 
-Unter Windows und Linux gehören die exportierte ausführbare Datei und die gleichnamige `.pck` zusammen. Ein Android-Debug-Export benötigt das Android SDK, JDK und einen Debug-Keystore in den lokalen Godot-Editor-Einstellungen.
+Exportvorgaben für Windows x86-64, Linux x86-64 und Android arm64 liegen bei. Ein Android-Export braucht zusätzlich Android SDK, JDK 17 und einen Debug-Schlüssel in den Godot-Einstellungen.
 
-## Updates und Releases
+Ein gepushtes Tag wie `v0.4.0` baut alle drei Versionen und veröffentlicht sie als Release. Die APK wird dabei mit dem Schlüssel aus dem Secret `ANDROID_DEBUG_KEYSTORE` (Base64) signiert, damit Updates zueinander passen.
 
-Beim Start prüft das Spiel anonym das neueste GitHub-Release; im Hauptmenü kann die Suche manuell gestartet werden. Eine verfügbare Version zeigt Release-Notizen und öffnet auf Wunsch die Release-Seite beziehungsweise auf Android den APK-Download im Browser. Die Installation erfolgt anschließend durch den Benutzer; ein automatischer In-App-Download oder Installer ist nicht implementiert.
+Mechs, Gegner, Stadt, Figuren und Effekte entstehen per Skript in Blender, Klang und Musik ebenfalls per Skript:
 
-Ein gepushtes Tag wie `v0.2.0` startet den Release-Workflow für Windows, Linux und eine debug-signierte Android-APK. Der Workflow verwendet einen temporären Debug-Schlüssel: Für Store-Releases ist ein eigener dauerhaft gesicherter Release-Schlüssel und eine entsprechend konfigurierte Signierung erforderlich.
+- [tools/blender/](tools/blender/README.md): Modelle und Figuren
+- [tools/effects/](tools/effects/): Feuer, Rauch und Explosionen
+- [tools/audio/](tools/audio/): Effekte und Musik
+- [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md): wie das Spiel aussehen soll
 
-Quellen und Lizenzen der verwendeten Fremdassets stehen in [CREDITS.md](CREDITS.md).
+</details>
+
+## Quellen
+
+Fremde Assets und ihre Lizenzen stehen in [CREDITS.md](CREDITS.md).

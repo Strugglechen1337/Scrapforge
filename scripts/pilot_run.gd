@@ -125,10 +125,11 @@ func count_down(game, delta: float) -> void:
 		eject(game)
 		return
 	if window <= 0.0:
-		game.show_end(false)
+		# Nobody pressed the button: the seat fires by itself, at the last moment and not without a scratch.
+		eject(game, true)
 
 
-func eject(game) -> bool:
+func eject(game, late := false) -> bool:
 	if phase != FALLING:
 		return false
 	ejections += 1
@@ -156,7 +157,7 @@ func eject(game) -> bool:
 	phase = FOOT
 	game.progress.worn = "pilot"
 	_wear(game, foot)
-	game.hp = maxf(foot.hp, game.max_hp() * 0.6)
+	game.hp = game.max_hp() * 0.35 if late else maxf(foot.hp, game.max_hp() * 0.6)
 	safe = SAFE + LEAP
 	if hulls.is_empty():
 		next_hull = FIRST_HULL

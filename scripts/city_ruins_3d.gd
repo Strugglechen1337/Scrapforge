@@ -179,7 +179,7 @@ func _build_dust() -> void:
 		proc.scale_curve = CombatEffects3D.grow_curve()
 		proc.color_ramp = CombatEffects3D.fade_ramp(PUFF[site][0], PUFF[site][1])
 		var quad := QuadMesh.new()
-		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.55, "opacity": 0.9})
+		quad.material = ComicLook.shader_material("puff", {"opacity": 0.9})
 		var system := GPUParticles3D.new()
 		system.process_material = proc
 		system.draw_pass_1 = quad
@@ -280,7 +280,7 @@ func _build_ambience() -> void:
 		proc.scale_curve = CombatEffects3D.grow_curve()
 		proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.62, 0.66, 0.69, 0.30), Color(0.50, 0.53, 0.56, 0.12)) if site == "hall" else CombatEffects3D.fade_ramp(Color(0.40, 0.39, 0.38, 0.42), Color(0.30, 0.30, 0.30, 0.16))
 		var quad := QuadMesh.new()
-		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.25, "opacity": 0.55})
+		quad.material = ComicLook.shader_material("puff", {"opacity": 0.6})
 		steam.append(_emitter(proc, quad, 14, 3.0))
 	if site != "hall":
 		return

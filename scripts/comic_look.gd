@@ -22,7 +22,9 @@ static func shader_material(shader: String, params := {}) -> ShaderMaterial:
 		_shaders[shader] = load("res://scripts/" + shader + ".gdshader")
 	var mat := ShaderMaterial.new()
 	mat.shader = _shaders[shader]
-	if shader != "ink_outline":
+	if shader in ["puff", "lick"]:
+		mat.set_shader_parameter("book", load("res://assets/effects/%s.png" % shader))
+	elif shader != "ink_outline":
 		mat.set_shader_parameter("grunge", _grunge)
 	for key: String in params:
 		mat.set_shader_parameter(key, params[key])

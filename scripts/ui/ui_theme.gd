@@ -373,6 +373,8 @@ class LevelPips extends Control:
 	var count := 5
 	var level := 0
 	var next := 0
+	## Steps beyond this one are not for sale yet and stay almost dark.
+	var open := 99
 	var tint := Color.WHITE
 
 	func _init(current := 0, gained := 0, color := Color.WHITE, min_size := Vector2(48, 5), steps := 5) -> void:
@@ -390,7 +392,7 @@ class LevelPips extends Control:
 		var lean := h * 0.5
 		for i in range(count):
 			var x := i * (w + gap)
-			var color := tint if i < level else (Color.WHITE if i < next else Color(0.62, 0.74, 0.86, 0.2))
+			var color := tint if i < level else (Color.WHITE if i < next else Color(0.62, 0.74, 0.86, 0.2 if i < open else 0.07))
 			draw_colored_polygon(PackedVector2Array([Vector2(x + lean, 0), Vector2(x + w, 0), Vector2(x + w - lean, h), Vector2(x, h)]), color)
 
 

@@ -8,6 +8,7 @@ import bpy
 import numpy as np
 
 import bake
+import faces
 import look
 import people
 from clay import vec
@@ -95,18 +96,20 @@ def weights(who, p, share, is_head):
 def build(who, style, size=2048):
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    clays = [people.head(who, style), people.body(who, style)]
+    # With HEAD_ONLY for trying out faces.
+    alone = bool(os.environ.get("HEAD_ONLY"))
+    clays = [faces.head(who, style)] + ([] if alone else [people.body(who, style)])
     print("SCULPTED %.0fs" % (time.time() - t0))
     objects = []
-    for name, clay, faces in zip(("head", "body"), clays, (9000, 21000)):
-        ob = bpy.data.objects.new(name, bake.light_mesh(clay, faces))
+    for name, clay, count in zip(("head", "body"), clays, (16000, 24000)):
+        ob = bpy.data.objects.new(name, bake.light_mesh(clay, count))
         bpy.context.scene.collection.objects.link(ob)
         objects.append(ob)
     print("REDUCED %.0fs" % (time.time() - t0))
-    bake.unwrap(objects, (2.1, 1.0), .0016)
+    bake.unwrap(objects, (2.1, 1.0), .0016, clays)
     print("UNWRAPPED %.0fs" % (time.time() - t0))
     name = "pilot_%s_%s" % (who, style)
-    bake.textures(name, objects, clays, lambda m, clay: look.paint(m, clay.mats, who, style), size)
+    bake.textures(name, objects, clays, lambda m, clay: look.paint(m, clay.mats, who, style), size, lambda m, clay: look.relief(m, clay.mats, who, style))
     print("PAINTED %.0fs" % (time.time() - t0))
     skeleton = bake.bones(rig(who))
     for ob, clay, is_head in zip(objects, clays, (True, False)):
@@ -121,4 +124,4 @@ def build(who, style, size=2048):
 
 args = sys.argv[sys.argv.index("--") + 1:]
 os.makedirs(bake.OUT, exist_ok=True)
-build(args[0], args[1])
+build(args[0], args[1], int(os.environ.get("SKIN", 2048)))

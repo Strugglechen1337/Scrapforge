@@ -57,7 +57,7 @@ void fragment() {
 	ALBEDO = mix(col, vec3(0.9, 0.75, 0.6), flash * 0.7);
 	EMISSION = emit + vec3(0.55, 0.30, 0.18) * flash;
 	float edge = smoothstep(0.45, 0.90, 1.0 - clamp(dot(comic_way(NORMAL), VIEW), 0.0, 1.0));
-	EMISSION += vec3(0.75, 0.95, 1.0) * edge * m.r * rim * (1.0 - damage * 0.7);
+	EMISSION += vec3(0.75, 0.95, 1.0) * edge * m.r * rim * (stuff == 0 ? 0.35 : 1.0) * (1.0 - damage * 0.7);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 }
@@ -65,9 +65,19 @@ void fragment() {
 void light() {
 	// Softer steps than the comic paint: a face and folds of cloth need their half tones.
 	float d = dot(NORMAL, LIGHT);
-	float soft = smoothstep(-0.12, 0.95, d);
-	float step_ = smoothstep(0.02, 0.22, d);
-	DIFFUSE_LIGHT += LIGHT_COLOR * min(ATTENUATION, NEAREST) * mix(soft, step_, 0.12) * 0.318;
+	vec3 lit = LIGHT_COLOR * min(ATTENUATION, NEAREST) * 0.318;
 	float h = max(dot(NORMAL, comic_way(LIGHT + VIEW)), 0.001);
-	DIFFUSE_LIGHT += LIGHT_COLOR * min(ATTENUATION, NEAREST) * (pow(h, 48.0) * 1.3 + pow(h, 10.0) * 0.35) * gloss * max(d, 0.0) * 0.318;
+	float graze = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	if (stuff == 0) {
+		// Light goes into skin and comes out red a little further round.
+		DIFFUSE_LIGHT += lit * smoothstep(vec3(-0.34, -0.16, -0.10), vec3(1.05), vec3(d));
+		DIFFUSE_LIGHT += lit * (pow(h, 70.0) * 1.1 + pow(h, 14.0) * 0.40) * gloss * (0.7 + 2.0 * graze * graze) * max(d, 0.0);
+	} else {
+		float soft = smoothstep(-0.12, 0.95, d);
+		float step_ = smoothstep(0.02, 0.22, d);
+		DIFFUSE_LIGHT += lit * mix(soft, step_, 0.10);
+		// Threads catch the light where cloth turns away.
+		DIFFUSE_LIGHT += lit * graze * graze * graze * 0.35 * soft * (1.0 - gloss);
+		DIFFUSE_LIGHT += lit * (pow(h, 48.0) * 1.3 + pow(h, 10.0) * 0.35) * gloss * max(d, 0.0);
+	}
 }
