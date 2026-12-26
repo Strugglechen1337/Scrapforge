@@ -96,7 +96,7 @@ func leave(game) -> void:
 	var hit := FINALE_DAMAGE * power(game)
 	for enemy: Dictionary in game.enemies:
 		if enemy.pos.distance_to(at) < FINALE_RADIUS:
-			enemy.hp -= hit
+			DamageReport.hit(game, enemy, hit, "wreck")
 			enemy.flash = 0.15
 	SwarmPhysics.knock_area(game.enemies, at, FINALE_RADIUS, 420.0)
 	game.city.blast(game, at, FINALE_RADIUS * 0.7, hit)
@@ -127,7 +127,7 @@ func _crush(game, delta: float) -> void:
 	var hit := CRUSH_DPS * power(game) * delta
 	for enemy: Dictionary in game.enemies:
 		if enemy.pos.distance_to(at) < CRUSH_RADIUS:
-			enemy.hp -= hit
+			DamageReport.hit(game, enemy, hit, "wreck")
 			if enemy.flash <= 0.0:
 				enemy.flash = 0.14
 				SwarmPhysics.knock(enemy, enemy.pos - at, 200.0)
@@ -142,7 +142,7 @@ func _due(clock: String, interval: float, delta: float) -> bool:
 
 
 func _round(game, way: Vector2, from: Vector2, damage: float, extra := {}) -> void:
-	var bullet := {"pos": from, "y": 1.25, "vel": way * 640.0, "life": 1.8, "damage": roundi(damage * power(game)), "crit": false}
+	var bullet := {"pos": from, "y": 1.25, "vel": way * 640.0, "life": 1.8, "damage": roundi(damage * power(game)), "crit": false, "by": "wreck"}
 	bullet.merge(extra)
 	game.bullets.append(bullet)
 
@@ -188,7 +188,7 @@ func _shells(game, count: int, damage: float) -> void:
 		var spot: Vector2 = game.enemies.pick_random().pos
 		if spot.distance_to(at) > 520.0:
 			spot = at + (spot - at).normalized() * randf_range(240.0, 480.0)
-		WeaponLogic.lob(game, at, 3.4, spot, 0.8 + i * 0.12, {"damage": damage * power(game), "crit": false, "radius": 95.0})
+		WeaponLogic.lob(game, at, 3.4, spot, 0.8 + i * 0.12, {"damage": damage * power(game), "crit": false, "radius": 95.0, "by": "wreck"})
 	game.play_sfx(&"mortar", at, 0.75)
 
 
@@ -197,7 +197,7 @@ func _rail(game) -> void:
 	for enemy: Dictionary in game.enemies:
 		var offset: Vector2 = enemy.pos - at
 		if offset.dot(aim) > 0.0 and offset.dot(aim) < BossAttacks.RAIL_LENGTH and absf(offset.cross(aim)) < 46.0:
-			enemy.hp -= hit
+			DamageReport.hit(game, enemy, hit, "wreck")
 			enemy.flash = 0.15
 			SwarmPhysics.knock(enemy, aim, 380.0)
 	game.city.beam(game, at, aim, BossAttacks.RAIL_LENGTH, hit, 0.9)
@@ -215,5 +215,5 @@ func _flames(game, delta: float) -> void:
 	for enemy: Dictionary in game.enemies:
 		var offset: Vector2 = enemy.pos - at
 		if offset.length() < FLAME_LENGTH and offset.normalized().dot(aim) > 0.72:
-			enemy.hp -= hit
+			DamageReport.hit(game, enemy, hit, "wreck")
 			enemy.flash = maxf(enemy.flash, 0.05)

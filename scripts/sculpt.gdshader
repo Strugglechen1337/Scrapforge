@@ -12,6 +12,8 @@ uniform vec4 tint : source_color = vec4(1.0);
 // Colour of visors and lamps; alpha 0 keeps the painted one.
 uniform vec4 lights : source_color = vec4(0.36, 0.90, 0.97, 0.0);
 uniform float glow = 1.25;
+// Light edge that lifts the figure of the player off the ground.
+uniform float rim = 0.22;
 instance uniform float flash = 0.0;
 instance uniform float heat = 0.0;
 instance uniform float damage = 0.0;
@@ -36,6 +38,8 @@ void fragment() {
 	}
 	ALBEDO = mix(col, vec3(0.9, 0.75, 0.6), flash * 0.7);
 	EMISSION = emit + vec3(0.55, 0.30, 0.18) * flash;
+	float edge = smoothstep(0.45, 0.90, 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0));
+	EMISSION += vec3(0.75, 0.95, 1.0) * edge * m.r * rim * (1.0 - damage * 0.7);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 }

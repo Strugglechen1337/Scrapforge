@@ -187,6 +187,6 @@ static func detonate(game) -> void:
 			again = true
 			for victim in game.enemies:
 				if victim.hp > 0 and victim.kind != HAULER and victim.pos.distance_to(enemy.pos) < BLAST_RADIUS:
-					victim.hp -= BLAST_ENEMY_DAMAGE
+					DamageReport.hit(game, victim, BLAST_ENEMY_DAMAGE, "bomb")
 					victim.flash = 0.15
 			SwarmPhysics.knock_area(game.enemies, enemy.pos, BLAST_RADIUS, 320.0, enemy)

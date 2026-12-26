@@ -138,7 +138,7 @@ func eject(game) -> bool:
 	for enemy in game.enemies:
 		var gap: float = enemy.pos.distance_to(game.player)
 		if gap < BLAST_RADIUS:
-			enemy.hp -= blast * (1.0 - 0.6 * gap / BLAST_RADIUS)
+			DamageReport.hit(game, enemy, blast * (1.0 - 0.6 * gap / BLAST_RADIUS), "eject")
 			enemy.flash = 0.15
 	SwarmPhysics.knock_area(game.enemies, game.player, BLAST_RADIUS * 1.15, 620.0)
 	game.enemy_shots.clear()
@@ -350,6 +350,6 @@ func crush(game, delta: float) -> void:
 	for enemy in game.enemies:
 		var offset: Vector2 = enemy.pos - game.player
 		if offset.length() < 74.0 and offset.dot(way) > -20.0:
-			enemy.hp -= hit * delta
+			DamageReport.hit(game, enemy, hit * delta, "crush")
 			enemy.flash = maxf(enemy.get("flash", 0.0), 0.05)
 	SwarmPhysics.plough(game.enemies, game.player, way, 66.0, 190.0)

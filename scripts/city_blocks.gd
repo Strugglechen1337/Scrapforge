@@ -321,7 +321,7 @@ func collapse(game, id: int, from: Vector2, by_player: bool, shot := false) -> v
 	var is_small: bool = house.type in SMALL
 	for enemy: Dictionary in game.enemies:
 		if gap_to(house, enemy.pos) < CRUSH_RADIUS and enemy.kind not in CameraFeedback.BOSS_KINDS:
-			enemy.hp -= CRUSH_DAMAGE * (0.5 if is_small else 1.0)
+			DamageReport.hit(game, enemy, CRUSH_DAMAGE * (0.5 if is_small else 1.0), "city")
 			enemy.flash = 0.14
 			SwarmPhysics.knock(enemy, enemy.pos - house.pos, 190.0)
 	game.play_sfx(&"explosion" if is_small else &"crumble", house.pos)

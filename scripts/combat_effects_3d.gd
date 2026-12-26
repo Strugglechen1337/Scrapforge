@@ -20,7 +20,7 @@ const MAX_RINGS := 4
 const STEP_PUFFS := 5
 ## Metres per second. Just slow enough to be seen.
 const SLUG_SPEED := 85.0
-const RING_TIME := 0.4
+const RING_TIME := 0.32
 const FLAME_HOLD := 0.3
 const MAX_FIRE_PATCHES := 10
 const MAX_BLASTS := 10
@@ -31,7 +31,12 @@ const MAX_HIT_SPARKS_PER_FRAME := 3
 const SCORCH_TIME := 6.0
 const PC_LABELS := 16
 const LABEL_TIME := 0.55
-const LABEL_MERGE_RADIUS := 1.1
+const LABEL_MERGE_RADIUS := 1.4
+## The small screen of a phone gets fewer numbers at once.
+const PHONE_LABELS := 10
+const LABEL_POP := 0.09
+## Damage numbers can be switched off in the settings.
+static var numbers := true
 var orange := StandardMaterial3D.new()
 var hot_core := StandardMaterial3D.new()
 var cyan := StandardMaterial3D.new()
@@ -487,7 +492,7 @@ func ring_mesh() -> ArrayMesh:
 	for i in range(n):
 		var a := TAU * i / n
 		var b := TAU * (i + 1) / n
-		var radii := [0.8, 0.94, 1.0]
+		var radii := [0.86, 0.97, 1.0]
 		var alphas := [0.0, 1.0, 0.0]
 		for k in range(2):
 			var r0: float = radii[k]
@@ -511,9 +516,9 @@ func additive_material(color: Color, energy: float) -> StandardMaterial3D:
 	return m
 
 ## Drawn fire instead of soft light. `soot` lets it burn out into dark smoke.
-func fire_system(amount: int, life: float, one_shot: bool, proc: ParticleProcessMaterial, soot := 1.0) -> GPUParticles3D:
+func fire_system(amount: int, life: float, one_shot: bool, proc: ParticleProcessMaterial, soot := 1.0, veil := 0.0) -> GPUParticles3D:
 	var ps := soft_system(amount, life, one_shot, true, proc)
-	ps.draw_pass_1.material = ComicLook.shader_material("comic_fire", {"soot": soot})
+	ps.draw_pass_1.material = ComicLook.shader_material("comic_fire", {"soot": soot, "veil": veil})
 	return ps
 
 func soft_system(amount: int, life: float, one_shot: bool, additive: bool, proc: ParticleProcessMaterial, size := 1.0) -> GPUParticles3D:
@@ -608,9 +613,9 @@ func setup_beam_flame_pools() -> void:
 	slug.visible = false
 	add_child(slug)
 	var rmesh := ring_mesh()
-	var rmat := additive_material(Color("ff7a1a"), 2.2)
-	ring_looks = [rmat, additive_material(Color("33f5ff"), 2.0)]
-	cold_fire = ComicLook.shader_material("comic_fire", {"hot": Color(0.92, 1.0, 1.0), "mid": Color(0.20, 0.96, 0.92), "low": Color(0.02, 0.40, 0.62), "soot": 0.0})
+	var rmat := additive_material(Color("ff7a1a"), 1.1)
+	ring_looks = [rmat, additive_material(Color("33f5ff"), 1.1)]
+	cold_fire = ComicLook.shader_material("comic_fire", {"hot": Color(0.92, 1.0, 1.0), "mid": Color(0.20, 0.96, 0.92), "low": Color(0.02, 0.40, 0.62), "soot": 0.0, "veil": 1.0})
 	for i in range(MAX_RINGS):
 		var ring := MeshInstance3D.new()
 		ring.mesh = rmesh
@@ -826,7 +831,7 @@ func setup_3b_pools() -> void:
 	for i in range(MAX_BLASTS):
 		var holder := Node3D.new()
 		add_child(holder)
-		var fire := fire_system(12, 0.55, true, blast_sets[1].fire)
+		var fire := fire_system(12, 0.55, true, blast_sets[1].fire, 1.0, 1.0)
 		var sparks := soft_system(12, 0.5, true, true, blast_sets[1].sparks)
 		var debris := GPUParticles3D.new()
 		debris.process_material = blast_sets[1].debris
@@ -1121,12 +1126,19 @@ func burst(p: Vector2, kind: String) -> void:
 		piece.velocity = Vector3(randf_range(-2.4, 2.4), randf_range(1.2, 3.2), randf_range(-2.4, 2.4))
 	effects.append(slot)
 
-const NORMAL_COLOR := Color(1.15, 0.56, 0.14, 1.0)
-const STRONG_COLOR := Color(1.38, 1.24, 0.42, 1.0)
+const NORMAL_COLOR := Color(1.0, 0.97, 0.90, 1.0)
+const STRONG_COLOR := Color(1.35, 0.98, 0.24, 1.0)
 
-# PC: bigger outlined numbers, orange normal / white-yellow strong (rocket, plasma).
+## Numbers grow with their value, so a pellet stays small and a railgun hit stands out.
+static func number_size(value: int, strong := false) -> float:
+	return clampf(0.46 + 0.11 * log(maxf(value, 10.0) / 10.0), 0.46, 1.0) * (1.12 if strong else 1.0)
+
+
+# PC: outlined numbers, white normal / gold strong (rocket, plasma, critical).
 # Hits on the same spot within a short time are merged into one label.
 func damage(p: Vector2, value: int, strong := false) -> void:
+	if not numbers:
+		return
 	if ComicLook.lite():
 		for slot in label_pool:
 			if not slot.active:
@@ -1151,8 +1163,10 @@ func damage(p: Vector2, value: int, strong := false) -> void:
 			if strong or slot.get("strong", false):
 				slot.strong = true
 				slot.node.modulate = STRONG_COLOR
-				slot.node.scale = Vector3.ONE * 1.3
+			slot.size = number_size(slot.value, slot.strong)
 			return
+	if Mark3D.needed() and label_pool.filter(func(slot): return slot.active).size() >= PHONE_LABELS:
+		return
 	for slot in label_pool:
 		if not slot.active:
 			slot.active = true
@@ -1163,7 +1177,9 @@ func damage(p: Vector2, value: int, strong := false) -> void:
 			slot.strong = strong
 			slot.node.text = str(value)
 			slot.node.modulate = STRONG_COLOR if strong else NORMAL_COLOR
-			slot.node.scale = Vector3.ONE * (1.3 if strong else 1.0)
+			slot.size = number_size(value, strong)
+			slot.node.scale = Vector3.ONE * slot.size
+			slot.drift = randf_range(-0.5, 0.5)
 			slot.node.position = pos
 			slot.node.visible = true
 			effects.append(slot)
@@ -1177,6 +1193,10 @@ func _process(delta: float) -> void:
 		e.life -= delta
 		if e.get("label", false):
 			e.node.position.y += delta * (1.15 if ComicLook.lite() else 1.5)
+			if e.has("size"):
+				# Every hit makes it jump for a moment.
+				e.node.scale = Vector3.ONE * e.size * (1.0 + 0.35 * clampf(1.0 - (e.total - e.life) / LABEL_POP, 0.0, 1.0))
+				e.node.position.x += e.drift * delta
 			var alpha := clampf((e.life / e.total) * 4.0, 0.0, 1.0)
 			e.node.modulate.a = alpha
 			e.node.outline_modulate.a = alpha

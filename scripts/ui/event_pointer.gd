@@ -3,6 +3,8 @@ extends Control
 ## Arrow at the screen edge that shows where the event target is while it is out of view.
 
 const MARGIN := Vector2(76, 128)
+## With buttons on the glass the arrows stay between the thumbs.
+const THUMBS := 215.0
 
 var game: Node
 var shown := false
@@ -29,28 +31,44 @@ func _targets() -> Array:
 	var hull: Dictionary = game.pilot.beacon(game) if not game.pilot.hulls.is_empty() else {}
 	if not hull.is_empty():
 		out.append([hull.pos, BodyStage3D.GOLD if hull.id in PilotCatalog.LEGENDARY else Color("ff9a4a")])
+	if not game.magnets.is_empty():
+		out.append([game.magnets[0], ScrapUI.CYAN])
+	if RunSimulation.surging(game):
+		out.append([game.player + Vector2.from_angle(game.surge_side) * 900.0, RunBanner.RED, false])
 	return out
 
 
 func _draw() -> void:
 	if shown:
 		for target: Array in _targets():
-			_arrow(target[0], target[1])
+			_arrow(target[0], target[1], target.size() < 3)
 
 
-func _arrow(target: Vector2, tint: Color) -> void:
+## `far`: say how many metres it is.
+func _arrow(target: Vector2, tint: Color, far: bool) -> void:
 	var camera: Camera3D = game.world_3d.camera
 	var world := Vector3(target.x / 50.0, 0.4, target.y / 50.0)
 	if camera.is_position_behind(world):
 		return
 	var spot := get_global_transform_with_canvas().affine_inverse() * camera.unproject_position(world)
-	if Rect2(MARGIN * 0.6, size - MARGIN * 1.2).has_point(spot):
+	if far and Rect2(MARGIN * 0.6, size - MARGIN * 1.2).has_point(spot):
 		return
 	var center := size * 0.5
 	var direction := (spot - center).normalized()
-	var room := center - MARGIN
+	var touch: bool = is_instance_valid(game.touch_controls) and game.touch_controls.shown
+	var room := center - (Vector2(THUMBS, MARGIN.y) if touch else MARGIN)
 	var reach := minf(room.x / maxf(absf(direction.x), 0.001), room.y / maxf(absf(direction.y), 0.001))
 	var tip := center + direction * reach
+	if not far:
+		# The side a wave comes from: two arrows behind each other, pulsing.
+		var beat := 0.65 + 0.35 * sin(game.elapsed * 9.0)
+		for back: float in [0.0, 22.0]:
+			var at := tip - direction * back
+			var across := direction.orthogonal() * 24.0
+			var chevron := PackedVector2Array([at - direction * 14.0 + across, at + direction * 6.0, at - direction * 14.0 - across])
+			draw_polyline(chevron, Color(0.02, 0.03, 0.04, 0.8), 13.0, true)
+			draw_polyline(chevron, Color(tint, beat if back == 0.0 else 1.35 - beat), 8.0, true)
+		return
 	var side := direction.orthogonal()
 	var arrow := PackedVector2Array([tip + direction * 17.0, tip - direction * 10.0 + side * 15.0, tip - direction * 4.0, tip - direction * 10.0 - side * 15.0])
 	draw_colored_polygon(arrow, tint)

@@ -13,6 +13,7 @@ var blades: Array[Node3D] = []
 var opened: Node3D
 var opened_left := 0.0
 var points: XpView
+var magnet: Node3D
 
 
 func _ready() -> void:
@@ -35,6 +36,9 @@ func _ready() -> void:
 	var steel := ComicLook.shader_material("comic", {"rust": 0.12, "detail": 1.6})
 	for i in range(MAX_BLADES):
 		blades.append(_single("saw_blade", steel))
+	magnet = _single("magnet", ComicLook.shader_material("comic", {"paint": Color("b3261e"), "rust": 0.1, "detail": 1.6}))
+	magnet.scale = Vector3.ONE * 1.9
+	_light(magnet, Color("33f5ff"), 2.0)
 	points = XpView.new()
 	add_child(points)
 	# One of each is drawn while the game loads, so nothing compiles during a fight.
@@ -79,6 +83,10 @@ func update(game, delta: float) -> void:
 		if kits[i].visible:
 			kits[i].position = Vector3(game.kits[i].x / 50.0, 0.18 + sin(turn * 2.6 + i) * 0.08, game.kits[i].y / 50.0)
 			kits[i].rotation.y = turn * 0.9 + i
+	magnet.visible = not game.magnets.is_empty()
+	if magnet.visible:
+		magnet.position = Vector3(game.magnets[0].x / 50.0, 0.65 + sin(turn * 3.0) * 0.12, game.magnets[0].y / 50.0)
+		magnet.rotation.y = turn * 1.6
 	points.update(game.motes, game.player, turn)
 	opened_left = maxf(0.0, opened_left - delta)
 	opened.visible = opened_left > 0.0

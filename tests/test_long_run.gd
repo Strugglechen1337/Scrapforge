@@ -206,6 +206,8 @@ func _wreck(game: Node) -> void:
 		check(game.mode == "end" and game.won and game.ride.offered(), "Boss %d hinterlässt ein Wrack" % kind)
 		button_with(game, "go_endless").pressed.emit()
 		check(game.mode == "playing" and game.endless, "Weiterkämpfen setzt den Einsatz fort")
+		# No level up in between: the cards would stop the clock.
+		game.xp = -100000
 		game._process(STEP)
 		check(game.world_3d.swarm.rigs[kind].root.visible, "Das Wrack %d ist zu sehen" % kind)
 		game.player = game.ride.at

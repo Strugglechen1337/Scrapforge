@@ -2,7 +2,11 @@ class_name MutationScreen
 extends RefCounted
 ## Between menu and run: how hard it gets and which handicaps the player takes on for more scrap.
 
-const CARD := Vector2(278, 222)
+const CARD := Vector2(278, 170)
+
+
+## Values of `focus_on` from here down mean the choice of mech, pilot and arena.
+const CREW := -100
 
 
 static func show(game, focus_on := -1) -> void:
@@ -13,7 +17,7 @@ static func show(game, focus_on := -1) -> void:
 	var shade := ColorRect.new()
 	shade.color = Color(0.012, 0.016, 0.024, 0.74)
 	game.panel.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ScrapUI.cover(shade)
 	var head := ForgeTitle.new("EINSATZ PLANEN", 62, "steel")
 	head.position = Vector2(240, 6)
 	head.size = Vector2(800, 70)
@@ -48,8 +52,8 @@ static func show(game, focus_on := -1) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 16)
-	grid.position = Vector2(60, 170)
+	grid.add_theme_constant_override("v_separation", 14)
+	grid.position = Vector2(60, 166)
 	grid.custom_minimum_size = Vector2(1160, 0)
 	game.panel.add_child(grid)
 	ScrapUI.anchor_horizontal(grid, 0.5)
@@ -58,8 +62,11 @@ static func show(game, focus_on := -1) -> void:
 		grid.add_child(card)
 		game.mutation_buttons.append(card)
 
+	game.panel.add_child(_crew(game))
+	ScrapUI.anchor_horizontal(game.panel.get_child(-1), 0.5)
+
 	var bonus: Label = game.heading("SCHROTT-BONUS  +%d %%" % roundi((Mutations.scrap_bonus(active) + Difficulty.of(game).scrap) * 100.0), 27, ScrapUI.CYAN if not active.is_empty() or game.progress.difficulty > 0 else ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	bonus.position = Vector2(440, 640)
+	bonus.position = Vector2(440, 622)
 	bonus.custom_minimum_size = Vector2(400, 0)
 	bonus.add_theme_font_override("font", ScrapUI.font(700, 1))
 	game.panel.add_child(bonus)
@@ -68,19 +75,61 @@ static func show(game, focus_on := -1) -> void:
 	start.set_meta("start", true)
 	start.add_theme_font_size_override("font_size", 28)
 	start.add_theme_font_override("font", ScrapUI.font(700, 1))
-	start.position = Vector2(440, 692)
+	start.position = Vector2(440, 676)
 	game.panel.add_child(start)
 	ScrapUI.anchor_horizontal(start, 0.5)
 	var back: Button = game.button("ZURÜCK", game.show_menu, ScrapUI.CYAN, Vector2(200, 52))
-	back.position = Vector2(60, 698)
+	back.position = Vector2(60, 682)
 	game.panel.add_child(back)
 	ScrapUI.anchor_horizontal(back, 0.5)
 	var row: Array[Button] = [back, start]
 	game.wire_horizontal_focus(row)
-	(start if focus_on == -1 else (game.difficulty_buttons[-2 - focus_on] if focus_on < 0 else game.mutation_buttons[focus_on])).grab_focus()
+	var chosen_one: Button = start
+	if focus_on <= CREW:
+		chosen_one = game.panel.get_node("Crew").get_child(CREW - focus_on)
+	elif focus_on < -1:
+		chosen_one = game.difficulty_buttons[-2 - focus_on]
+	elif focus_on >= 0:
+		chosen_one = game.mutation_buttons[focus_on]
+	chosen_one.grab_focus()
 	if is_instance_valid(game.world_3d):
 		game.world_3d.update_view()
 	game.queue_redraw()
+
+
+## Who goes in, and where: a press takes the next one that is unlocked. The hangar has the details.
+static func _crew(game) -> HBoxContainer:
+	var progress: ProgressState = game.progress
+	var row := HBoxContainer.new()
+	row.name = "Crew"
+	row.position = Vector2(60, 536)
+	row.add_theme_constant_override("separation", 16)
+	var mechs: Array = ChassisCatalog.CHASSIS_IDS.filter(func(id): return progress.is_chassis_unlocked(id))
+	var arenas: Array = ArenaCatalog.ARENA_IDS.filter(func(id): return progress.is_arena_unlocked(id))
+	var entries := [
+		["MECH", str(ChassisCatalog.get_def(progress.selected_chassis).title).get_slice(" ", 0), mechs, ChassisCatalog.CHASSIS_IDS.size(), progress.selected_chassis, func(id): progress.selected_chassis = id],
+		["PILOT", PilotCatalog.get_def(progress.selected_pilot).title, PilotCatalog.IDS, PilotCatalog.IDS.size(), progress.selected_pilot, func(id): progress.selected_pilot = id],
+		["ARENA", ArenaCatalog.get_def(progress.selected_arena).title, arenas, ArenaCatalog.ARENA_IDS.size(), progress.selected_arena, func(id): progress.selected_arena = id],
+	]
+	for i in entries.size():
+		var entry: Array = entries[i]
+		var open: Array = entry[2]
+		var pick: Button = game.button("", func():
+			entry[5].call(open[(open.find(entry[4]) + 1) % open.size()])
+			progress.save()
+			show(game, CREW - i)
+		, ScrapUI.CYAN, Vector2(376, 70))
+		pick.set_meta("crew", entry[0])
+		pick.disabled = open.size() < 2
+		GameHUD._on(pick, entry[0], Vector2(22, 9), 14, ScrapUI.CYAN)
+		GameHUD._on(pick, entry[1], Vector2(22, 27), 25, Color.WHITE)
+		GameHUD._on(pick, "%d VON %d FREI" % [open.size(), entry[3]], Vector2(200, 9), 13, ScrapUI.TEXT_MUTED, 154, HORIZONTAL_ALIGNMENT_RIGHT)
+		if open.size() > 1:
+			GameHUD._on(pick, "WECHSELN  »", Vector2(200, 34), 16, Color("c9d3dc"), 154, HORIZONTAL_ALIGNMENT_RIGHT)
+		for node in pick.find_children("*", "Control", true, false):
+			node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(pick)
+	return row
 
 
 static func _card(game, index: int) -> Button:
@@ -104,18 +153,18 @@ static func _card(game, index: int) -> Button:
 	body.modulate.a = 0.45 if full else 1.0
 	card.add_child(body)
 	var w := CARD.x
-	var glyph := ScrapUI.Glyph.new(info.icon, Color("ffc873") if chosen else Color("b9c6d0"), 46)
-	glyph.position = Vector2(20, 18)
-	glyph.size = Vector2(46, 46)
+	var glyph := ScrapUI.Glyph.new(info.icon, Color("ffc873") if chosen else Color("b9c6d0"), 42)
+	glyph.position = Vector2(20, 14)
+	glyph.size = Vector2(42, 42)
 	body.add_child(glyph)
 	GameHUD._on(body, "+%d %%" % roundi(info.scrap * 100.0), Vector2(w - 130, 14), 28, ScrapUI.CYAN, 110, HORIZONTAL_ALIGNMENT_RIGHT)
 	GameHUD._on(body, "SCHROTT", Vector2(w - 130, 45), 13, ScrapUI.TEXT_MUTED, 110, HORIZONTAL_ALIGNMENT_RIGHT)
-	GameHUD._on(body, info.title, Vector2(20, 80), 22, Color.WHITE)
-	_line(body, info.bad, 112.0, Color("ffd9cf") if chosen else Color("ff8a72"))
+	GameHUD._on(body, info.title, Vector2(20, 60), 22, Color.WHITE)
+	_line(body, info.bad, 89.0, Color("ffd9cf") if chosen else Color("ff8a72"))
 	if not info.good.is_empty():
-		_line(body, info.good, 154.0, Color("d6ffc9") if chosen else UpgradeScreen.GAIN)
+		_line(body, info.good, 128.0, Color("d6ffc9") if chosen else UpgradeScreen.GAIN)
 	if chosen:
-		GameHUD._on(body, "AKTIV", Vector2(w - 130, 192), 14, Color("ffc873"), 110, HORIZONTAL_ALIGNMENT_RIGHT)
+		GameHUD._on(body, "AKTIV", Vector2(w - 130, 62), 15, Color("ffc873"), 110, HORIZONTAL_ALIGNMENT_RIGHT)
 	for node in card.find_children("*", "Control", true, false):
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return card

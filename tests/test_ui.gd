@@ -63,7 +63,13 @@ func run() -> void:
 	assert(game.mode == "credits")
 	var credits_labels: Array[Node] = game.panel.find_children("*", "RichTextLabel", true, false)
 	assert(credits_labels.size() == 1)
-	assert(credits_labels[0].text == FileAccess.get_file_as_string("res://CREDITS.md"))
+	# Headings and links are set in type, but no name and no address may get lost.
+	var shown: String = credits_labels[0].get_parsed_text()
+	var source := FileAccess.get_file_as_string("res://CREDITS.md")
+	for sought in ["https?://[^\\s,;)]+", "\\*\\*(.+?)\\*\\*"]:
+		for found in RegEx.create_from_string(sought).search_all(source):
+			assert(shown.contains(found.get_string(found.get_group_count())))
+	assert(not shown.contains("**") and not shown.contains("\n#") and not shown.contains("[lb]"))
 	assert(root.gui_get_focus_owner() != null)
 	game.show_menu()
 	await process_frame

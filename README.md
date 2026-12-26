@@ -22,6 +22,14 @@ Mechs, Waffen, Gegner, Bosse, Stadt und Hangar sind eigene Modelle im gezeichnet
 | **Hangar & dauerhafte Upgrades** | **Einsatzbericht** |
 | ![Hangar mit Lackierungen und Upgrades](docs/screenshots/hangar.jpg) | ![Ergebnis mit Endkonfiguration des Mechs](docs/screenshots/ergebnis.jpg) |
 
+## Neu in Phase 24
+
+- **Lesbarer Kampf:** Explosionen öffnen sich vor dem Mech, Treffer blitzen kurz auf statt Gegner weiß zu färben, Schadenszahlen sind kleiner und lassen sich abschalten. Liegende Erfahrung sammelt sich zu größeren Stücken.
+- **Schwarmwellen:** Ab 1:16 Minuten kommt alle 46 Sekunden ein dichter Schub von einer Seite, danach ist kurz Luft. Wellen, Bosse und Funde werden groß angesagt.
+- **Magnet:** Liegt viel Erfahrung herum, erscheint ab und zu ein Magnet, der alles auf einmal heranzieht.
+- **Einsatzbericht:** Am Ende steht, welche Waffe wie viel Schaden gemacht hat. Die Pause zeigt den Aufbau und was zur nächsten Evolution fehlt.
+- **Bedienung:** Laufen folgt genau der Richtung auf dem Bildschirm. Alle Tastenhinweise passen sich an Tastatur, Controller oder Touch an. Mech, Pilot und Arena lassen sich direkt vor dem Start wechseln.
+
 ## Neu in Phase 23
 
 - **Zielen von Hand:** In den Einstellungen lässt sich `SELBST ZIELEN` einschalten. Dann bestimmt der rechte Stick (oder die Maus, am Handy ein zweiter Stick rechts), wohin geschossen wird; ausgeschaltet zielt der Mech von selbst. Ein Druck auf den rechten Stick wechselt mitten im Einsatz.

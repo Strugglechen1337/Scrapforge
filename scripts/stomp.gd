@@ -20,7 +20,7 @@ static func land(game, size := 1.0) -> void:
 	for enemy: Dictionary in game.enemies:
 		if enemy.pos.distance_to(game.player) >= radius:
 			continue
-		enemy.hp -= hit
+		DamageReport.hit(game, enemy, hit, "stomp")
 		enemy.flash = 0.15
 		if shown < 4:
 			shown += 1

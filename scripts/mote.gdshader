@@ -11,10 +11,13 @@ const vec3 PALE = vec3(0.62, 1.25, 1.30);
 varying flat float kind;
 varying flat float flies;
 varying flat float seed;
+// 1 near the player, 0 far away: only what is within reach crackles.
+varying flat float lively;
 
 void vertex() {
 	kind = INSTANCE_CUSTOM.x;
 	flies = INSTANCE_CUSTOM.y;
+	lively = INSTANCE_CUSTOM.z;
 	seed = fract(float(INSTANCE_ID) * 0.618);
 	float size = length(MODEL_MATRIX[0].xyz);
 	vec3 side = INV_VIEW_MATRIX[0].xyz;
@@ -70,7 +73,7 @@ void fragment() {
 		a = max(a, core.a);
 	} else {
 		float reach = kind < 0.5 ? 0.92 : 0.80;
-		a = pow(max(1.0 - r / reach, 0.0), 1.4) * (kind < 0.5 ? 0.34 : 0.50);
+		a = pow(max(1.0 - r / reach, 0.0), 1.4) * (kind < 0.5 ? 0.34 : 0.50) * mix(0.45, 1.0, lively);
 		if (kind > 0.5) {
 			// Four forked bolts that jump to a new place several times a second.
 			float beat = floor(t * 9.0 + seed * 7.0);
@@ -82,15 +85,15 @@ void fragment() {
 			float inner = kind < 1.5 ? 0.42 : 0.38;
 			float on = step(0.35, fract(sin(beat * 12.9 + sector * 78.2 + seed * 31.0) * 43758.5));
 			float len = smoothstep(inner, inner + 0.02, r) * (1.0 - smoothstep(0.80, 0.90, r));
-			float bolt = (1.0 - smoothstep(0.012, 0.030, off)) * len * on;
-			float bolt_glow = (1.0 - smoothstep(0.0, 0.11, off)) * len * on * 0.6;
+			float bolt = (1.0 - smoothstep(0.012, 0.030, off)) * len * on * lively;
+			float bolt_glow = (1.0 - smoothstep(0.0, 0.11, off)) * len * on * 0.6 * lively;
 			col = mix(col, PALE, bolt);
 			a = max(a, max(bolt, bolt_glow));
 		}
 		if (kind > 2.5) {
 			float halo = 1.0 - smoothstep(0.010, 0.022, abs(r - 0.93));
 			halo = max(halo, (1.0 - smoothstep(0.006, 0.016, abs(r - 0.86))) * step(0.3, fract(atan(p.y, p.x) * 1.9099 + t * 0.4)));
-			a = max(a, halo * 0.75);
+			a = max(a, halo * 0.75 * lively);
 		}
 		if (kind > 0.5 && (kind < 1.5 || kind > 2.5)) {
 			vec4 core = ball(p, kind < 1.5 ? 0.33 : 0.29, t);

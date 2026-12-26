@@ -18,10 +18,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-static func button_name(touch: bool) -> String:
-	if touch:
-		return "TIPPEN"
-	return "A  DRÜCKEN" if not Input.get_connected_joypads().is_empty() else "LEERTASTE"
+static func button_name() -> String:
+	return InputHints.pick("LEERTASTE", "[A]  DRÜCKEN", "TIPPEN")
 
 
 func _draw() -> void:
@@ -41,7 +39,7 @@ func _draw() -> void:
 			2: strip = PackedVector2Array([Vector2(size.x, size.y), Vector2(size.x, 0), Vector2(size.x - far, 0), Vector2(size.x - far, size.y)])
 			_: strip = PackedVector2Array([a, Vector2(0, size.y), Vector2(far, size.y), Vector2(far, 0)])
 		draw_polygon(strip, PackedColorArray([tint, tint, none, none]))
-	var mid := Vector2(size.x * 0.5, size.y * 0.165)
+	var mid := Vector2(size.x * 0.5, size.y * 0.265)
 	var bold := ScrapUI.font(700, 4)
 	_line(bold, "NOTAUSSTIEG", mid, 58 + int(5.0 * pulse), Color(1.0, 0.86, 0.78))
 	var plate := Rect2(mid + Vector2(-190, 26), Vector2(380, 62))
@@ -49,7 +47,7 @@ func _draw() -> void:
 	draw_colored_polygon(steel, Color(0.10, 0.035, 0.03, 0.92))
 	steel.append(steel[0])
 	draw_polyline(steel, Color(1.0, 0.45, 0.22).lerp(Color.WHITE, pulse * 0.5), 4.0, true)
-	_line(bold, button_name(game.touch_controls != null and game.touch_controls.shown), plate.get_center() + Vector2(0, 11), 32, Color.WHITE)
+	_line(bold, button_name(), plate.get_center() + Vector2(0, 11), 32, Color.WHITE)
 	# The bar shrinks from both ends.
 	var bar := Rect2(mid + Vector2(-190.0 * left, 100), Vector2(380.0 * left, 9))
 	draw_rect(Rect2(mid + Vector2(-192, 98), Vector2(384, 13)), Color(0, 0, 0, 0.6), true)

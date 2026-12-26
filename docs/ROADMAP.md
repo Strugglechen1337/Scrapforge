@@ -602,3 +602,15 @@ Abnahmekriterien gemacht.
 5. Der Pilot steht im Hauptmenü frei neben dem Mech; gesperrte Mechs nennen ihre Bedingung.
 6. Eigene Soundeffekte und eigene Musik aus `tools/audio/`, Kampfmusik in zwei Schichten.
 7. **Abnahme:** Alle Tests grün; Klang, Schwierigkeit und Flackern bestätigt der Test auf dem Gerät.
+
+#### Phase 24 – Feinschliff über das ganze Spiel
+1. Kampfbild beruhigt: Feuer gibt den Mech frei (`scripts/veil.gdshaderinc`), Treffer klingen ab
+   (`shine` in `scripts/run_simulation.gd`), ferne Erfahrung leuchtet schwächer und sammelt sich.
+2. Schwarmwellen zwischen den Ereignissen, etwas mehr Gegner am Anfang, große Ansagen
+   (`scripts/ui/run_banner.gd`).
+3. Sammelmagnet und Schadensbericht je Waffe (`scripts/damage_report.gd`, `scripts/ui/build_list.gd`).
+4. Tastenhinweise je Gerät (`scripts/ui/input_hints.gd`), Laufrichtung nach dem Bildschirm,
+   linker Stick mit Ruhezone.
+5. Pause mit Aufbau, Ergebnis mit Schaden je Waffe, Auswahl von Mech, Pilot und Arena vor dem Start,
+   lesbare Mitwirkende, deutliche Schalter, Abdunklung bis an den Bildschirmrand.
+6. **Abnahme:** Alle Tests grün; Tempo und Lesbarkeit bestätigt der Test auf dem Gerät.

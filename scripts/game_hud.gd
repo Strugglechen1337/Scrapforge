@@ -32,11 +32,15 @@ static func build(game) -> void:
 	make_boss_bar(game)
 	make_event_panel(game)
 	_build_combo(game)
+	var words := RunBanner.new()
+	words.game = game
+	game.panel.add_child(words)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if game.pilot.falling():
 		var alarm := EjectAlarm.new()
 		alarm.game = game
 		game.panel.add_child(alarm)
-		alarm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ScrapUI.cover(alarm)
 	update(game)
 
 
@@ -77,7 +81,8 @@ static func _build_experience(game) -> void:
 	game.xp_bar.slant = 10.0
 	game.xp_bar.position = Vector2(118, 23)
 	plates.add_child(game.xp_bar)
-	game.xp_value_label = _on(plates, "EP 0 / 5", Vector2(300, 23), 13, Color(1, 1, 1, 0.85), 120, HORIZONTAL_ALIGNMENT_RIGHT)
+	game.xp_value_label = _on(plates, "EP 0 / 5", Vector2(296, 21), 16, Color.WHITE, 124, HORIZONTAL_ALIGNMENT_RIGHT)
+	game.xp_value_label.add_theme_constant_override("outline_size", 7)
 
 
 # Below: portrait, hull and shield.
@@ -176,8 +181,7 @@ static func make_dash_panel(game) -> void:
 	runner.position = Vector2(18, 113)
 	runner.size = Vector2(32, 32)
 	game.dash_bar.add_child(runner)
-	_on(game.dash_bar, "UMSCHALT", Vector2(50, 108), 14, Color.WHITE, 72, HORIZONTAL_ALIGNMENT_CENTER)
-	_on(game.dash_bar, "PAD  X", Vector2(50, 127), 13, ScrapUI.TEXT_MUTED, 72, HORIZONTAL_ALIGNMENT_CENTER)
+	InputHints.follow(_on(game.dash_bar, "", Vector2(50, 116), 17, Color.WHITE, 72, HORIZONTAL_ALIGNMENT_CENTER), "UMSCHALT", "[X]", "")
 
 
 static func make_boss_bar(game) -> void:
@@ -220,13 +224,13 @@ static func make_event_panel(game) -> void:
 	game.event_title.add_theme_font_override("font", ScrapUI.font(700, 3))
 	game.event_title.custom_minimum_size = Vector2(480, 0)
 	game.event_panel.add_child(game.event_title)
-	game.event_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(320, 10))
+	game.event_bar = ForgeBar.new(ScrapUI.CYAN, Vector2(340, 13))
 	game.event_bar.max_value = 1.0
 	game.event_bar.trail = false
-	game.event_bar.position = Vector2(80, 34)
+	game.event_bar.position = Vector2(70, 32)
 	game.event_panel.add_child(game.event_bar)
-	game.event_hint = game.heading("", 16, Color("c9d3dc"), HORIZONTAL_ALIGNMENT_CENTER)
-	game.event_hint.position = Vector2(0, 48)
+	game.event_hint = game.heading("", 17, Color("e2e9ee"), HORIZONTAL_ALIGNMENT_CENTER)
+	game.event_hint.position = Vector2(0, 47)
 	game.event_hint.custom_minimum_size = Vector2(480, 0)
 	game.event_panel.add_child(game.event_hint)
 

@@ -11,6 +11,8 @@ var lighting: Dictionary
 var robot: Robot3D
 var camera: Camera3D
 const CAMERA_FOLLOW := 13.0
+## Where the camera stands, seen from the player.
+const VIEW := Vector3(6, 15.5, 10.3)
 ## Seconds the camera looks ahead of the walk. Makes up for most of its lag.
 const CAMERA_LEAD := 0.11
 const MECH_SIZE := 1.3
@@ -146,7 +148,7 @@ func _ready() -> void:
 	camera.fov = 40
 	# Nothing is ever this close. A larger value keeps thin layers on the floor apart on phones.
 	camera.near = 0.3
-	camera.position = Vector3(6, 15.5, 10.3)
+	camera.position = VIEW
 	add_child(camera)
 	camera.look_at(Vector3(0, 0.7, 0))
 	robot = Robot3D.new()
@@ -650,7 +652,7 @@ func update_view() -> void:
 	if in_hangar:
 		update_base()
 		if game.mode != "end":
-			menu_state.levels = ChassisCatalog.show_gear(chassis_id)
+			menu_state.levels = {} if game.mode == "hangar" and game.hangar_tab == "pilot" else ChassisCatalog.show_gear(chassis_id)
 		hangar_robot.definitions = game.definitions
 		hangar_robot.state = game.pilot.mech_state(game) if game.mode == "end" else menu_state
 		# After a defeat the wreck stands on the platform.
@@ -658,6 +660,11 @@ func update_view() -> void:
 		hangar_robot.refresh()
 		hangar_angle += delta * 0.42
 		hangar_robot.rotation.y = hangar_angle
+		# Behind the pilot the mech stands back and unarmed, so nothing sticks out behind the head.
+		var backdrop: bool = game.mode == "hangar" and game.hangar_tab == "pilot"
+		hangar_robot.position = Vector3(0.0, 0.0, -1.7) if backdrop else Vector3.ZERO
+		if backdrop:
+			hangar_robot.rotation.y = -0.30
 		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations"]:
 			# On the title picture the mech stands turned towards the plate and only sways a little.
 			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)
@@ -707,7 +714,7 @@ func update_view() -> void:
 			var follow := Springs.damp(camera_center, camera_speed, center + lead, CAMERA_FOLLOW, delta)
 			camera_center = follow[0]
 			camera_speed = follow[1]
-		camera.position = camera_center + Vector3(6, 15.5, 10.3) * stage.zoom
+		camera.position = camera_center + VIEW * stage.zoom
 		camera.look_at(camera_center + Vector3(0, 0.7, 0))
 		if game.shake_enabled and game.shake > 0.0:
 			camera.position += camera.basis * Vector3(game.shake_offset.x, game.shake_offset.y, 0) * 0.05
@@ -715,6 +722,7 @@ func update_view() -> void:
 	if city_view and city_view.visible:
 		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
+	RenderingServer.global_shader_parameter_set(&"hero", Vector3(game.player.x / 50.0, 0.45 if game.pilot.phase == PilotRun.FOOT else 1.0, game.player.y / 50.0))
 	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
 	actor().set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())

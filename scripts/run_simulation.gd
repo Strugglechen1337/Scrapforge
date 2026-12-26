@@ -11,6 +11,17 @@ const ELITE_GAP := 28.0
 ## Waves pause here. The renderer draws EnemySwarm3D.CAPACITY enemies; the gap keeps room
 ## for elites and the boss, so nothing invisible can ever deal damage.
 const MAX_WAVE_ENEMIES := 560
+## Between two events the swarm comes in one push from one side, with a breather after it.
+const SURGE_FIRST := 76.0
+const SURGE_EVERY := RunEvents.GAP
+const SURGE_TIME := 8.0
+const SURGE_PUSH := 2.7
+const SURGE_WIDTH := 0.55
+const LULL_TIME := 7.0
+const LULL := 0.35
+## Seconds a hit takes to fade, and how far below zero it runs before the next one shows.
+const SHINE_TIME := 0.12
+const SHINE_REST := -0.8
 const BOSS_SWARM := 0.5
 ## A boss flattens houses within this distance.
 const BOSS_REACH := 60.0
@@ -85,6 +96,7 @@ static func spawn_boss(game) -> void:
 		b_kind = CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind).pick_random()
 	var boss := toughen(game, make_enemy(b_kind, game.player + Vector2(215, 25)))
 	boss["intro"] = 1.35
+	RunBanner.say(game, BossAttacks.NAMES[b_kind], "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
 	game.enemies.append(boss)
 
 
@@ -97,11 +109,43 @@ static func shoot_enemy(game, origin: Vector2, direction: Vector2, speed := 240.
 ## Enemies per second. Rises in one smooth curve up to the boss, without a sudden wall.
 ## During the boss fight the swarm thins out, so the boss stays the main threat.
 static func spawn_rate(elapsed: float, boss_fight := false) -> float:
-	var rate := lerpf(0.9, 8.8, pow(clampf(elapsed / 300.0, 0.0, 1.0), 2.0))
+	var rate := lerpf(1.35, 8.8, pow(clampf(elapsed / 300.0, 0.0, 1.0), 1.8))
 	return rate * BOSS_SWARM if boss_fight else rate
 
 
+## Seconds since the last push began, or -1 when there is none.
+static func surge_age(game) -> float:
+	if game.elapsed < SURGE_FIRST or game.boss_spawned:
+		return -1.0
+	return fmod(game.elapsed - SURGE_FIRST, SURGE_EVERY)
+
+
+static func surging(game) -> bool:
+	var age := surge_age(game)
+	return age >= 0.0 and age < SURGE_TIME
+
+
+## How much faster or slower than usual enemies arrive right now.
+static func pace(game) -> float:
+	var age := surge_age(game)
+	if age < 0.0 or age >= SURGE_TIME + LULL_TIME:
+		return 1.0
+	return SURGE_PUSH if age < SURGE_TIME else LULL
+
+
+static func _announce_surge(game) -> void:
+	var number := int((game.elapsed - SURGE_FIRST) / SURGE_EVERY)
+	if not surging(game) or game.surge == number:
+		return
+	game.surge = number
+	game.surge_side = randf() * TAU
+	RunBanner.say(game, "SCHWARMWELLE", "Sie kommen von einer Seite", RunBanner.RED, true)
+	game.play_sfx(&"alarm")
+
+
 static func spawn_waves(game, delta: float) -> void:
+	if not game.autoplay:
+		_announce_surge(game)
 	game.spawn_clock -= delta
 	if game.spawn_clock > 0:
 		return
@@ -124,7 +168,7 @@ static func spawn_waves(game, delta: float) -> void:
 		var elite_kind := 1 if randi() % 2 == 0 else 2
 		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true)))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
-	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
+	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * pace(game) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
 	for w in range(wave_count):
 		var roll := randi() % 100
 		var kind := 0
@@ -139,7 +183,7 @@ static func spawn_waves(game, delta: float) -> void:
 			kind = special
 		if Mutations.has(game, "mines") and game.elapsed >= 15.0 and randf() < Mutations.DEFS.mines.bombers:
 			kind = EnemyTraits.BOMBER
-		var angle := randf() * TAU
+		var angle: float = game.surge_side + randf_range(-SURGE_WIDTH, SURGE_WIDTH) if surging(game) else randf() * TAU
 		var spawn_dist := 280.0 if game.elapsed < 5.0 else 580.0
 		game.enemies.append(toughen(game, make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist)))
 
@@ -173,6 +217,9 @@ static func update_enemies(game, delta: float) -> void:
 		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta)
 		var diff: Vector2 = game.player - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
+		# A hit lights up and fades. Steady fire blinks instead of bleaching the target.
+		var shine: float = enemy.get("shine", SHINE_REST) - delta / SHINE_TIME
+		enemy["shine"] = (1.0 if enemy.flash > 0.0 else SHINE_REST) if shine <= SHINE_REST else shine
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
@@ -211,7 +258,7 @@ static func update_enemies(game, delta: float) -> void:
 		for i in range(saws.count):
 			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saws.speed + TAU * i / saws.count) * saws.radius
 			if enemy.pos.distance_to(blade) < saws.reach:
-				enemy.hp -= delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player)
+				DamageReport.hit(game, enemy, delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player), "saw")
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
 					game.play_sfx(&"saw", enemy.pos)
@@ -223,7 +270,7 @@ static func update_enemies(game, delta: float) -> void:
 		if diff.length() < TOUCH_RANGE * bulk and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			touching += 1
 			if spikes > 0.0:
-				enemy.hp -= spikes * delta
+				DamageReport.hit(game, enemy, spikes * delta, "spikes")
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
 					SwarmPhysics.knock(enemy, -diff, 120.0)
@@ -260,6 +307,7 @@ static func process_deaths(game) -> void:
 				game.crates.append(enemy.pos)
 				game.nuke.elite_died(enemy.pos)
 				game.spark(enemy.pos, Color("c65cff"), 24)
+			WeaponLogic.drop_magnet(game, enemy.pos)
 			game.kills += 1
 			game.combo.kill(game, not enemy.get("nuked", false))
 			game.spark(enemy.pos, game.PINK, 16)

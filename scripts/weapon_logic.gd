@@ -9,6 +9,11 @@ const CRATE_RADIUS := 46.0
 const MAX_KITS := 2
 const KIT_HEAL := 15.0
 const LOB_HEIGHT := 3.4
+## A magnet only turns up when enough lies around to be worth the way.
+const MAGNET_FIRST := 60.0
+const MAGNET_EVERY := 48.0
+const MAGNET_LITTER := 55
+const MAGNET_CHANCE := 0.05
 ## A shot with nobody left in front of it sinks and hits the ground or a wall.
 const LOOK_EVERY := 0.16
 const LOOK_WIDTH := 48.0
@@ -95,6 +100,7 @@ static func launch(game, id: String, level: int, dir: Vector2, spread: float, sp
 			"aimed": dir,
 			"life": 2.0,
 			"damage": damage,
+			"by": id,
 			"crit": ModuleStats.roll_crit(game.state),
 			"pierce": ModuleStats.pierce(id, level),
 			"rocket_radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state),
@@ -201,7 +207,7 @@ static func land(game, shell: Dictionary) -> void:
 	for victim in game.enemies:
 		if victim.pos.distance_to(shell.pos) >= shell.radius:
 			continue
-		victim.hp -= damage
+		DamageReport.hit(game, victim, damage, shell.get("by", "city"))
 		victim.flash = 0.15
 		if shown < 4:
 			shown += 1
@@ -289,7 +295,7 @@ static func detonate(game, bullet: Dictionary) -> bool:
 	var damage: float = bullet.get("damage", 0.0)
 	for victim in game.enemies:
 		if victim.pos.distance_to(bullet.pos) < radius:
-			victim.hp -= damage * ModuleStats.SPLASH_SHARE
+			DamageReport.hit(game, victim, damage * ModuleStats.SPLASH_SHARE, bullet.get("by", "city"))
 			victim.flash = 0.15
 	SwarmPhysics.knock_area(game.enemies, bullet.pos, radius, 240.0)
 	game.play_sfx(&"explosion", bullet.pos)
@@ -306,6 +312,7 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	var crit: bool = bullet.get("crit", false)
 	var damage: float = bullet.damage * (ModuleStats.CRIT_DAMAGE if crit else 1.0)
 	var blast_damage := damage * ModuleStats.SPLASH_SHARE
+	var source: String = bullet.get("by", "city")
 	var is_plasma: bool = bullet.get("plasma", false) or bullet.get("singularity", false)
 	var is_rocket: bool = bullet.get("rocket", false)
 	var is_swarm: bool = bullet.get("visual", "") == "swarm"
@@ -315,7 +322,7 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 		var is_singularity: bool = bullet.get("singularity", false)
 		for victim in game.enemies:
 			if victim.pos.distance_to(enemy.pos) < splash_r:
-				victim.hp -= damage
+				DamageReport.hit(game, victim, damage, source)
 				if is_singularity and victim.kind not in CameraFeedback.BOSS_KINDS:
 					victim.pos = victim.pos.move_toward(enemy.pos, 95.0)
 		if not is_singularity:
@@ -326,13 +333,13 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 			game.world_3d.effects_3d.plasma_impact(bullet.pos, splash_r)
 	else:
 		damage *= EnemyTraits.guard(enemy, bullet.pos - bullet.vel.normalized() * 60.0)
-		enemy.hp -= damage
+		DamageReport.hit(game, enemy, damage, source)
 		SwarmPhysics.knock(enemy, bullet.vel, 430.0 if is_rocket or is_swarm or is_cannon else 230.0)
 		var blast: float = bullet.get("rocket_radius", 0.0)
 		if blast > 0.0:
 			for victim in game.enemies:
 				if not is_same(victim, enemy) and victim.pos.distance_to(enemy.pos) < blast:
-					victim.hp -= blast_damage
+					DamageReport.hit(game, victim, blast_damage, source)
 			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 360.0, enemy)
 	var reach: float = maxf(bullet.get("rocket_radius", 0.0), bullet.get("splash_radius", 0.0))
 	if reach > 0.0:
@@ -391,7 +398,21 @@ static func drop_kit(game, at: Vector2, chance: float) -> void:
 		game.kits.append(at)
 
 
+static func drop_magnet(game, at: Vector2) -> void:
+	if game.elapsed < game.next_magnet or not game.magnets.is_empty() or game.motes.size() < MAGNET_LITTER or randf() > MAGNET_CHANCE:
+		return
+	game.magnets.append(at)
+	game.next_magnet = game.elapsed + MAGNET_EVERY
+
+
 static func update_pickups(game, delta: float) -> void:
+	for i in range(game.magnets.size() - 1, -1, -1):
+		if game.player.distance_to(game.magnets[i]) < CRATE_RADIUS:
+			game.motes.call_in()
+			RunBanner.say(game, "MAGNET", "Alle Erfahrung kommt zu dir", ScrapUI.CYAN, false, 1.5)
+			game.world_3d.effects_3d.shock_ring(game.magnets[i], 210.0, true)
+			game.play_sfx(&"upgrade", game.magnets[i])
+			game.magnets.remove_at(i)
 	for i in range(game.kits.size() - 1, -1, -1):
 		if game.player.distance_to(game.kits[i]) < CRATE_RADIUS and game.hp < game.max_hp():
 			game.hp = minf(game.max_hp(), game.hp + KIT_HEAL)
