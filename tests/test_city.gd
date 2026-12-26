@@ -25,10 +25,10 @@ func run() -> void:
 	check(CityBlocks.HOUSES.size() == 5, "fünf Haustypen")
 
 	# Many layouts, always playable.
-	for s in 25:
+	for s in 45:
 		var city := CityBlocks.new()
-		city.build(s)
-		check(houses_of(city) >= 30, "genug Häuser bei Seed %d: %d" % [s, houses_of(city)])
+		city.build(s, ["ruins", "yard", "hall"][s % 3])
+		check(houses_of(city) >= 30, "genug Hindernisse bei Seed %d: %d" % [s, houses_of(city)])
 		check(city.near(Vector2.ZERO) < 0, "Start ist frei")
 		var per_type := {}
 		for i in city.houses.size():
@@ -53,7 +53,7 @@ func run() -> void:
 	seed(11)  # start_game() draws the city from the global generator
 	game.start_game()
 	check(game.city.active() and game.world_3d.applied_arena_id == "ruins", "Stadt steht")
-	check(not game.world_3d.get_node("ArenaFloor").visible and game.world_3d.city_view.visible, "Halle weicht der Stadt")
+	check(game.world_3d.city_view.visible and game.world_3d.city_view.site == "ruins", "die Stadt wird gezeigt")
 
 	# The mech runs over a house.
 	var id := lone_house(game.city)
@@ -87,7 +87,7 @@ func run() -> void:
 	var walls := 0
 	for number in 30:
 		var city := CityBlocks.new()
-		city.build(2070 + number)
+		city.build(2070 + number, ["ruins", "yard", "hall"][number % 3])
 		for walk in 40:
 			var goal := free_spot(city, rng)
 			var walker := {"pos": free_spot(city, rng), "speed": 90.0}
@@ -144,10 +144,16 @@ func run() -> void:
 	RunSimulation.update_enemies(game, 0.016)
 	check(not house.standing and game.city.destroyed == before, "der Boss walzt Häuser nieder, ohne Beute für den Spieler")
 
-	# Other arenas have no houses.
-	game.progress.selected_arena = "foundry"
-	game.start_game()
-	check(not game.city.active() and game.world_3d.get_node("ArenaFloor").visible and not game.world_3d.city_view.visible, "in der Halle steht keine Stadt")
+	# Yard and hall bring their own obstacles; they fall the same way.
+	for site: Array in [["foundry", "hall", "robot_arm"], ["rainyard", "yard", "crane"]]:
+		game.progress.selected_arena = site[0]
+		game.start_game()
+		var view = game.world_3d.city_view
+		check(view.site == site[1] and game.city.count(site[2]) > 0, "eigene Aufbauten: " + site[0])
+		var first: int = range(game.city.houses.size()).filter(func(i: int) -> bool: return game.city.houses[i].type == site[2])[0]
+		game.city.trample(game, game.city.houses[first].pos, CityBlocks.MECH_REACH, true)
+		view.update(game.city, game.city.houses[first].pos / 50.0, 0.1)
+		check(not game.city.houses[first].standing and first in view.falling, "auch hier geht alles kaputt: " + site[0])
 	game.queue_free()
 	root.get_node("AudioManager").stop_all()
 	await create_timer(0.3).timeout

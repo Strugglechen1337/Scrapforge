@@ -1,19 +1,17 @@
 ﻿extends Node3D
 
-const SAW_RADIUS := 1.18
-const SAW_HEIGHT := 1.02
-const SAW_ORBIT_SPEED := 1.8
-const SAW_SPIN_SPEED := 14.0
+const SAW_SPIN_SPEED := 9.0
+## Hub at the end of the saw arm, see tools/blender/concept/parts.py.
+const SAW_HUB := Vector3(0, 0.02, -0.50)
 
 var animated: Array[Node3D] = []
-var blades: Array[Node3D] = []
 var orbiters: Array[Node3D] = []
+## Things that turn round an axis of their own: node, axis, speed.
+var spinners: Array = []
 var time := 0.0
 var mat_map: Dictionary = {}
 ## Weapons grow a little with every level.
 var grown := 1.0
-var blade_radius := SAW_RADIUS
-var blade_orbit_speed := SAW_ORBIT_SPEED
 var module_id := ""
 var primary_part: Node3D
 var muzzle_marker: Marker3D
@@ -36,51 +34,15 @@ func add_comic(asset: String, node_name: String, size := 1.0, offset := Vector3.
 	add_child(model)
 	return model
 
-func add_model(id: String, size := 1.0, offset := Vector3.ZERO, rot_deg := Vector3.ZERO, node_name := "") -> Node3D:
-	var packed := load("res://assets/models/modules/" + id + ".glb") as PackedScene
-	var model := packed.instantiate() as Node3D
-	model.name = node_name if not node_name.is_empty() else "asset_" + id
-	model.position = offset
-	model.rotation_degrees = rot_deg
-	model.scale = Vector3.ONE * size
-	add_child(model)
-	_apply_materials(model)
-	return model
-
-func _apply_materials(node: Node) -> void:
-	if node is MeshInstance3D:
-		var mesh_node := node as MeshInstance3D
-		for surface in range(mesh_node.mesh.get_surface_count()):
-			var original := mesh_node.get_active_material(surface)
-			if original and mat_map.has(original.resource_name):
-				mesh_node.set_surface_override_material(surface, mat_map[original.resource_name])
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for child in node.get_children():
-		_apply_materials(child)
-
-func drone(parent: Node3D) -> Node3D:
-	var body := add_sketchfab("drone", 0.34)
-	if parent != self:
-		body.reparent(parent)
+## A scout drone with its two spinning rotors.
+func add_drone(node_name: String, size: float) -> Node3D:
+	var body := add_comic("scout_drone", node_name, size, Vector3(0.7, 0.5, 0))
+	for side in [-1.0, 1.0]:
+		var rotor := add_comic("scout_rotor", "rotor", 1.0, Vector3(0.45 * side, 0.13, 0))
+		remove_child(rotor)
+		body.add_child(rotor)
+		spinners.append([rotor, Vector3.UP, 26.0 * side])
 	return body
-
-func add_sketchfab(id: String, size: float, offset := Vector3.ZERO) -> Node3D:
-	var packed := load("res://assets/third_party/sketchfab/modules/" + id + ".glb") as PackedScene
-	var model := packed.instantiate() as Node3D
-	model.name = "asset_" + id
-	model.position = offset
-	model.scale = Vector3.ONE * size
-	add_child(model)
-	tint_asset(model)
-	return model
-
-func tint_asset(node: Node) -> void:
-	if node is MeshInstance3D:
-		var mesh_node := node as MeshInstance3D
-		mesh_node.material_override = mat_map["mat_metal" if module_id in ["drone", "hive_drone"] else "steel"]
-		mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for child in node.get_children():
-		tint_asset(child)
 
 func exhaust(pos: Vector3, is_cyan: bool) -> void:
 	var flame: Variant = CPUParticles3D.new() if OS.has_feature("mobile") else GPUParticles3D.new()
@@ -116,7 +78,7 @@ func exhaust(pos: Vector3, is_cyan: bool) -> void:
 func build(id: String, level: int, gear: Dictionary) -> void:
 	module_id = id
 	animated.clear()
-	blades.clear()
+	spinners.clear()
 	orbiters.clear()
 	barrel_parts.clear()
 	exhaust_nodes.clear()
@@ -124,16 +86,8 @@ func build(id: String, level: int, gear: Dictionary) -> void:
 	muzzle_marker = null
 	mat_map = gear
 	grown = 0.94 + 0.05 * (level - 1)
-	var evo_base := {
-		"vulcan": "minigun",
-		"prism_laser": "laser",
-		"inferno": "flamethrower",
-		"singularity": "plasma",
-		"bastion": "turret",
-		"hive_drone": "drone",
-	}
-	if id in evo_base:
-		id = evo_base[id]
+	if UpgradeState.base_of(id) not in [id, "saw"]:
+		id = UpgradeState.base_of(id)
 		level = 5
 		grown = 1.18
 	match id:
@@ -169,81 +123,80 @@ func build(id: String, level: int, gear: Dictionary) -> void:
 			primary_part = add_comic("flak", id, grown)
 			if level >= 4:
 				add_comic("flak", "aux", 0.6, Vector3(0.0, 0.20, 0.06))
+		"autocannon":
+			primary_part = add_comic("autocannon", id, grown)
+			if level >= 3:
+				add_comic("autocannon", "aux", 0.62, Vector3(0.17, 0.06, 0.03))
+			if level >= 5:
+				add_comic("autocannon", "aux_2", 0.62, Vector3(-0.17, 0.06, 0.03))
+		"railgun":
+			primary_part = add_comic("railgun", id, grown)
+		"mortar":
+			# Stands on the back plate and fires over the head.
+			primary_part = add_comic("siege_mortar", id, grown * 0.82, Vector3(0, 0.16, 0.02))
+			if level >= 5:
+				primary_part.position.x = 0.17
+				add_comic("siege_mortar", "aux", 0.82, Vector3(-0.25, 0.16, 0.02))
+		# Sensors and the radar share the head: one sits a little to the right, one to the left.
 		"sensor":
-			add_sketchfab("sensor", 1.0)
-			if level >= 2:
-				add_model("sensor_pod", 0.9, Vector3(-0.20, 0.14, 0.02), Vector3.ZERO, "pod_l")
+			primary_part = add_comic("sensor", id, 0.88 * grown, Vector3(-0.10, 0.06, -0.02))
 			if level >= 3:
-				add_model("radar_array", 0.75, Vector3(0, -0.06, 0.02), Vector3.ZERO, "sweep")
-			if level >= 4:
-				add_model("sensor_pod", 0.9, Vector3(0.20, 0.14, 0.02), Vector3.ZERO, "pod_r")
+				add_comic("sensor", "aux", 0.5, Vector3(-0.32, 0.02, 0.03))
 			if level >= 5:
-				add_model("armor_plate", 0.7, Vector3(0, 0.24, 0.04), Vector3(75, 0, 0), "brow")
-		"drone":
-			add_model("drone_dock", 1.0, Vector3.ZERO, Vector3.ZERO, "dock")
-			if level >= 3:
-				add_model("magnet_coil", 0.7, Vector3(-0.20, 0.08, 0.06), Vector3.ZERO, "relay_l")
-			if level >= 5:
-				add_model("magnet_coil", 0.7, Vector3(0.20, 0.08, 0.06), Vector3.ZERO, "relay_r")
-			for i in range(1 + int(level / 2)):
-				var d := add_sketchfab("drone", 0.42 + level * 0.03)
-				d.position = Vector3((i * 2 - 1) * 0.7, 0.5, 0)
-				orbiters.append(d)
-		"armor":
-			add_model("armor", 1.0)
-			var offsets := [
-				Vector3(-0.22, 0.08, 0.10),
-				Vector3(0.22, 0.08, 0.10),
-				Vector3(-0.20, -0.10, 0.08),
-				Vector3(0.20, -0.10, 0.08),
-			]
-			for i in range(mini(level - 1, offsets.size())):
-				add_model("armor_plate", 0.95, offsets[i], Vector3(0, -18 if i % 2 == 0 else 18, 0), "plate_" + str(i))
-		"magnet":
-			add_model("magnet", 1.0)
-			var coil_pos := [
-				Vector3(-0.24, 0.0, 0.08),
-				Vector3(0.24, 0.0, 0.08),
-				Vector3(-0.24, 0.14, 0.06),
-				Vector3(0.24, 0.14, 0.06),
-			]
-			var count := 0 if level < 2 else (2 if level < 4 else 4)
-			for i in range(count):
-				add_model("magnet_coil", 0.9, coil_pos[i], Vector3.ZERO, "mcoil_" + str(i))
-		"cooldown":
-			add_model("cooldown", 1.0)
-			if level >= 2:
-				add_model("cooldown_tank", 0.95, Vector3(-0.25, 0.0, 0.0), Vector3.ZERO, "ctank_l")
-			if level >= 4:
-				add_model("cooldown_tank", 0.95, Vector3(0.25, 0.0, 0.0), Vector3.ZERO, "ctank_r")
+				add_comic("sensor", "aux_2", 0.5, Vector3(-0.10, 0.36, 0.05))
 		"radar":
-			var dish := add_sketchfab("radar", 0.95 + level * 0.05)
-			animated.append(dish)
-			if level >= 3:
-				var arr := add_model("radar_array", 1.0, Vector3.ZERO, Vector3.ZERO, "array")
-				animated.append(arr)
+			var foot := Vector3(0.17, 0.08, 0.06)
+			add_comic("radar_base", "base", 0.8 * grown, foot)
+			primary_part = add_comic("radar_dish", id, 0.8 * grown, foot)
+			animated.append(primary_part)
+			if level >= 4:
+				animated.append(add_comic("radar_dish", "aux", 0.45, Vector3(-0.22, 0.05, 0.10)))
 			for i in range(int(level / 2)):
-				var d := drone(self)
-				d.position = Vector3((i * 2 - 1) * 0.7, 0.5, 0)
-				orbiters.append(d)
-		"thruster":
-			add_sketchfab("thruster", 0.95 + level * 0.05)
+				orbiters.append(add_drone("scout_%d" % i, 0.42))
+		"drone":
+			# The dock on the back, the drones fly around the mech.
+			primary_part = add_comic("radar_base", id, 0.9 * grown, Vector3(0, 0.10, 0.06))
+			for i in range(1 + int(level / 2)):
+				orbiters.append(add_drone("scout_%d" % i, 0.50 + level * 0.025))
+		"armor":
+			primary_part = add_comic("armor", id, 1.0 * grown, Vector3(0, 0.02, -0.02))
+			for i in range(mini(level - 1, 4)):
+				var side := -1.0 if i % 2 == 0 else 1.0
+				var plate := add_comic("armor_plate", "plate_%d" % i, 1.0, Vector3(side * 0.31, 0.04 - 0.20 * int(i / 2), -0.04))
+				plate.rotation.y = side * -0.5
+		"magnet":
+			# Lies across the belly below the breast plate.
+			primary_part = add_comic("magnet", id, 0.80 * grown, Vector3(0, -0.36, -0.02))
 			if level >= 3:
-				add_model("thruster_fin", 0.95 + level * 0.03, Vector3.ZERO, Vector3.ZERO, "fins")
+				add_comic("magnet", "aux", 0.45, Vector3(0, -0.52, 0.0))
+			if level >= 5:
+				add_comic("magnet", "aux_2", 0.45, Vector3(0, -0.20, -0.16))
+		"cooldown":
+			# Core socket is on the chest, the radiator belongs on the left of the back.
+			primary_part = add_comic("cooler", id, 0.78 * grown, Vector3(-0.27, 0.10, 0.98))
+			if level >= 3:
+				add_comic("cooler", "aux", 0.45, Vector3(-0.27, 0.37, 0.96))
+			if level >= 5:
+				add_comic("cooler", "aux_2", 0.45, Vector3(-0.27, -0.16, 0.96))
+		"thruster":
+			primary_part = add_comic("thruster", id, 0.92 * grown, Vector3(0, 0.02, 0.16))
+			if level >= 4:
+				add_comic("thruster", "aux", 0.55, Vector3(0, -0.02, 0.30))
 			for side in [-1, 1]:
-				exhaust(Vector3(side * 0.29, -0.35, 0.03), true)
+				exhaust(Vector3(side * 0.27, -0.32, 0.20), false)
 		"saw", "shredder":
-			add_model("mount_bracket", 0.85, Vector3(0, 0, 0.08))
-			var blade := add_sketchfab("saw", 1.15 if id == "shredder" else 0.95, Vector3(0, 0, -0.32))
-			blade.name = "asset_saw"
-			animated.append(blade)
+			var blade_size := 1.35 if id == "shredder" else 0.9 * grown
+			add_comic("saw_arm", "arm", 1.0)
+			var blade := add_comic("saw_blade", "saw", blade_size, SAW_HUB)
+			spinners.append([blade, Vector3.RIGHT, SAW_SPIN_SPEED])
+			if level >= 4:
+				spinners.append([add_comic("saw_blade", "aux", blade_size * 0.7, SAW_HUB + Vector3(0.09, 0, 0)), Vector3.RIGHT, -SAW_SPIN_SPEED])
 		"shield":
-			add_sketchfab("shield", 0.42 + 0.025 * level, Vector3(0, 0, 0.1))
-			add_model("shield_emitter", 1.05, Vector3(0, 0, -0.32), Vector3.ZERO, "emitter")
-			for i in range(level):
-				var a := TAU * i / maxf(level, 1)
-				var pylon := add_model("shield_pylon", 0.9, Vector3(cos(a) * 0.36, sin(a) * 0.36, -0.30), Vector3(0, 0, rad_to_deg(a) - 90), "pylon_" + str(i))
-				pylon.name = "pylon_" + str(i)
+			primary_part = add_comic("shield_gen", id, 0.82 * grown, Vector3(0.27, 0.02, 0.10))
+			if level >= 3:
+				add_comic("shield_gen", "aux", 0.45, Vector3(0.27, 0.29, 0.10))
+			if level >= 5:
+				add_comic("shield_gen", "aux_2", 0.45, Vector3(0.27, -0.25, 0.10))
 	var muzzle_offsets := {
 		"minigun": Vector3(0.0, 0.0, -0.58),
 		"rocket": Vector3(0.0, 0.03, -0.30),
@@ -253,12 +206,14 @@ func build(id: String, level: int, gear: Dictionary) -> void:
 		"laser": Vector3(0.0, -0.02, -0.60),
 		"plasma": Vector3(0.0, 0.0, -0.55),
 		"drone": Vector3(0.0, 0.14, -0.25),
+		"autocannon": Vector3(0.0, 0.0, -0.74),
+		"railgun": Vector3(0.0, 0.0, -0.74),
+		"mortar": Vector3(0.0, 0.46, -0.20),
 	}
-	var base_key: String = evo_base.get(id, id)
-	if muzzle_offsets.has(base_key):
+	if muzzle_offsets.has(id):
 		muzzle_marker = Marker3D.new()
 		muzzle_marker.name = "muzzle"
-		muzzle_marker.position = muzzle_offsets[base_key]
+		muzzle_marker.position = muzzle_offsets[id]
 		var parent_node: Node3D = primary_part if is_instance_valid(primary_part) else self
 		parent_node.add_child(muzzle_marker)
 
@@ -276,8 +231,7 @@ func _process(delta: float) -> void:
 	glow_level = move_toward(glow_level, 0.0, delta * 2.8)
 	saw_active_t = maxf(0.0, saw_active_t - delta)
 	for n in animated:
-		var mult := 2.6 if (module_id in ["saw", "shredder"] and saw_active_t > 0.0) else 1.0
-		n.rotate_y(delta * 4.5 * mult)
+		n.rotate_y(delta * 1.4)
 	for bp in barrel_parts:
 		if is_instance_valid(bp):
 			bp.rotate_z(delta * (2.0 + spin_rate * 22.0))
@@ -298,6 +252,13 @@ func _process(delta: float) -> void:
 				primary_part.position.z = fire_recoil * 0.09
 				var pulse := 1.0 + glow_level * 0.06
 				primary_part.scale = Vector3.ONE * pulse * grown
+			"autocannon", "titan_cannon":
+				primary_part.position.z = fire_recoil * 0.14
+			"railgun", "gauss":
+				primary_part.position.z = fire_recoil * 0.18
+				primary_part.rotation.x = fire_recoil * 0.10
+			"mortar", "barrage":
+				primary_part.position.y = 0.16 - fire_recoil * 0.06
 			"plasma", "singularity":
 				primary_part.position.z = fire_recoil * 0.10
 	for ex in exhaust_nodes:
@@ -309,11 +270,10 @@ func _process(delta: float) -> void:
 			elif module_id == "thruster":
 				var s_t := 0.45 + move_intensity * 0.85 + sin(time * 24.0) * 0.06 * move_intensity
 				ex.scale = Vector3(1.0, maxf(0.3, s_t), 1.0)
-	for i in range(blades.size()):
-		var angle := time * blade_orbit_speed + TAU * i / blades.size()
-		blades[i].position = Vector3(cos(angle) * blade_radius, SAW_HEIGHT, sin(angle) * blade_radius)
-		if blades[i].get_child_count() > 0:
-			blades[i].get_child(0).rotate_y(delta * SAW_SPIN_SPEED)
+	for spin: Array in spinners:
+		var boost := 2.8 if saw_active_t > 0.0 else 1.0
+		spin[0].rotate_object_local(spin[1], delta * spin[2] * boost)
 	for i in range(orbiters.size()):
 		var angle := time * 1.1 + TAU * i / orbiters.size()
-		orbiters[i].position = Vector3(cos(angle) * 0.55, 0.45, sin(angle) * 0.40)
+		orbiters[i].position = Vector3(cos(angle) * 1.05, 0.62 + sin(time * 2.1 + i) * 0.06, sin(angle) * 0.85)
+		orbiters[i].rotation.z = sin(time * 1.7 + i) * 0.10

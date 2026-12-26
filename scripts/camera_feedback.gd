@@ -5,9 +5,7 @@ extends RefCounted
 ## and on the death of large enemies. Ordinary hits and contact damage give no shake.
 
 const KIND_BRUTE := 1
-const KIND_BOSS := 3
-const KIND_SIEGE_BOSS := 5
-const BOSS_KINDS := [KIND_BOSS, KIND_SIEGE_BOSS]
+const BOSS_KINDS := [BossAttacks.APOCALYPSE, BossAttacks.GOLIATH, BossAttacks.REAPER, BossAttacks.HELLBRINGER, BossAttacks.IRON_SWARM]
 
 ## Shake amplitude per event. main.gd decays it and world_3d.gd applies it to the camera.
 const SHAKE := {
@@ -16,6 +14,8 @@ const SHAKE := {
 	"boss_slam": 3.0,
 	"house": 2.0,
 	"boss_death": 4.5,
+	"nuke_launch": 2.0,
+	"nuke": 7.0,
 }
 
 ## Hit-stop length in seconds of real time per event.
@@ -23,6 +23,7 @@ const HITSTOP := {
 	"boss_hit": 0.035,
 	"brute_death": 0.05,
 	"boss_death": 0.12,
+	"nuke": 0.12,
 }
 
 ## Minimum real-time gap between two hit-stops of the same kind. A minigun hits the

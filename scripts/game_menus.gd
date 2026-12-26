@@ -59,43 +59,57 @@ static func show_menu(game) -> void:
 	game.mode = "menu"
 	game.clear_ui()
 	game.menu_buttons.clear()
-	ScrapUI.edge_shade(game.panel, SIDE_LEFT, 640.0, 0.86)
-	var left_col := VBoxContainer.new()
-	left_col.position = Vector2(64, 74)
-	left_col.add_theme_constant_override("separation", 46)
-	game.panel.add_child(left_col)
-	left_col.add_child(ScrapUI.LogoControl.new(Vector2(430, 130)))
+	var plate := MenuPlate.new()
+	game.panel.add_child(plate)
+	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var corners := MenuPlate.Corners.new()
+	game.panel.add_child(corners)
+	corners.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var logo := MenuPlate.Logo.new()
+	logo.position = Vector2(44, 76)
+	game.panel.add_child(logo)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	left_col.add_child(box)
+	box.position = Vector2(108, 336)
+	box.add_theme_constant_override("separation", 14)
+	game.panel.add_child(box)
 
 	var open_settings := func():
 		game.resume_mode = "menu"
 		game.show_settings()
-	var entries := [
-		["START", game.start_game, ScrapUI.ORANGE],
-		["DEIN HANGAR", game.show_hangar, ScrapUI.CYAN],
-		["EINSTELLUNGEN", open_settings, ScrapUI.ORANGE],
-		["NACH UPDATES SUCHEN", func(): game.updater.check(true), ScrapUI.CYAN],
-		["MITWIRKENDE", game.show_credits, ScrapUI.CYAN],
-		["BEENDEN", func(): game.get_tree().quit(), ScrapUI.ORANGE],
-	]
+	var open_unlocks := func():
+		game.show_unlocks()
+		game.unlocks_back = "menu"
 	var focus_controls: Array[Control] = []
-	for entry in entries:
-		var primary: bool = entry[0] == "START"
-		var b := button(game, entry[0], entry[1], entry[2], Vector2(340, 66 if primary else 50))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 30 if primary else 21)
+	for entry in [["SPIELEN", game.start_game], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], ["BEENDEN", func(): game.get_tree().quit()]]:
+		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 58))
+		b.add_theme_font_size_override("font_size", 27)
+		b.add_theme_font_override("font", ScrapUI.font(700, 1))
+		b.add_theme_color_override("font_color", Color("dfe3e2"))
+		(b.get_theme_stylebox("focus") as ForgeStyle).pointer = true
 		box.add_child(b)
+		game.menu_buttons.append(b)
+		focus_controls.append(b)
+	var small := HBoxContainer.new()
+	small.position = Vector2(108, 694)
+	small.add_theme_constant_override("separation", 10)
+	game.panel.add_child(small)
+	for entry in [["UPDATES", func(): game.updater.check(true)], ["MITWIRKENDE", game.show_credits]]:
+		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(154, 48))
+		b.add_theme_font_size_override("font_size", 15)
+		_tight(b)
+		small.add_child(b)
 		game.menu_buttons.append(b)
 		focus_controls.append(b)
 	wire_vertical_focus(focus_controls)
 
-	var ver_lbl := heading("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), 15, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	ver_lbl.position = Vector2(1040, 758)
-	ver_lbl.custom_minimum_size = Vector2(208, 24)
-	game.panel.add_child(ver_lbl)
-	ScrapUI.anchor_horizontal(ver_lbl, 1.0)
+	var version := "V" + str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
+	for entry in [[version, 34.0, HORIZONTAL_ALIGNMENT_LEFT], ["MOBILE EDITION" if OS.has_feature("mobile") else "PC EDITION", 126.0, HORIZONTAL_ALIGNMENT_LEFT], ["DRÜCKE [ENTER]", 244.0, HORIZONTAL_ALIGNMENT_RIGHT]]:
+		var line := heading(entry[0], 14, ScrapUI.TEXT_MUTED, entry[2])
+		line.custom_minimum_size = Vector2(200 if entry[1] > 200.0 else 90, 20)
+		line.position = Vector2(entry[1], -44)
+		game.panel.add_child(line)
+		line.set_anchor(SIDE_TOP, 1.0, true)
+		line.set_anchor(SIDE_BOTTOM, 1.0, true)
 
 	if not game.menu_buttons.is_empty():
 		game.menu_buttons[0].grab_focus()
@@ -191,12 +205,8 @@ static func show_hangar(game) -> void:
 	var arena_row := HBoxContainer.new()
 	arena_row.add_theme_constant_override("separation", 6)
 	box.add_child(arena_row)
-	var visible_arenas: Array[String] = []
+	var arena_w := (310 - 6 * (ArenaCatalog.ARENA_IDS.size() - 1)) / ArenaCatalog.ARENA_IDS.size()
 	for aid: String in ArenaCatalog.ARENA_IDS:
-		if ArenaCatalog.has_unique_scene(aid):
-			visible_arenas.append(aid)
-	var arena_w := int((310 - 6 * maxi(0, visible_arenas.size() - 1)) / maxi(1, visible_arenas.size()))
-	for aid: String in visible_arenas:
 		var adef: Dictionary = ArenaCatalog.get_def(aid)
 		var unlocked_a: bool = game.progress.is_arena_unlocked(aid)
 		var is_sel_a: bool = (game.progress.selected_arena == aid)
@@ -398,7 +408,8 @@ static func show_unlocks(game) -> void:
 		var status_txt := "FREIGESCHALTET" if done else ("%d / %d" % [mini(cur, target), target])
 		hbox.add_child(heading(status_txt, 17, ScrapUI.CYAN if done else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT))
 
-	var back := button(game, "ZURÜCK ZUM HANGAR", game.show_hangar, ScrapUI.ORANGE, Vector2(360, 52))
+	game.unlocks_back = "hangar"
+	var back := button(game, "ZURÜCK", game.leave_unlocks, ScrapUI.ORANGE, Vector2(360, 52))
 	box.add_child(back)
 	back.grab_focus()
 	game.queue_redraw()

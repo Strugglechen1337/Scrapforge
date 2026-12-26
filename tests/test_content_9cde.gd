@@ -14,8 +14,7 @@ func run_tests() -> void:
 
 	# 9d: Arena catalog and new enemy kind 4
 	assert(ArenaCatalog.ARENA_IDS.size() == 3)
-	assert(not ArenaCatalog.has_rain("foundry"))
-	assert(ArenaCatalog.has_rain("rainyard"))
+	assert(ArenaCatalog.site("foundry") == "hall" and ArenaCatalog.site("rainyard") == "yard")
 	var drone := RunSimulation.make_enemy(4, Vector2(100, 0))
 	assert(drone["max_hp"] == 52 and is_equal_approx(drone["speed"], 155.0))
 
@@ -46,15 +45,14 @@ func run_tests() -> void:
 	assert(scene.state.level("laser") == 1)
 	assert(is_equal_approx(scene.hp, 85.0))
 	assert(scene.world_3d.applied_arena_id == "rainyard")
-	var floor_mesh := scene.world_3d.get_node("ArenaFloor/Floor") as MeshInstance3D
-	assert(is_equal_approx((floor_mesh.material_override as ShaderMaterial).get_shader_parameter("yard_blend"), 1.0))
-	assert(scene.world_3d.lighting["environment"].sky.sky_material is ProceduralSkyMaterial)
-	assert(scene.world_3d.get_node("ArenaBoundary").get_node_or_null("Wall_panelMultiMesh") == null)
+	assert(scene.world_3d.city_view.site == "yard" and scene.city.count("lamp") > 0)
 	assert(scene.world_3d.robot.chassis_id == "vanguard")
 
-	# Conditional boss kind 5 in rainyard (or with evolution)
+	# Every arena draws its boss from its own list.
 	scene.enemies.clear()
 	scene.boss_spawned = false
+	assert(BossAttacks.GOLIATH in ArenaCatalog.bosses("rainyard"))
+	scene.next_boss = BossAttacks.GOLIATH
 	RunSimulation.spawn_boss(scene)
 	assert(scene.enemies.size() == 1 and scene.enemies[0]["kind"] == 5)
 	assert(scene.enemies[0]["max_hp"] == 2600)

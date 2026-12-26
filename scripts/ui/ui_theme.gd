@@ -98,52 +98,61 @@ static func _forge_theme(theme: Theme) -> void:
 	lit.bg_color = CYAN
 	theme.set_stylebox("grabber_area_highlight", "HSlider", lit)
 
-## The one panel look of the game. An accent colour becomes a small corner mark or, with
-## accent_left, a slim bar - never a full bright outline.
-static func make_chamfer_style(bg: Color, border: Color, border_w := 2, corner := 10, accent_left := 0, glow_color := Color(0, 0, 0, 0), glow_size := 0) -> ForgeStyle:
+## The one panel look of the game: a riveted steel frame. The accent lights the inner edge.
+static func make_chamfer_style(bg: Color, border: Color, border_w := 2, corner := 10, _accent_left := 0, glow_color := Color(0, 0, 0, 0), glow_size := 0) -> ForgeStyle:
 	var s := ForgeStyle.new()
-	s.start_color = Color(bg.r * 0.8 + 0.035, bg.g * 0.8 + 0.035, bg.b * 0.8 + 0.035, bg.a)
-	s.end_color = Color(bg.r * 0.55, bg.g * 0.55, bg.b * 0.55, bg.a)
+	s.start_color = Color(bg.r * 0.8 + 0.045, bg.g * 0.8 + 0.050, bg.b * 0.8 + 0.055, bg.a)
+	s.end_color = Color(bg.r * 0.6 + 0.01, bg.g * 0.6 + 0.012, bg.b * 0.6 + 0.015, bg.a)
 	s.cut = corner
+	var large := corner >= 10
+	s.frame = 6.0 if large else 2.5
+	s.bracket = 34.0 if large else 0.0
+	if not large:
+		s.steel = ForgeDraw.STEEL.darkened(0.25)
 	if border != BORDER_STEEL and border.s > 0.35 and border_w > 0:
-		s.accent = border
-		s.accent_length = 34.0 if corner >= 10 else 16.0
-		s.line_color = Color(border.lerp(Color.WHITE, 0.35), 0.24)
+		s.line_color = Color(border, 0.55 if large else 0.8)
 	s.content_margin_left = 18
 	s.content_margin_right = 18
 	s.content_margin_top = 14
 	s.content_margin_bottom = 14
-	s.glow = Color(0, 0, 0, 0.32) if glow_size <= 0 else Color(glow_color, glow_color.a * 0.5)
-	s.glow_size = 10.0 if glow_size <= 0 else float(glow_size) * 1.6
+	s.glow = Color(0, 0, 0, 0.45) if glow_size <= 0 else Color(glow_color, glow_color.a * 0.8)
+	s.glow_size = (18.0 if large else 5.0) if glow_size <= 0 else float(glow_size) * 1.6
 	return s
 
 ## state: 0 normal, 1 hover, 2 focus, 3 pressed, 4 disabled.
 static func button_style(accent: Color, state: int) -> ForgeStyle:
 	var s := ForgeStyle.new()
 	s.cut = 9.0
+	s.frame = 4.0
+	s.bracket = 26.0
 	s.content_margin_left = 20
 	s.content_margin_right = 20
 	s.content_margin_top = 8
 	s.content_margin_bottom = 8
+	s.glow = Color(0, 0, 0, 0.4)
+	s.glow_size = 6.0
 	match state:
 		0:
-			s.start_color = Color(0.125, 0.145, 0.175, 0.92)
-			s.end_color = Color(0.07, 0.083, 0.105, 0.92)
-		1, 2, 3:
-			s.horizontal = true
-			var strength: float = [0.0, 0.42, 0.72, 0.95][state]
-			s.start_color = Color(0.09, 0.105, 0.13).lerp(accent.darkened(0.18), strength)
-			s.end_color = Color(0.09, 0.105, 0.13).lerp(accent.darkened(0.35), strength * 0.28)
-			s.line_color = Color(accent.lightened(0.25), 0.4 + 0.4 * strength)
-			s.accent = accent.lightened(0.35)
-			s.bar_width = 5.0
-			if state == 2:
-				s.glow = Color(accent, 0.22)
-				s.glow_size = 12.0
+			s.steel = Color("5f6a74")
+			s.start_color = Color(0.150, 0.176, 0.208, 0.98)
+			s.end_color = Color(0.088, 0.104, 0.128, 0.98)
+		1:
+			s.steel = Color("76828d").lerp(accent, 0.35)
+			s.start_color = Color(0.17, 0.195, 0.225, 0.98).lerp(accent, 0.12)
+			s.end_color = Color(0.10, 0.115, 0.14, 0.98).lerp(accent, 0.08)
+			s.line_color = Color(accent, 0.6)
+		2, 3:
+			var bright := 0.12 if state == 3 else 0.0
+			s.steel = accent.lightened(bright).lerp(Color("c98a50"), 0.18 if accent == ORANGE else 0.0)
+			s.start_color = Color(accent.darkened(0.62 - bright), 0.98)
+			s.end_color = Color(accent.darkened(0.42 - bright), 0.98)
+			s.line_color = Color(accent.lightened(0.5), 0.75)
+			s.glow = Color(accent, 0.42)
+			s.glow_size = 17.0
 		4:
-			s.start_color = Color(0.07, 0.08, 0.1, 0.55)
-			s.end_color = Color(0.05, 0.058, 0.075, 0.55)
-			s.line_color = Color(0.62, 0.74, 0.86, 0.07)
+			s.steel = Color("363d45")
+			s.start_color = Color(0.075, 0.085, 0.10, 0.85)
+			s.end_color = Color(0.055, 0.062, 0.075, 0.85)
 	return s
 
 static func style_button(b: Button, accent: Color = ORANGE, min_size := Vector2(360, 54)) -> void:
@@ -222,34 +231,10 @@ static func module_accent(id: String) -> Color:
 	if UpgradeState.EVOLUTIONS.has(id) or id == "laser":
 		return Color("c65cff")
 	match id:
-		"plasma", "shield", "thruster", "radar", "drone", "magnet", "cooldown":
+		"plasma", "shield", "thruster", "radar", "drone", "magnet", "cooldown", "railgun":
 			return CYAN
 		_:
 			return ORANGE
-
-
-class LogoControl extends Control:
-	func _init(custom_size := Vector2(460, 138)) -> void:
-		custom_minimum_size = custom_size
-		size = custom_size
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var face := ScrapUI.font(700, 0)
-		var font_size := 84
-		var width := face.get_string_size("SCRAPFORGE", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		font_size = int(font_size * size.x / width)
-		var split := face.get_string_size("SCRAP", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var base := font_size * 0.86
-		for offset: Vector2 in [Vector2(0, 4), Vector2(0, 2)]:
-			draw_string(face, Vector2(0, base) + offset, "SCRAPFORGE", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.45))
-		draw_string(face, Vector2(0, base), "SCRAP", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("f1f4f7"))
-		draw_string(face, Vector2(split, base), "FORGE", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScrapUI.ORANGE)
-		# Slanted rule: a long steel part and a short hot one.
-		var y := base + 14.0
-		draw_colored_polygon(PackedVector2Array([Vector2(4, y), Vector2(split - 6, y), Vector2(split - 10, y + 5), Vector2(0, y + 5)]), Color(0.62, 0.74, 0.86, 0.35))
-		draw_colored_polygon(PackedVector2Array([Vector2(split, y), Vector2(size.x, y), Vector2(size.x - 4, y + 5), Vector2(split - 4, y + 5)]), ScrapUI.ORANGE)
-		draw_string(ScrapUI.font(600, 4), Vector2(1, y + 27), "MODULARER ROGUELIKE SURVIVOR", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, ScrapUI.TEXT_MUTED)
 
 
 ## Small single-colour pictograms for counters and states.
@@ -279,6 +264,39 @@ class Glyph extends Control:
 					var d := Vector2.from_angle(TAU * i / 4.0)
 					draw_line(c + d * r * 0.4, c + d * r, tint, r * 0.18, true)
 				draw_circle(c, r * 0.13, tint, true, -1.0, true)
+			"skull":
+				draw_circle(c + Vector2(0, -r * 0.18), r * 0.72, tint, true, -1.0, true)
+				draw_rect(Rect2(c + Vector2(-r * 0.42, r * 0.2), Vector2(r * 0.84, r * 0.62)), tint)
+				for x: float in [-0.3, 0.3]:
+					draw_circle(c + Vector2(x * r, -r * 0.1), r * 0.2, ForgeDraw.INK, true, -1.0, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, r * 0.08), c + Vector2(r * 0.11, r * 0.32), c + Vector2(-r * 0.11, r * 0.32)]), ForgeDraw.INK)
+				for x: float in [-0.21, 0.0, 0.21]:
+					draw_line(c + Vector2(x * r, r * 0.5), c + Vector2(x * r, r * 0.82), ForgeDraw.INK, r * 0.08)
+			"crystal":
+				for shard: Array in [[Vector2(-0.12, 0.0), 0.95, -0.12], [Vector2(-0.52, 0.32), 0.52, -0.5], [Vector2(0.42, 0.22), 0.62, 0.45]]:
+					var up := Vector2.UP.rotated(shard[2])
+					var side := up.orthogonal()
+					var mid: Vector2 = c + shard[0] * r
+					var tall: float = shard[1] * r
+					var wide := tall * 0.34
+					draw_colored_polygon(PackedVector2Array([mid + up * tall, mid + up * tall * 0.4 + side * wide, mid - up * tall * 0.6 + side * wide * 0.7, mid - up * tall * 0.85, mid - up * tall * 0.6 - side * wide * 0.7, mid + up * tall * 0.4 - side * wide]), tint)
+					draw_colored_polygon(PackedVector2Array([mid + up * tall, mid + up * tall * 0.4 + side * wide, mid - up * tall * 0.6 + side * wide * 0.7, mid - up * tall * 0.85, mid + up * tall * 0.25]), tint.darkened(0.35))
+			"run":
+				var pen := r * 0.24
+				draw_circle(c + Vector2(r * 0.42, -r * 0.72), r * 0.2, tint, true, -1.0, true)
+				draw_polyline(PackedVector2Array([c + Vector2(r * 0.26, -r * 0.42), c + Vector2(-r * 0.02, r * 0.12)]), tint, pen * 1.4, true)
+				draw_polyline(PackedVector2Array([c + Vector2(r * 0.78, -r * 0.02), c + Vector2(r * 0.46, -r * 0.06), c + Vector2(r * 0.22, -r * 0.4), c + Vector2(-r * 0.2, -r * 0.36), c + Vector2(-r * 0.36, -r * 0.04)]), tint, pen * 0.8, true)
+				draw_polyline(PackedVector2Array([c + Vector2(0, r * 0.1), c + Vector2(r * 0.36, r * 0.36), c + Vector2(r * 0.2, r * 0.86)]), tint, pen, true)
+				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.04, r * 0.1), c + Vector2(-r * 0.3, r * 0.52), c + Vector2(-r * 0.78, r * 0.5)]), tint, pen, true)
+				for i in 3:
+					draw_line(c + Vector2(-r * (1.25 - i * 0.12), r * (-0.4 + i * 0.32)), c + Vector2(-r * (0.62 - i * 0.02), r * (-0.4 + i * 0.32)), Color(tint, 0.75), pen * 0.5)
+			"dice":
+				var top := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.88, -r * 0.5), c, c + Vector2(-r * 0.88, -r * 0.5)])
+				draw_colored_polygon(top, tint)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.88, -r * 0.42), c + Vector2(-r * 0.05, r * 0.08), c + Vector2(-r * 0.05, r), c + Vector2(-r * 0.88, r * 0.5)]), tint.darkened(0.12))
+				draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.88, -r * 0.42), c + Vector2(r * 0.05, r * 0.08), c + Vector2(r * 0.05, r), c + Vector2(r * 0.88, r * 0.5)]), tint.darkened(0.3))
+				for dot: Vector2 in [Vector2(0, -0.5), Vector2(-0.66, 0.0), Vector2(-0.46, 0.33), Vector2(-0.26, 0.66), Vector2(0.62, 0.02), Vector2(0.3, 0.6)]:
+					draw_circle(c + dot * r, r * 0.11, ForgeDraw.INK, true, -1.0, true)
 			"lock":
 				draw_arc(c + Vector2(0, -r * 0.1), r * 0.42, PI, TAU, 16, tint, r * 0.18, true)
 				draw_rect(Rect2(c + Vector2(-r * 0.62, -r * 0.1), Vector2(r * 1.24, r * 0.9)), tint)
@@ -394,6 +412,24 @@ class ModuleIcon extends Control:
 				draw_circle(c + Vector2(18, 0) * s, 14.0 * s, Color(0.2, 0.96, 1.0, 0.35))
 				draw_circle(c + Vector2(18, 0) * s, 9.5 * s, CYAN)
 				draw_circle(c + Vector2(18, 0) * s, 5.0 * s, Color.WHITE)
+			"autocannon":
+				draw_rect(Rect2(c + Vector2(-34, -13) * s, Vector2(26, 26) * s), steel, true)
+				draw_rect(Rect2(c + Vector2(-30, 3) * s, Vector2(18, 14) * s), ORANGE, true)
+				draw_rect(Rect2(c + Vector2(-8, -6) * s, Vector2(30, 12) * s), dark, true)
+				draw_rect(Rect2(c + Vector2(20, -10) * s, Vector2(15, 20) * s), hi, true)
+				for i in range(2):
+					draw_rect(Rect2(c + Vector2(23 + i * 6, -6) * s, Vector2(3, 12) * s), dark, true)
+			"railgun":
+				draw_rect(Rect2(c + Vector2(-34, -13) * s, Vector2(24, 26) * s), steel, true)
+				draw_rect(Rect2(c + Vector2(-10, -13) * s, Vector2(46, 8) * s), hi, true)
+				draw_rect(Rect2(c + Vector2(-10, 5) * s, Vector2(46, 8) * s), hi, true)
+				draw_line(c + Vector2(-24, 0) * s, c + Vector2(34, 0) * s, CYAN, 4.5 * s)
+			"mortar":
+				draw_rect(Rect2(c + Vector2(-26, 16) * s, Vector2(46, 6) * s), dark, true)
+				draw_line(c + Vector2(-16, 12) * s, c + Vector2(14, -16) * s, steel, 20.0 * s)
+				draw_line(c + Vector2(9, -11.5) * s, c + Vector2(13, -15.2) * s, ORANGE, 20.0 * s)
+				draw_line(c + Vector2(13, -15.2) * s, c + Vector2(20, -21.8) * s, hi, 20.0 * s)
+				draw_circle(c + Vector2(-2, 0) * s, 6.0 * s, dark)
 			"saw":
 				for i in range(10):
 					var a := TAU * float(i) / 10.0

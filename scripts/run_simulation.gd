@@ -9,13 +9,15 @@ const MAX_WAVE_ENEMIES := 560
 const BOSS_SWARM := 0.5
 ## A boss flattens houses within this distance.
 const BOSS_REACH := 60.0
+## How close the bosses that shoot want to get.
+const BOSS_STOP := {BossAttacks.REAPER: 290.0, BossAttacks.HELLBRINGER: 110.0, BossAttacks.IRON_SWARM: 210.0}
 
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
-	var initial_attack := randf_range(2.5, 6.5) if kind == 2 else (1.0 if kind in [3, 5] else 2.0)
-	var stop_d := 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else (92.0 if kind == EnemyTraits.BEARER else 30.0))))
-	var max_hp: int = [24, 70, 34, 1800, 52, 2600, 84, 26, 120, 200][kind]
-	var speed: float = [120.0, 50.0, 75.0, 45.0, 155.0, 52.0, 88.0, 138.0, 58.0, 135.0][kind]
+	var initial_attack := randf_range(2.5, 6.5) if kind == 2 else (1.0 if kind in CameraFeedback.BOSS_KINDS else 2.0)
+	var stop_d: float = BOSS_STOP[kind] if BOSS_STOP.has(kind) else 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else (92.0 if kind == EnemyTraits.BEARER else 30.0))))
+	var max_hp: int = [24, 70, 34, 1800, 52, 2600, 84, 26, 120, 200, 2100, 2500, 2700][kind]
+	var speed: float = [120.0, 50.0, 75.0, 45.0, 155.0, 52.0, 88.0, 138.0, 58.0, 135.0, 50.0, 60.0, 40.0][kind]
 	if elite:
 		max_hp = int(round(max_hp * 3.5))
 		speed *= 1.15
@@ -44,7 +46,7 @@ static func spawn_boss(game) -> void:
 	game.boss_spawned = true
 	game.play_sfx(&"boss")
 	game.play_music("boss")
-	var b_kind: int = 5 if (game.progress.selected_arena == "rainyard" or game.has_any_evolution()) else 3
+	var b_kind: int = game.next_boss if game.next_boss >= 0 else ArenaCatalog.bosses(game.progress.selected_arena).pick_random()
 	var boss := make_enemy(b_kind, game.player + Vector2(215, 25))
 	boss["intro"] = 1.35
 	game.enemies.append(boss)
@@ -104,13 +106,18 @@ static func spawn_waves(game, delta: float) -> void:
 		game.enemies.append(make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist))
 
 
+## The circling blades: how many, how far out, how fast, and how wide each one cuts.
+static func saw_orbit(game) -> Dictionary:
+	var level: int = game.state.level("shredder")
+	if level > 0:
+		return {"count": ModuleStats.salvo("shredder", level), "radius": 108.0, "speed": 2.6, "reach": 30.0}
+	return {"count": ModuleStats.salvo("saw", game.state.level("saw")), "radius": 78.0, "speed": 1.8, "reach": 23.0}
+
+
 static func update_enemies(game, delta: float) -> void:
 	var is_shredder: bool = game.state.level("shredder") > 0
 	var saw_id := "shredder" if is_shredder else "saw"
-	var saw_count: int = ModuleStats.salvo(saw_id, game.state.level(saw_id))
-	var saw_radius: float = 108.0 if is_shredder else 78.0
-	var saw_speed: float = 2.6 if is_shredder else 1.8
-	var saw_hit_r: float = 30.0 if is_shredder else 23.0
+	var saws := saw_orbit(game)
 	var saw_dps: float = game.definitions[saw_id].values[maxi(0, game.state.level(saw_id) - 1)] * game.progress.damage_multiplier()
 	var saw_crit := 1.0 + ModuleStats.crit_chance(game.state) * (ModuleStats.CRIT_DAMAGE - 1.0)
 	var city: bool = game.city.active()
@@ -123,7 +130,7 @@ static func update_enemies(game, delta: float) -> void:
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
 		if city:
-			if enemy.kind in [3, 5]:
+			if enemy.kind in CameraFeedback.BOSS_KINDS:
 				if enemy.get("intro", 0.0) <= 0.0:
 					game.city.trample(game, enemy.pos, BOSS_REACH)
 			elif enemy.get("phase", "") == "charge":
@@ -134,30 +141,24 @@ static func update_enemies(game, delta: float) -> void:
 				if enemy.kind == EnemyTraits.HAULER:
 					way = enemy.pos + enemy.get("heading", enemy.pos - game.player).normalized() * 400.0
 				game.city.steer(enemy, way, delta)
-		if EnemyTraits.step(game, enemy, diff, walk, delta):
+		if enemy.kind in CameraFeedback.BOSS_KINDS:
+			if not BossAttacks.step(game, enemy, diff, delta) and diff.length() > stop_dist:
+				enemy.pos += diff.normalized() * enemy.speed * delta
+		elif EnemyTraits.step(game, enemy, diff, walk, delta):
 			pass
 		elif enemy.has("slot"):
 			if to_goal.length() > 12.0:
 				enemy.pos += to_goal.normalized() * enemy.speed * walk * delta
 		elif diff.length() > stop_dist:
 			enemy.pos += diff.normalized() * enemy.speed * walk * delta
-		if enemy.kind in [2, 3, 5]:
+		if enemy.kind == 2:
 			enemy.attack = enemy.get("attack", 2.0) - delta
 			if enemy.attack <= 0:
-				enemy.attack = randf_range(5.8, 8.5) if enemy.kind == 2 else (2.6 if enemy.kind == 5 else 3.2)
-				if enemy.kind == 2:
-					shoot_enemy(game, enemy.pos, diff)
-				elif enemy.kind == 5:
-					for k in range(8):
-						shoot_enemy(game, enemy.pos, Vector2.from_angle(TAU * float(k) / 8.0), 260.0)
-				else:
-					for spread in [-0.5, -0.25, 0.0, 0.25, 0.5]:
-						shoot_enemy(game, enemy.pos, diff.rotated(spread), 280.0)
-			if enemy.kind in [3, 5]:
-				update_boss(game, enemy, delta)
-		for i in range(saw_count):
-			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saw_speed + TAU * i / saw_count) * saw_radius
-			if enemy.pos.distance_to(blade) < saw_hit_r:
+				enemy.attack = randf_range(5.8, 8.5)
+				shoot_enemy(game, enemy.pos, diff)
+		for i in range(saws.count):
+			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saws.speed + TAU * i / saws.count) * saws.radius
+			if enemy.pos.distance_to(blade) < saws.reach:
 				enemy.hp -= delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player)
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
@@ -169,52 +170,18 @@ static func update_enemies(game, delta: float) -> void:
 		if diff.length() < 36 and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			game.weapons.damage(game, delta * 8.0)
 			game.hit_flash = 0.4
-
-
-static func update_boss(game, enemy: Dictionary, delta: float) -> void:
-	if enemy.get("intro", 0.0) > 0.0:
-		enemy.intro -= delta
-		if enemy.intro <= 0.0:
-			enemy.intro = 0.0
-			if OS.has_feature("mobile"):
-				game.world_3d.effects_3d.burst(enemy.pos, "explosion")
-			else:
-				game.world_3d.effects_3d.explode(enemy.pos, 2)
-			game.play_sfx(&"explosion", enemy.pos)
-			game.feedback("boss_slam")
-	var hp_ratio: float = float(enemy.hp) / maxf(float(enemy.get("max_hp", 1800)), 1.0)
-	var lost: int = int(enemy.get("stage_lost", 0))
-	if (lost == 0 and hp_ratio < 0.70) or (lost == 1 and hp_ratio < 0.35):
-		enemy["stage_lost"] = lost + 1
-		if OS.has_feature("mobile"):
-			game.world_3d.effects_3d.burst(enemy.pos, "explosion")
-		else:
-			game.world_3d.effects_3d.explode(enemy.pos, 1)
-		game.play_sfx(&"explosion", enemy.pos)
-		game.feedback("boss_slam")
-	enemy.jump_clock = enemy.get("jump_clock", 6.0) - delta
-	if enemy.jump_clock <= 0 and enemy.get("jump_warning", 0.0) <= 0:
-		enemy.jump_target = game.player
-		enemy.jump_warning = 1.1
-		enemy.jump_clock = 8.0
-	if enemy.get("jump_warning", 0.0) > 0:
-		enemy.jump_warning -= delta
-		if enemy.jump_warning <= 0:
-			enemy.pos = enemy.jump_target
-			game.world_3d.effects_3d.burst(enemy.pos, "explosion")
-			game.play_sfx(&"explosion", enemy.pos)
-			game.feedback("boss_slam")
-			if enemy.pos.distance_to(game.player) < 100:
-				game.weapons.damage(game, 25)
+	game.enemies.append_array(game.reinforcements)
+	game.reinforcements.clear()
 
 
 static func process_deaths(game) -> void:
 	EnemyTraits.detonate(game)
 	for enemy in game.enemies:
 		if enemy.hp <= 0:
-			game.crystals.append(enemy.pos)
+			game.motes.drop(enemy.pos, enemy.kind == CameraFeedback.KIND_BRUTE, enemy.get("elite", false))
 			if enemy.get("elite", false):
 				game.crates.append(enemy.pos)
+				game.nuke.elite_died(enemy.pos)
 				game.spark(enemy.pos, Color("c65cff"), 24)
 			game.kills += 1
 			game.spark(enemy.pos, game.PINK, 16)
@@ -225,12 +192,13 @@ static func process_deaths(game) -> void:
 				game.feedback("boss_death")
 			elif enemy.kind == CameraFeedback.KIND_BRUTE:
 				game.feedback("brute_death")
+				WeaponLogic.drop_kit(game, enemy.pos, 0.05)
 	game.enemies = game.enemies.filter(func(e): return e.hp > 0)
 
 
 static func update_boss_bar_and_end(game) -> void:
 	if is_instance_valid(game.boss_bar):
-		var bosses: Array = game.enemies.filter(func(e): return e.kind in [3, 5])
+		var bosses: Array = game.enemies.filter(func(e): return e.kind in CameraFeedback.BOSS_KINDS)
 		game.boss_bar.visible = not bosses.is_empty()
 		game.boss_label.visible = game.boss_bar.visible
 		if is_instance_valid(game.boss_panel):
@@ -238,6 +206,6 @@ static func update_boss_bar_and_end(game) -> void:
 		if not bosses.is_empty():
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
-			game.boss_label.text = "TITAN-GOLIATH" if bosses[0].kind == 5 else "APOCALYPSE"
+			game.boss_label.text = BossAttacks.NAMES[bosses[0].kind]
 	if game.hp <= 0 or game.won or game.elapsed >= TIME_LIMIT:
 		game.show_end(game.won)

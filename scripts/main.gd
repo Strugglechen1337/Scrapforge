@@ -3,8 +3,8 @@ extends Node2D
 signal ui_focus_changed(control: Control)
 signal ui_confirmed(control: Control)
 
-const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone"]
-const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder"]
+const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone", "autocannon", "railgun", "mortar"]
+const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder", "titan_cannon", "gauss", "barrage"]
 const SKIN_IDS = ["standard", "red", "green", "yellow", "blue"]
 const SETTINGS_PATH = "user://settings.cfg"
 const BG = Color("080f1c")
@@ -28,8 +28,19 @@ var player := Vector2.ZERO
 var enemies: Array[Dictionary] = []
 var bullets: Array[Dictionary] = []
 var enemy_shots: Array[Dictionary] = []
+## Burning floor and enemies that join after the current frame, both from bosses.
+var fires: Array[Dictionary] = []
+var reinforcements: Array[Dictionary] = []
+## Which boss comes next; -1 draws one of the arena.
+var next_boss := -1
 var crystals: Array[Vector2] = []
 var crates: Array[Vector2] = []
+## Repair kits on the floor.
+var kits: Array[Vector2] = []
+var motes := XpMotes.new()
+var nuke := Nuke.new()
+## Fades from 1 after a nuclear strike.
+var white_flash := 0.0
 var next_elite_at := 28.0
 var events := RunEvents.new()
 var elapsed := 0.0
@@ -61,7 +72,9 @@ var event_title: Label
 var event_hint: Label
 var event_bar: ForgeBar
 var module_bar: HBoxContainer
-var dash_bar: ForgeBar
+var dash_bar: Range
+var shield_bar: ForgeBar
+var shield_label: Label
 var hud_module_sig := ""
 
 var updater: ReleaseUpdater
@@ -105,7 +118,9 @@ var fps_frames: Array[Vector2] = []
 var screenshot_stats: Array[String] = []
 var screenshot_tasks: Array[int] = []
 var menu_buttons: Array[Button] = []
+var unlocks_back := "hangar"
 var upgrade_cards: Array[Button] = []
+var rerolls := UpgradeScreen.REROLLS
 var hangar_buttons: Array[Button] = []
 
 
@@ -351,6 +366,13 @@ func show_unlocks() -> void:
 	GameMenus.show_unlocks(self)
 
 
+func leave_unlocks() -> void:
+	if unlocks_back == "menu":
+		show_menu()
+	else:
+		show_hangar()
+
+
 func show_end(victory: bool) -> void:
 	if not run_scrap_banked and not autoplay:
 		run_scrap_banked = true
@@ -429,7 +451,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_menu()
 			get_viewport().set_input_as_handled()
 		elif mode == "unlocks":
-			show_hangar()
+			leave_unlocks()
 			get_viewport().set_input_as_handled()
 		elif mode == "hangar" or mode == "credits":
 			show_menu()
@@ -486,8 +508,15 @@ func start_game() -> void:
 	enemies.clear()
 	bullets.clear()
 	enemy_shots.clear()
+	fires.clear()
+	reinforcements.clear()
 	crystals.clear()
 	crates.clear()
+	kits.clear()
+	motes.clear()
+	nuke = Nuke.new()
+	white_flash = 0.0
+	rerolls = UpgradeScreen.REROLLS
 	next_elite_at = 28.0
 	events = RunEvents.new()
 	elapsed = 0.0
@@ -509,8 +538,7 @@ func start_game() -> void:
 	dash = PlayerDash.new()
 	swarm_physics = SwarmPhysics.new()
 	city = CityBlocks.new()
-	if ArenaCatalog.has_city(progress.selected_arena):
-		city.build(4711 if autoplay else randi())
+	city.build(4711 if autoplay else randi(), ArenaCatalog.site(progress.selected_arena))
 	pickup_combo = 0
 	pickup_combo_until = 0.0
 	particles.clear()
@@ -652,6 +680,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
+	white_flash = maxf(0.0, white_flash - delta * 1.7)
 	GameHUD.settle(self, delta)
 	shake = maxf(0.0, shake - delta * 15)
 	shake_offset = Vector2.ZERO
@@ -695,6 +724,8 @@ func _process(delta: float) -> void:
 	RunSimulation.update_enemies(self, delta)
 	WeaponLogic.update_bullets(self, delta)
 	WeaponLogic.update_enemy_shots(self, delta)
+	BossAttacks.update_fires(self, delta)
+	nuke.update(self, delta)
 	RunSimulation.process_deaths(self)
 	WeaponLogic.update_pickups(self, delta)
 	if autoplay:
@@ -809,6 +840,8 @@ func run_menu_shots() -> void:
 
 
 func _draw() -> void:
+	if white_flash > 0.0:
+		draw_rect(get_viewport_rect(), Color(1.0, 0.97, 0.88, white_flash * white_flash * 0.9))
 	if hit_flash > 0 and mode == "playing":
 		# Damage glows in from the screen edges and leaves the fight itself readable.
 		var view := get_viewport_rect().size

@@ -4,8 +4,8 @@ func _initialize() -> void:
 	call_deferred("run_tests")
 
 func run_tests() -> void:
-	# 1. All 8 evolution recipes exist, have valid definitions, and evolve cleanly.
-	assert(UpgradeState.EVOLUTIONS.size() == 8)
+	# 1. All evolution recipes exist, have valid definitions, and evolve cleanly.
+	assert(UpgradeState.EVOLUTIONS.size() == 11)
 	for evo_id: String in UpgradeState.EVOLUTIONS:
 		var definition := load("res://data/" + evo_id + ".tres")
 		assert(definition != null and definition.values.size() == 5)

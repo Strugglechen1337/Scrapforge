@@ -4,17 +4,18 @@ class_name EnemySwarm3D
 ## Bosses are node rigs and animated here.
 
 const CAPACITY := 600
-const SIZES := [0.50, 1.00, 0.78, 1.0, 0.72, 1.0, 0.98, 0.56, 1.02, 1.05]
-const BOSSES := [3, 5]
+const SIZES := [0.50, 1.00, 0.78, 1.0, 0.72, 1.0, 0.98, 0.56, 1.02, 1.05, 1.0, 1.0, 1.0]
+const BOSSES := CameraFeedback.BOSS_KINDS
 ## Every third small runner is a hopper instead of a crawler. Same rules, livelier swarm.
 const HOPPER_SHARE := 0.28
 const HOPPER_SIZE := 0.66
-const MODEL := ["crawler", "scorcher", "quadcannon", "", "drone", "", "beast", "crawler", "bearer", "mortar"]
+const MODEL := ["crawler", "scorcher", "quadcannon", "", "drone", "", "beast", "crawler", "bearer", "hauler", "", "", ""]
 const ELITE_SIZE := 1.4
 const BOSS_SIZE := 1.4
 
 const GREY := Color("77756c")
-## model: paint, gait (0 legs, 1 biped, 2 wings), steps per second, joints for the parts 1..6
+## model: paint, gait (0 legs, 1 biped, 2 wings, 4 jointed quadruped), steps per second, joints
+## of the left parts (1, 3, 5, 7)
 const LOOKS := {
 	"crawler": [GREY, 0, 2.3, [Vector3(0.27, 0.44, 0.30), Vector3(0.30, 0.44, 0.0), Vector3(0.27, 0.44, -0.32)]],
 	"hopper": [Color("8a6a4c"), 1, 1.7, [Vector3(0.17, 0.74, 0.0), Vector3(0.21, 0.45, 0.14), Vector3(0.33, 1.18, 0.0)]],
@@ -22,16 +23,28 @@ const LOOKS := {
 	"scorcher": [Color("7c7a69"), 1, 1.0, [Vector3(0.24, 0.62, 0.0), Vector3(0.29, 0.37, 0.12), Vector3(0.45, 1.12, 0.0)]],
 	"quadcannon": [Color("74745f"), 0, 1.5, [Vector3(0.2, 0.46, 0.24), Vector3(0.2, 0.46, -0.24), Vector3.ZERO]],
 	"mortar": [Color("6b6c58"), 0, 2.0, [Vector3(0.28, 0.44, 0.28), Vector3(0.32, 0.44, -0.02), Vector3(0.28, 0.44, -0.32)]],
+	"hauler": [Color("7b756c"), 4, 1.7, [Vector3(0.27, 0.84, 0.30), Vector3(0.27, 0.84, -0.40), Vector3(0.33, 0.46, 0.20), Vector3(0.33, 0.48, -0.26)]],
 	"beast": [Color("7b6a59"), 0, 1.9, [Vector3(0.28, 0.38, 0.30), Vector3(0.28, 0.38, -0.40), Vector3.ZERO]],
 	"drone": [Color("a9acad"), 2, 1.0, [Vector3(0.16, 0.74, 0.05), Vector3(0.16, 0.70, -0.1), Vector3.ZERO]],
 }
+
+## model, paint, accent, rust, glow
+const BOSS_LOOKS := {
+	BossAttacks.APOCALYPSE: ["apocalypse", Color("8f4327"), Color("8c2c1b"), 0.30, 2.6],
+	BossAttacks.GOLIATH: ["goliath", Color("85796a"), Color("6e4a35"), 0.40, 2.6],
+	BossAttacks.REAPER: ["void_reaper", Color("666d76"), Color("8c2c26"), 0.14, 2.6],
+	BossAttacks.HELLBRINGER: ["hellbringer", Color("544e49"), Color("7a2f20"), 0.34, 2.6],
+	BossAttacks.IRON_SWARM: ["iron_swarm", Color("6b7250"), Color("8a6a2c"), 0.24, 2.2],
+}
+## These walk on four legs, the others on two.
+const CRAWLERS := [BossAttacks.APOCALYPSE, BossAttacks.IRON_SWARM]
 
 var batches := {}
 var bomb_core: MultiMeshInstance3D
 var contact_shadows: MultiMeshInstance3D
 var elite_lights: Array[OmniLight3D] = []
 
-## The rig of the boss on the field; rigs holds both, keyed by enemy kind.
+## The rig of the boss on the field; rigs holds all of them, keyed by enemy kind.
 var boss_rig: Node3D
 var rigs := {}
 var boss_leg_pivots: Array[Node3D] = []
@@ -79,7 +92,7 @@ func _ready() -> void:
 		for joint: Vector3 in look[3]:
 			joints.append(joint)
 			joints.append(joint * Vector3(-1, 1, 1))
-		joints.append(Vector3.ZERO)
+		joints.resize(10)
 		batches[model] = batch(ComicLook.mesh(model), ComicLook.shader_material("comic_swarm", {
 			"paint": look[0], "gait_mode": look[1], "gait_speed": look[2], "pivots": joints, "mixed_paint": model in ["crawler", "hopper"],
 		}), CAPACITY)
@@ -137,21 +150,17 @@ func visible_count(model: String) -> int:
 
 # -- bosses -------------------------------------------------------------------------------------
 func _build_rig(kind: int) -> Dictionary:
-	var spider := kind == 3
-	var root := ComicLook.scene("apocalypse" if spider else "goliath")
+	var look: Array = BOSS_LOOKS[kind]
+	var root := ComicLook.scene(look[0])
 	root.visible = false
 	add_child(root)
-	var mat := ComicLook.shader_material("comic", {
-		"paint": Color("8f4327") if spider else Color("85796a"),
-		"accent": Color("8c2c1b") if spider else Color("6e4a35"),
-		"rust": 0.30 if spider else 0.40, "glow": 2.6, "detail": 0.75,
-	})
+	var mat := ComicLook.shader_material("comic", {"paint": look[1], "accent": look[2], "rust": look[3], "glow": look[4], "detail": 0.75})
 	var parts := {}
 	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		node.material_override = mat
 		parts[String(node.name)] = node
 	var legs: Array[Node3D] = []
-	for part: String in (["leg_0", "leg_1", "leg_2", "leg_3"] if spider else ["thigh_l", "thigh_r", "shin_l", "shin_r"]):
+	for part: String in (["leg_0", "leg_1", "leg_2", "leg_3"] if kind in CRAWLERS else ["thigh_l", "thigh_r", "shin_l", "shin_r"]):
 		legs.append(parts[part])
 	var rig := {"root": root, "parts": parts, "legs": legs, "hip": (parts["torso"] as Node3D).position.y}
 	for side in ["l", "r"]:
@@ -227,7 +236,11 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 	if e.get("jump_warning", 0.0) > 0.0:
 		crouch = sin(clampf(1.0 - e.jump_warning / 1.1, 0.0, 1.0) * PI * 0.5) * 0.22
 	boss_rig.transform = Transform3D(Basis(rig.facing).scaled(Vector3.ONE * BOSS_SIZE), pos + Vector3(0, drop_y, 0))
+	var act: String = e.get("act", "")
+	var act_done := clampf(1.0 - float(e.get("act_time", 0.0)) / float(e.get("act_total", 1.0)), 0.0, 1.0) if act != "" else 0.0
 	var hot := clampf(1.0 - float(e.get("attack", 3.0)) / 0.8, 0.0, 1.0)
+	if act in ["rail", "aim", "flame"]:
+		hot = 1.0 if act == "flame" else act_done
 	for part: String in parts:
 		parts[part].set_instance_shader_parameter("flash", 0.12 if e.get("flash", 0.0) > 0.0 else 0.0)
 		parts[part].set_instance_shader_parameter("heat", hot)
@@ -239,30 +252,63 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 	boss_sparks_r.emitting = hp_ratio < 0.35
 	rig["spin"] = fmod(rig.get("spin", 0.0) + delta * (3.0 + hot * 26.0), TAU)
 	var torso: Node3D = parts["torso"]
-	if kind == 3:
-		for part in ["barrels_l", "barrels_r"]:
-			parts[part].rotation.z = rig.spin
-		torso.position.y = rig.hip - crouch + sin(time * 5.2) * 0.03
+	if kind in CRAWLERS:
+		var pace := 5.2 if kind == BossAttacks.APOCALYPSE else 4.0
+		torso.position.y = rig.hip - crouch + sin(time * pace) * 0.03
 		torso.rotation = Vector3(crouch * 0.25, sin(time * 1.1) * 0.07, 0)
 		parts["arm_l"].rotation.x = sin(time * 1.3) * 0.05
 		parts["arm_r"].rotation.x = -sin(time * 1.3) * 0.05
+		var stand := 0.0 if act == "launch" else 1.0
 		for j in range(boss_leg_pivots.size()):
-			var phase := time * 5.2 + (0.0 if j in [0, 3] else PI)
+			var phase := time * pace + (0.0 if j in [0, 3] else PI)
 			var side := 1.0 if j < 2 else -1.0
-			boss_leg_pivots[j].rotation = Vector3(0, sin(phase) * 0.15 * side, maxf(cos(phase), 0.0) * 0.16 * side)
+			boss_leg_pivots[j].rotation = Vector3(0, sin(phase) * 0.15 * side, maxf(cos(phase), 0.0) * 0.16 * side) * stand
 	else:
-		parts["barrels"].rotation.z = rig.spin
+		# Standing bosses plant their feet.
+		rig["stride"] = move_toward(rig.get("stride", 1.0), 0.0 if act != "" else 1.0, delta * 4.0)
 		var step := time * 3.6
-		var stride := sin(step)
-		torso.position.y = rig.hip - crouch + absf(cos(step)) * 0.05 - 0.03
-		torso.rotation = Vector3(0.05 + crouch * 0.5, sin(step) * 0.05, cos(step) * 0.03)
+		var stride: float = sin(step) * rig.stride
+		var lift: float = cos(step) * rig.stride
+		torso.position.y = rig.hip - crouch + absf(lift) * 0.05 - 0.03
+		torso.rotation = Vector3(0.05 + crouch * 0.5, stride * 0.05, lift * 0.03)
 		boss_leg_pivots[0].rotation.x = -stride * 0.34 - 0.05 - crouch
 		boss_leg_pivots[1].rotation.x = stride * 0.34 - 0.05 - crouch
-		boss_leg_pivots[2].rotation.x = maxf(cos(step), 0.0) * 0.5 + crouch
-		boss_leg_pivots[3].rotation.x = maxf(-cos(step), 0.0) * 0.5 + crouch
+		boss_leg_pivots[2].rotation.x = maxf(lift, 0.0) * 0.5 + crouch
+		boss_leg_pivots[3].rotation.x = maxf(-lift, 0.0) * 0.5 + crouch
 		parts["arm_l"].rotation.x = stride * 0.2
 		parts["arm_r"].rotation.x = -stride * 0.07 - 0.16 * hot
+	match kind:
+		BossAttacks.APOCALYPSE:
+			parts["barrels_l"].rotation.z = rig.spin
+			parts["barrels_r"].rotation.z = rig.spin
+		BossAttacks.GOLIATH:
+			parts["barrels"].rotation.z = rig.spin
+		BossAttacks.REAPER:
+			# The rail gun swings down onto the lane, shivers while charging and kicks back.
+			var aim := 1.0 if act == "rail" else (1.0 - act_done if act == "rest" else 0.0)
+			rig["aim"] = lerpf(rig.get("aim", 0.0), aim, minf(1.0, delta * 9.0))
+			var kick := (1.0 - act_done) if act == "rest" else 0.0
+			parts["rail"].rotation.x = 0.42 * rig.aim - 0.30 * kick
+			parts["rail"].position.z = 0.02 - 0.55 * kick + (sin(time * 70.0) * 0.012 * act_done if act == "rail" else 0.0)
+		BossAttacks.HELLBRINGER:
+			parts["saw"].rotation.x = rig.spin
+			rig["aim"] = lerpf(rig.get("aim", 0.0), 1.0 if act in ["aim", "flame"] else 0.0, minf(1.0, delta * 7.0))
+			for part in ["arm_l", "arm_r"]:
+				parts[part].rotation.x += -0.12 * rig.aim + (sin(time * 60.0) * 0.012 if act == "flame" else 0.0)
+		BossAttacks.IRON_SWARM:
+			rig["aim"] = lerpf(rig.get("aim", 0.0), 1.0 if act == "launch" else 0.0, minf(1.0, delta * 7.0))
+			parts["hatch"].rotation.x = -1.95 * rig.aim
+			for j in range(4):
+				var turret: Node3D = parts["turret_%d" % j]
+				if act == "volley":
+					turret.rotation.y += delta * 3.0
+				else:
+					turret.rotation.y = lerp_angle(turret.rotation.y, sin(time * 0.9 + j) * 0.35, minf(1.0, delta * 4.0))
 
+
+## World position of a point on a part of a boss, for muzzles.
+func boss_point(kind: int, part: String, local: Vector3) -> Vector3:
+	return rigs[kind].parts[part].global_transform * local
 
 # Every batch holds only the instances it really shows. A scaled-down spare copy would still
 # cost its full triangle count in every render pass.

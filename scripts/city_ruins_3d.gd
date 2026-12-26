@@ -1,7 +1,7 @@
 class_name CityRuins3D
 extends Node3D
-## Draws CityBlocks: one MultiMesh per house type, collapses in ruin.gdshader, dust clouds,
-## and the skyline of dead towers around the arena.
+## Draws one arena: its ground, its edge, and CityBlocks with one MultiMesh per type. Collapses happen in
+## ruin.gdshader, dust clouds and welding sparks here.
 
 const SETTLED := 9.0
 ## Houses further from the view than this (metres) are not drawn. Their shadows may still reach in.
@@ -9,8 +9,19 @@ const VIEW_RADIUS := 25.0
 const VIEW_SHIFT := Vector2(-2.5, -4.5)
 const FALL_TIME := 3.2
 const DUST := 6
+const CRUMBLE_TIME := 0.9
+## Render layer of buildings, for bullet holes.
+const WALL_LAYER := 8
+const PLUMES := 3
+const PLUME_STAGE := 4
 const EDGE_SEED := 515
+## Colour of what settles on roofs and boxes, and how thick it lies.
+const DUST_LOOK := {"ruins": [Color(0.255, 0.215, 0.165), 0.45], "yard": [Color(0.205, 0.192, 0.170), 0.24], "hall": [Color(0.120, 0.118, 0.112), 0.20]}
+const PUFF := {"ruins": [Color(0.66, 0.54, 0.40, 0.95), Color(0.50, 0.41, 0.31, 0.6)], "yard": [Color(0.56, 0.53, 0.48, 0.95), Color(0.40, 0.38, 0.35, 0.6)], "hall": [Color(0.42, 0.42, 0.42, 0.95), Color(0.28, 0.28, 0.29, 0.6)]}
+## Machines that are still running, and where they weld (metres, model space).
+const WELDERS := {"robot_arm": Vector3(0, 0.75, 0.68), "stand": Vector3(-0.55, 1.35, 0.45), "gripper": Vector3(0.1, 0.65, 0.3)}
 
+var site := "ruins"
 var city: CityBlocks
 var batches := {}
 var clocks := PackedFloat32Array() # seconds since each house was hit, 0 = standing
@@ -18,14 +29,23 @@ var falling: Array[int] = []
 var dust: Array[GPUParticles3D] = []
 var dust_next := 0
 var ruin: ShaderMaterial
+var steam: Array[GPUParticles3D] = []
+var sparks: Array[GPUParticles3D] = []
+var ambience_clock := 0.0
+## Progress of the newest damage stage per building.
+var crumbling := {}
+var plumes: Array[GPUParticles3D] = []
+var plume_clock := 0.0
 
 
 func _ready() -> void:
-	ruin = ComicLook.shader_material("ruin")
+	ruin = ComicLook.shader_material("ruin", {"dust": DUST_LOOK[site][0], "dust_amount": DUST_LOOK[site][1]})
 	_build_ground()
 	_build_edge()
 	if not OS.has_feature("mobile"):
 		_build_dust()
+		_build_plumes()
+		_build_ambience()
 
 
 func _build_ground() -> void:
@@ -34,9 +54,9 @@ func _build_ground() -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Ground"
 	node.mesh = plane
-	node.layers = ArenaFloor.FLOOR_LAYER | 1
+	node.layers = CombatEffects3D.FLOOR_LAYER | 1
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.material_override = ComicLook.shader_material("ruins_ground", {"block": CityBlocks.BLOCK, "road": CityBlocks.ROAD, "craters": craters()})
+	node.material_override = SiteLayouts.ground(site) if site != "ruins" else ComicLook.shader_material("ruins_ground", {"block": CityBlocks.BLOCK, "road": CityBlocks.ROAD, "craters": craters()})
 	add_child(node)
 
 
@@ -55,6 +75,7 @@ func _batch(model: String, count: int, shadow: bool) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = ruin
+	node.layers = WALL_LAYER | 1
 	if not shadow:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
@@ -73,6 +94,18 @@ func _build_edge() -> void:
 		if not lists.has(key):
 			lists[key] = []
 		lists[key].append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at))
+	if site == "ruins":
+		_ruins_edge(put, rng)
+	else:
+		SiteLayouts.edge(site, put, rng)
+	for key: String in lists:
+		var mm := _batch(key.get_slice(":", 0), lists[key].size(), false).multimesh
+		for i in lists[key].size():
+			mm.set_instance_transform(i, lists[key][i])
+			mm.set_instance_custom_data(i, Color(0, 0, 0, rng.randf()))
+
+
+func _ruins_edge(put: Callable, rng: RandomNumberGenerator) -> void:
 	var towers := ["tower_a", "tower_b", "tower_c", "house_a", "house_d"]
 	var x := -43.0
 	while x < 46.0:
@@ -109,11 +142,6 @@ func _build_edge() -> void:
 		var at := Vector3(rng.randf_range(-33, 33), -0.03, rng.randf_range(-21, 21))
 		if absf(at.x) > 4.0 or absf(at.z) > 4.0:
 			put.call("rubble_a" if i % 3 else "rubble_b", at, rng.randf_range(0, TAU), rng.randf_range(0.35, 0.75))
-	for key: String in lists:
-		var mm := _batch(key.get_slice(":", 0), lists[key].size(), false).multimesh
-		for i in lists[key].size():
-			mm.set_instance_transform(i, lists[key][i])
-			mm.set_instance_custom_data(i, Color(0, 0, 0, rng.randf()))
 
 
 func _build_dust() -> void:
@@ -130,7 +158,7 @@ func _build_dust() -> void:
 		proc.scale_min = 1.1
 		proc.scale_max = 2.6
 		proc.scale_curve = CombatEffects3D.grow_curve()
-		proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.66, 0.54, 0.40, 0.95), Color(0.50, 0.41, 0.31, 0.6))
+		proc.color_ramp = CombatEffects3D.fade_ramp(PUFF[site][0], PUFF[site][1])
 		var quad := QuadMesh.new()
 		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.55, "opacity": 0.9})
 		var system := GPUParticles3D.new()
@@ -149,14 +177,136 @@ func _build_dust() -> void:
 		dust.append(system)
 
 
+## Smoke over buildings that are close to falling.
+func _build_plumes() -> void:
+	for _i in PLUMES:
+		var proc := ParticleProcessMaterial.new()
+		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		proc.emission_sphere_radius = 0.35
+		proc.direction = Vector3(0.3, 1, -0.1)
+		proc.spread = 12.0
+		proc.initial_velocity_min = 0.7
+		proc.initial_velocity_max = 1.3
+		proc.gravity = Vector3(0.3, 0.15, 0)
+		proc.scale_min = 0.6
+		proc.scale_max = 1.3
+		proc.scale_curve = CombatEffects3D.grow_curve()
+		proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.20, 0.17, 0.15, 0.6), Color(0.13, 0.12, 0.12, 0.3))
+		var quad := QuadMesh.new()
+		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.4, "opacity": 0.7})
+		plumes.append(_emitter(proc, quad, 12, 2.6))
+
+
+func _place_plumes(centre: Vector2) -> void:
+	var spots: Array[Vector3] = []
+	for house in city.houses:
+		if house.standing and house.stage >= PLUME_STAGE and house.type not in CityBlocks.SMALL and (house.pos / 50.0).distance_to(centre) < VIEW_RADIUS:
+			spots.append(Vector3(house.pos.x / 50.0, 1.1, house.pos.y / 50.0))
+	_send(plumes, spots, centre)
+
+
+## Steam from vents and craters, sparks from welding arms, lamps. Only near the view.
+func _build_ambience() -> void:
+	for lamp: Array in SiteLayouts.lights(site):
+		var light := OmniLight3D.new()
+		light.position = lamp[0]
+		light.light_color = lamp[1]
+		light.omni_range = lamp[2]
+		light.light_energy = 5.0
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 26.0
+		light.distance_fade_length = 6.0
+		add_child(light)
+	if site == "ruins":
+		return
+	for i in 2:
+		var proc := ParticleProcessMaterial.new()
+		proc.direction = Vector3(0.25, 1, -0.1)
+		proc.spread = 14.0
+		proc.initial_velocity_min = 0.6
+		proc.initial_velocity_max = 1.2
+		proc.gravity = Vector3(0.25, 0.1, 0)
+		proc.scale_min = 0.7
+		proc.scale_max = 1.5
+		proc.scale_curve = CombatEffects3D.grow_curve()
+		proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.62, 0.66, 0.69, 0.30), Color(0.50, 0.53, 0.56, 0.12)) if site == "hall" else CombatEffects3D.fade_ramp(Color(0.40, 0.39, 0.38, 0.42), Color(0.30, 0.30, 0.30, 0.16))
+		var quad := QuadMesh.new()
+		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.25, "opacity": 0.55})
+		steam.append(_emitter(proc, quad, 14, 3.0))
+	if site != "hall":
+		return
+	for i in 2:
+		var proc := ParticleProcessMaterial.new()
+		proc.direction = Vector3(0.2, 0.7, 0.6)
+		proc.spread = 70.0
+		proc.initial_velocity_min = 1.0
+		proc.initial_velocity_max = 3.6
+		proc.gravity = Vector3(0, -7.0, 0)
+		proc.scale_min = 0.6
+		proc.scale_max = 1.3
+		proc.color_ramp = CombatEffects3D.fade_ramp(Color(1.0, 0.86, 0.52), Color(1.0, 0.42, 0.08))
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.06, 0.06)
+		quad.material = CombatEffects3D.soft_material(true)
+		var system := _emitter(proc, quad, 46, 0.75)
+		system.explosiveness = 0.45
+		sparks.append(system)
+
+
+func _emitter(proc: ParticleProcessMaterial, quad: QuadMesh, amount: int, life: float) -> GPUParticles3D:
+	var system := GPUParticles3D.new()
+	system.process_material = proc
+	system.draw_pass_1 = quad
+	system.amount = amount
+	system.lifetime = life
+	system.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	system.position = Vector3(0, -6.0, 0)
+	add_child(system)
+	return system
+
+
+## Moves the few emitters to the nearest spots, a little ahead of the view.
+func _place_ambience(centre: Vector2) -> void:
+	var spots: Array[Vector3] = []
+	for vent in SiteLayouts.vents(site):
+		spots.append(Vector3(vent.x, 0.15, vent.y))
+	_send(steam, spots, centre)
+	spots.clear()
+	for house in city.houses:
+		if house.standing and WELDERS.has(house.type):
+			spots.append(Vector3(house.pos.x / 50.0, 0, house.pos.y / 50.0) + Basis(Vector3.UP, house.quarter * PI * 0.5) * (WELDERS[house.type] as Vector3))
+	_send(sparks, spots, centre)
+
+
+static func _send(systems: Array[GPUParticles3D], spots: Array[Vector3], centre: Vector2) -> void:
+	if systems.is_empty():
+		return
+	var eye := Vector3(centre.x, 0, centre.y)
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(eye) < b.distance_squared_to(eye))
+	var near := spots.slice(0, systems.size())
+	var free := systems.filter(func(system: GPUParticles3D) -> bool: return system.position not in near)
+	for spot in near:
+		if not systems.any(func(system: GPUParticles3D) -> bool: return system.position == spot):
+			var system: GPUParticles3D = free.pop_back()
+			system.position = spot
+			system.restart()
+	for system: GPUParticles3D in free:
+		system.position = Vector3(0, -6.0, 0)
+
+
 ## Shows a new city. Called whenever a run starts.
 func show_city(value: CityBlocks) -> void:
 	city = value
+	ambience_clock = 0.0
 	falling.clear()
+	crumbling.clear()
 	clocks.resize(city.houses.size())
 	for id in clocks.size():
 		clocks[id] = 0.0 if city.houses[id].standing else SETTLED
-	for type: String in CityBlocks.TYPES:
+	var types := {}
+	for house in city.houses:
+		types[house.type] = true
+	for type: String in types:
 		if not batches.has(type):
 			var node := _batch(type, 40, true)
 			node.multimesh.custom_aabb = AABB(Vector3(-40, -1, -28), Vector3(80, 12, 56))
@@ -171,12 +321,30 @@ func update(value: CityBlocks, centre: Vector2, delta: float) -> void:
 		falling.append(id)
 		clocks[id] = 0.001
 		_puff(city.houses[id])
+		crumbling.erase(id)
 	city.fallen.clear()
+	for id in city.crumbled:
+		if city.houses[id].standing:
+			crumbling[id] = 0.001
+			_puff(city.houses[id], 0.35)
+	city.crumbled.clear()
+	for id: int in crumbling.keys():
+		crumbling[id] += delta / CRUMBLE_TIME
+		if crumbling[id] >= 1.0:
+			crumbling.erase(id)
+	plume_clock -= delta
+	if plume_clock <= 0.0:
+		plume_clock = 0.5
+		_place_plumes(centre)
 	for i in range(falling.size() - 1, -1, -1):
 		clocks[falling[i]] += delta
 		if clocks[falling[i]] > FALL_TIME:
 			clocks[falling[i]] = SETTLED
 			falling.remove_at(i)
+	ambience_clock -= delta
+	if ambience_clock <= 0.0 and site != "ruins":
+		ambience_clock = 0.4
+		_place_ambience(centre)
 	var used := {}
 	var middle := centre + VIEW_SHIFT
 	for id in city.houses.size():
@@ -191,18 +359,18 @@ func update(value: CityBlocks, centre: Vector2, delta: float) -> void:
 		mm.set_instance_transform(slot, Transform3D(turn, Vector3(at.x, 0.0, at.y)))
 		# The shader works in the turned space of the house.
 		var hit := turn.inverse() * Vector3(house.hit.x / 50.0, 0.0, house.hit.y / 50.0)
-		mm.set_instance_custom_data(slot, Color(clocks[id], hit.x, hit.z, fmod(id * 0.377, 1.0)))
+		mm.set_instance_custom_data(slot, Color(-crumbling.get(id, 0.0) if clocks[id] <= 0.0 else clocks[id], hit.x, hit.z, house.stage + (id * 13 % 32) / 32.0))
 	for type: String in batches:
 		batches[type].multimesh.visible_instance_count = used.get(type, 0)
 
 
-func _puff(house: Dictionary) -> void:
+func _puff(house: Dictionary, strength := 1.0) -> void:
 	if dust.is_empty():
 		return
 	var system := dust[dust_next]
 	dust_next = (dust_next + 1) % dust.size()
-	var small: bool = house.type.begins_with("car")
+	var small: bool = house.type in CityBlocks.SMALL
 	system.position = Vector3(house.pos.x / 50.0, 0.5, house.pos.y / 50.0)
-	system.amount_ratio = 0.3 if small else 1.0
+	system.amount_ratio = 0.3 if small else strength
 	(system.process_material as ParticleProcessMaterial).emission_box_extents = Vector3(house.half.x / 50.0, 0.4 if small else 0.9, house.half.y / 50.0)
 	system.restart()

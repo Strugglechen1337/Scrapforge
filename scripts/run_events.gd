@@ -113,8 +113,7 @@ func finish(game, won: bool, reward_at: Vector2) -> void:
 	result_time = RESULT_TIME
 	if won:
 		game.crates.append(reward_at)
-		for i in range(6 + int(game.elapsed / 40.0)):
-			game.crystals.append(reward_at + Vector2.from_angle(i * 2.4) * (24.0 + i * 5.0))
+		game.motes.reward(reward_at, 6 + int(game.elapsed / 40.0))
 		game.play_sfx(&"level_up")
 	_clear(game)
 

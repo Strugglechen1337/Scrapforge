@@ -12,7 +12,9 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-CLS = {"paint": 0, "metal": 1, "dark": 2, "glow": 3, "accent": 4, "hazard": 5}
+CLS = {"paint": 0, "metal": 1, "dark": 2, "glow": 3, "accent": 4, "hazard": 5,
+       # Only for grounds.py, which turns them into the surfaces of ruin.gdshader.
+       "concrete": 6, "wood": 7, "ribbed": 8, "rust": 9, "fixed": 10}
 INK = (0.055, 0.05, 0.05)
 STEEL = (0.47, 0.46, 0.45)
 GUN = (0.27, 0.27, 0.285)

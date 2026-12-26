@@ -39,7 +39,7 @@ func run() -> void:
 	# 1. Main menu initial focus & gamepad D-Pad navigation
 	assert(game.mode == "menu")
 	assert(game.panel.theme == theme_res)
-	assert(game.menu_buttons.size() == 6)
+	assert(game.menu_buttons.size() == 7)
 	for b in game.menu_buttons:
 		assert(b.custom_minimum_size.y >= 48)
 	assert(root.gui_get_focus_owner() == game.menu_buttons[0])

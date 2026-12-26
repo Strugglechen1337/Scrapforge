@@ -59,7 +59,7 @@ func run_tests() -> void:
 	game.progress.levels["damage"] = 0
 
 	# Bullet hits on both bosses trigger the boss hit-stop.
-	for kind in [3, 5]:
+	for kind in CameraFeedback.BOSS_KINDS:
 		game.start_game()
 		game.camera_feedback = CameraFeedback.new()
 		game.shake_enabled = true

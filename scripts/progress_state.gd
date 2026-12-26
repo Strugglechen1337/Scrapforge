@@ -175,7 +175,7 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	# Saves from before the ruined city start there once; after that the choice counts.
 	if not cfg.has_section_key("progress", "city_known"):
 		loaded_arena = "ruins"
-	selected_arena = loaded_arena if (loaded_arena in ArenaCatalog.ARENA_IDS and ArenaCatalog.has_unique_scene(loaded_arena)) else "ruins"
+	selected_arena = loaded_arena if loaded_arena in ArenaCatalog.ARENA_IDS else "ruins"
 	var loaded_unlocks = cfg.get_value("progress", "unlocked", [])
 	unlocked_goals.clear()
 	if loaded_unlocks is Array:

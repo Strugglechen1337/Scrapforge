@@ -3,9 +3,9 @@ from kit import *
 
 W = (1, 1, 1)
 YELLOW = (.78, .56, .16)
-WALL = (.36, .41, .44)
+WALL = (.33, .32, .30)
 SCREEN = (.35, .85, .95)
-LAMP = (.72, .92, 1.0)
+LAMP = (1.0, .74, .36)
 
 
 def arm():
@@ -127,4 +127,111 @@ def tile():
         for z in (-.75, .75):
             m.box((x, -.05, z), (1.49, .1, 1.49), "metal", shade((.36, .37, .38), .92 + .08 * (x * z > 0)), .012, .02)
             m.bolts([(x + a * .66, .0, z + b * .66) for a in (-1, 1) for b in (-1, 1)], .02)
+    return m
+
+
+BROWN = (.30, .235, .185)
+
+
+def truss():
+    """Six metres of lattice girder along x."""
+    m = Mesh(208)
+    for y in (0, .62):
+        for z in (-.12, .12):
+            m.box((0, y, z), (6, .07, .07), "metal", BROWN, .006)
+    n = 8
+    for i in range(n):
+        x0, x1 = -3 + 6 * i / n, -3 + 6 * (i + 1) / n
+        for z in (-.12, .12):
+            a, b = ((x0, .02, z), (x1, .60, z)) if i % 2 else ((x0, .60, z), (x1, .02, z))
+            m.cyl(a, b, .026, None, 6, "metal", shade(BROWN, 1.1))
+        m.box((x0, .31, 0), (.05, .6, .28), "metal", BROWN, .004)
+    return m
+
+
+def catwalk():
+    """Three metres of raised walkway, floor at 1.75 m, with railing and braced posts."""
+    m = Mesh(209)
+    m.box((0, 1.70, 0), (3, .10, 1.3), "metal", GUN, .008, .02)
+    m.box((0, 1.70, .66), (3, .16, .04), "metal", BROWN, .006)
+    for i in range(14):
+        m.box((-1.4 + i * .215, 1.756, 0), (.10, .012, 1.15), "dark", (.05, .05, .055), 0)
+    for y, r in ((2.70, .026), (2.38, .018), (2.08, .018)):
+        m.cyl((-1.5, y, .60), (1.5, y, .60), r, None, 8, "metal", (.62, .36, .15))
+    for x in (-1.45, -.5, .5, 1.45):
+        m.box((x, 2.23, .60), (.045, .96, .045), "metal", (.62, .36, .15), .005)
+    for x in (-1.45, 1.45):
+        m.box((x, .83, .45), (.13, 1.66, .13), "metal", BROWN, .012)
+        m.box((x, .03, .45), (.30, .06, .30), "metal", GUN, .008)
+        m.cyl((x, 1.62, .45), (x * .55, 1.62, .45), .03, None, 6, "metal", BROWN)
+        m.cyl((x, 1.05, .45), (x * .60, 1.64, .45), .035, None, 6, "metal", BROWN)
+    m.tube([(-1.4, 1.60, .5), (-.8, 1.36, .55), (-.1, 1.30, .55), (.6, 1.40, .55), (1.4, 1.62, .5)], .022)
+    return m
+
+
+def bench():
+    """Workbench with vice, tool wall and a lamp above."""
+    m = Mesh(210)
+    grey = (.35, .37, .36)
+    m.box((0, .84, 0), (2.4, .08, .72), "metal", GUN, .012)
+    m.box((-.62, .42, 0), (1.05, .78, .62), "metal", grey, .016, .03)
+    for i in range(4):
+        m.box((-.62, .15 + i * .19, .325), (.94, .16, .02), "metal", shade(grey, 1.12), .008)
+        m.box((-.62, .18 + i * .19, .345), (.36, .025, .02), "metal", STEEL, .004)
+    for x in (.35, 1.1):
+        m.box((x, .40, 0), (.08, .80, .60), "metal", GUN, .008)
+    m.box((.73, .20, 0), (.8, .05, .56), "metal", GUN, .006)
+    m.cyl((.62, .23, .05), (.62, .56, .05), .13, None, 12, "metal", (.55, .18, .10), .012)
+    m.box((.9, .34, .02), (.26, .22, .3), "metal", (.62, .44, .14), .014)
+    m.box((0, 1.62, -.36), (2.4, 1.16, .05), "metal", shade(grey, .85), .010, .02)
+    # Spanners, hammers and saws on the wall.
+    for i in range(6):
+        h = .30 + .05 * i
+        x = -.10 + i * .15
+        m.box((x, 1.76, -.32), (.035, h, .018), "metal", STEEL, .004)
+        for s in (-1, 1):
+            m.cyl((x, 1.76 + s * h / 2, -.33), (x, 1.76 + s * h / 2, -.305), .045, None, 8, "metal", STEEL, .003, hole=.5)
+    for i in range(4):
+        x = -1.02 + i * .16
+        m.box((x, 1.86, -.32), (.025, .22, .02), "metal", STEEL, .003)
+        m.box((x, 1.68, -.32), (.05, .16, .035), "metal", ((.62, .20, .10), (.68, .46, .12))[i % 2], .008)
+    m.box((-.62, 1.36, -.31), (.7, .10, .05), "metal", (.52, .36, .20), .006)
+    m.box((.55, 1.36, -.31), (.5, .05, .04), "metal", STEEL, .004)
+    m.box((-.85, .95, .02), (.36, .16, .24), "metal", (.58, .16, .10), .016)
+    m.tube([(-.95, 1.03, .02), (-.95, 1.09, .02), (-.75, 1.09, .02), (-.75, 1.03, .02)], .012, 6, "metal", STEEL)
+    m.box((.10, .95, .08), (.16, .14, .26), "metal", GUN, .012)
+    m.cyl((.10, .97, .20), (.10, .97, .36), .03, None, 8, "metal", STEEL)
+    m.box((.10, 2.36, -.10), (1.6, .07, .16), "metal", GUN, .008)
+    m.box((.10, 2.315, -.10), (1.45, .03, .10), "glow", (1.0, .78, .42), .003)
+    return m
+
+
+def chain():
+    """Two metres of chain hanging from y = 0."""
+    m = Mesh(211)
+    for i in range(22):
+        y = -.05 - i * .092
+        a, b = ((.032, 0), (0, .012)) if i % 2 else ((0, .032), (.012, 0))
+        ring = [(math.cos(math.tau * k / 8), math.sin(math.tau * k / 8)) for k in range(9)]
+        m.tube([(c * (.034 if i % 2 else 0), y + s * .062, c * (0 if i % 2 else .034)) for c, s in ring], .012, 5, "metal", STEEL)
+    return m
+
+
+def grate():
+    """Three by three metres of floor with sunken gratings."""
+    m = Mesh(212)
+    floor = (.30, .285, .27)
+    m.box((0, -.12, 0), (3, .04, 3), "dark", (.012, .012, .014), 0)
+    for x in (-1.44, 0, 1.44):
+        m.box((x, -.05, 0), (.12 if x else .16, .1, 3), "metal", floor, .008)
+    for z in (-1.44, 0, 1.44):
+        m.box((0, -.05, z), (3, .1, .12 if z else .16), "metal", floor, .008)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            cx, cz = sx * .72, sz * .72
+            for i in range(15):
+                m.box((cx - .59 + i * .0845, -.022, cz), (.036, .044, 1.28), "metal", GUN, 0)
+            for k in (-.32, .0, .32):
+                m.box((cx, -.026, cz + k), (1.28, .044, .05), "metal", shade(GUN, 1.15), 0)
+            m.bolts([(cx + a * .66, .0, cz + b * .66) for a in (-1, 1) for b in (-1, 1)], .018)
     return m

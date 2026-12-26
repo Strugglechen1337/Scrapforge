@@ -49,17 +49,18 @@ func _ready() -> void:
 	set_skin(load("res://data/skins/standard.tres"))
 	set_robot_layer(self)
 
-const EVOLVED := ["vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "swarm", "shredder"]
+## Weapons with a model that is enlarged so it reads from the game camera.
+const BIG_WEAPONS := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "hive_drone", "autocannon", "railgun", "mortar"]
 const PARTS := ["torso", "head", "shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r"]
 const SOCKETS := [
 	["left_arm", "forearm_l", Vector3(0, -0.03, 0.42)],
 	["right_arm", "forearm_r", Vector3(0, -0.03, 0.42)],
-	["left_shoulder", "shoulder_l", Vector3(0.02, 0.36, 0)],
-	["right_shoulder", "shoulder_r", Vector3(-0.02, 0.36, 0)],
-	["head", "head", Vector3(0, 0.16, -0.05)],
-	["back", "torso", Vector3(0, 0.46, -0.42)],
+	["left_shoulder", "shoulder_l", Vector3(0.04, 0.50, -0.04)],
+	["right_shoulder", "shoulder_r", Vector3(-0.04, 0.50, -0.04)],
+	["head", "torso", Vector3(0, 1.06, -0.02)],
+	["back", "torso", Vector3(0, 0.52, -0.52)],
 	["legs", "torso", Vector3(0, -0.06, -0.16)],
-	["core", "torso", Vector3(0, 0.26, 0.30)],
+	["core", "torso", Vector3(0, 0.27, 0.40)],
 ]
 
 func _build_chassis(id: String) -> void:
@@ -123,7 +124,7 @@ func refresh() -> void:
 		var definition: UpgradeDefinition = definitions[id]
 		var level := state.level(id)
 		if level == 0 or not definition.visual_script or not sockets.has(definition.socket): continue
-		var materials := evolved_gear if id in EVOLVED else gear
+		var materials := evolved_gear if UpgradeState.EVOLUTIONS.has(id) else gear
 		var module: Node3D = definition.visual_script.new()
 		parts.add_child(module)
 		var socket_name: String = state.arm_socket(id) if (id in state.ARM_WEAPONS or id in state.EVOLVED_ARM_WEAPONS) else definition.socket
@@ -150,7 +151,7 @@ func update_parts() -> void:
 		follow_bone(part, socket, true)
 		if mod_id in ["saw", "shredder"]:
 			part.position += part.basis.orthonormalized() * Vector3(-0.18, -0.08, 0.02)
-		if mod_id in ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone"]:
+		if mod_id in BIG_WEAPONS or UpgradeState.base_of(mod_id) in BIG_WEAPONS:
 			part.scale *= 1.4 * (1.0 + 0.03 * (int(part.get_meta("level")) - 1))
 
 func follow_bone(part: Node3D, marker: Marker3D, weapon: bool) -> void:
@@ -160,42 +161,24 @@ func follow_bone(part: Node3D, marker: Marker3D, weapon: bool) -> void:
 	part.transform = Transform3D((delta_basis * Basis(Vector3.UP, PI if weapon else 0.0)).scaled(Vector3.ONE * (0.8 if weapon else 1.0)), local_transform.origin)
 
 func weapon_muzzle_world(weapon_id: String, fallback_pos: Vector2, fallback_dir: Vector2) -> Vector3:
-	var alias := {
-		"vulcan": "minigun",
-		"prism_laser": "laser",
-		"inferno": "flamethrower",
-		"singularity": "plasma",
-		"bastion": "turret",
-		"hive_drone": "drone",
-		"shredder": "saw",
-	}
-	var base_id: String = alias.get(weapon_id, weapon_id)
+	var base_id: String = UpgradeState.base_of(weapon_id)
 	for part in parts.get_children():
 		var mid: String = str(part.get_meta("module_id"))
-		var m_base: String = alias.get(mid, mid)
+		var m_base: String = UpgradeState.base_of(mid)
 		if (mid == weapon_id or m_base == base_id) and "muzzle_marker" in part and is_instance_valid(part.muzzle_marker):
 			if part.muzzle_marker.is_inside_tree():
 				return part.muzzle_marker.global_position
 	return Vector3(fallback_pos.x / 50.0 + fallback_dir.x * 0.40, 0.85, fallback_pos.y / 50.0 + fallback_dir.y * 0.40)
 
 func trigger_weapon_fire(weapon_id: String, strength := 1.0) -> void:
-	var alias := {
-		"vulcan": "minigun",
-		"prism_laser": "laser",
-		"inferno": "flamethrower",
-		"singularity": "plasma",
-		"bastion": "turret",
-		"hive_drone": "drone",
-		"shredder": "saw",
-	}
-	var base_id: String = alias.get(weapon_id, weapon_id)
+	var base_id: String = UpgradeState.base_of(weapon_id)
 	for part in parts.get_children():
 		var mid: String = str(part.get_meta("module_id"))
-		var m_base: String = alias.get(mid, mid)
+		var m_base: String = UpgradeState.base_of(mid)
 		if (mid == weapon_id or m_base == base_id) and part.has_method("trigger_fire"):
 			part.trigger_fire(strength)
-	if base_id in ["rocket", "turret", "plasma", "laser", "minigun"]:
-		var body_impulse := 0.55 if base_id in ["rocket", "turret"] else (0.35 if base_id in ["plasma", "laser"] else 0.16)
+	if base_id in ["rocket", "turret", "plasma", "laser", "minigun", "autocannon", "railgun", "mortar"]:
+		var body_impulse := 0.55 if base_id in ["rocket", "turret", "autocannon", "railgun", "mortar"] else (0.35 if base_id in ["plasma", "laser"] else 0.16)
 		body_recoil = clampf(body_recoil + body_impulse * strength, 0.0, 1.0)
 
 func _process(delta: float) -> void:

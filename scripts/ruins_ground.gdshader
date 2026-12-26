@@ -1,32 +1,12 @@
 shader_type spatial;
 // Ground of the ruined city: broken asphalt, kerbs, dirt lots, cracks and craters.
 render_mode specular_disabled;
-#include "res://scripts/comic.gdshaderinc"
+#include "res://scripts/ground.gdshaderinc"
 
 uniform vec2 block = vec2(12.0, 10.0); // Must match CityBlocks.BLOCK.
 uniform float road = 1.9;              // Half road width, CityBlocks.ROAD.
-uniform vec3 craters[10];              // x, z, radius
 
 varying vec3 world;
-
-vec2 hash22(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.xx + q.yz) * q.zy);
-}
-
-// Distance to the nearest border of irregular cells: crack lines.
-float cracks(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	float a = 8.0, b = 8.0;
-	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-		vec2 g = vec2(float(x), float(y));
-		vec2 r = g + hash22(i + g) - f;
-		float d = dot(r, r);
-		if (d < a) { b = a; a = d; } else if (d < b) { b = d; }
-	}
-	return sqrt(b) - sqrt(a);
-}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -64,21 +44,7 @@ void fragment() {
 	col *= 1.0 - crack * 0.72;
 	col = mix(col, col * 1.28, (1.0 - smoothstep(0.03, 0.055, c)) * (1.0 - crack) * smoothstep(0.46, 0.55, texture(grunge, p * 0.033 + 0.7).r) * 0.6);
 	col *= 1.0 - 0.45 * smoothstep(0.55, 0.8, fine.b);
-	// Craters: lit far wall, dark near wall, thrown-up rim.
-	for (int i = 0; i < 10; i++) {
-		vec2 d = p - craters[i].xy;
-		float r = craters[i].z;
-		if (abs(d.x) < r * 1.7 && abs(d.y) < r * 1.7) {
-			float q = length(d) / r + (mid.r - 0.5) * 0.30 + (fine.r - 0.5) * 0.12;
-			float hole = 1.0 - smoothstep(0.96, 1.0, q);
-			float rim = smoothstep(0.98, 1.02, q) * (1.0 - smoothstep(1.22, 1.30, q));
-			float side = dot(normalize(d + 0.001), normalize(vec2(-0.57, -0.82)));
-			vec3 inside = mix(vec3(0.030, 0.024, 0.020), vec3(0.115, 0.086, 0.060), smoothstep(-0.1, 0.0, -side * smoothstep(0.30, 0.9, q) - 0.18));
-			inside = mix(vec3(0.022, 0.018, 0.016), inside, smoothstep(0.42, 0.50, q));
-			col = mix(col, inside, hole);
-			col = mix(col, dirt * mix(0.75, 1.35, step(0.0, side)), rim * 0.85);
-		}
-	}
+	col = blast(col, p, dirt, mid.r, fine.r);
 	ALBEDO = col * (0.94 + 0.12 * step(0.5, fine.g));
 	ROUGHNESS = 1.0;
 }

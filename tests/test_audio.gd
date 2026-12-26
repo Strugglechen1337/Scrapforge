@@ -20,7 +20,7 @@ func run() -> void:
 	for i in range(minigun_cap): assert(audio.play(&"minigun"))
 	assert(audio.active_count(&"minigun") == minigun_cap)
 	assert(not audio.play(&"minigun"))
-	for weapon_id in [&"rocket", &"laser", &"plasma", &"turret", &"drone", &"mech_step", &"level_up", &"boss"]:
+	for weapon_id in [&"rocket", &"laser", &"plasma", &"turret", &"drone", &"autocannon", &"railgun", &"mortar", &"mech_step", &"level_up", &"boss"]:
 		assert(audio.play(weapon_id), "Failed to play " + String(weapon_id))
 	for voice in audio.voices:
 		if voice.get_meta("sound_id", &"") == &"minigun":

@@ -1,4 +1,4 @@
-﻿extends Node3D
+extends Node3D
 class_name CombatEffects3D
 
 const MAX_BURSTS := 20
@@ -9,11 +9,15 @@ const MAX_SHELLS := 32
 const MAX_MUZZLE_SMOKE := 12
 const SMOKE_PARTICLES := 8
 const MUZZLE_TIME := 0.075
-const MAX_BEAMS := 4
+const MAX_BEAMS := 6
+const SCORCH_MARKS := 8
+## Render layer of the ground, for decals.
+const FLOOR_LAYER := 4
 const BEAM_TIME := 0.16
 const MAX_RINGS := 4
 const RING_TIME := 0.4
 const FLAME_HOLD := 0.3
+const MAX_FIRE_PATCHES := 10
 const MAX_BLASTS := 10
 const MAX_HIT_SPARKS := 12
 const MAX_HIT_SPARKS_PER_FRAME := 3
@@ -36,10 +40,13 @@ var smoke_pool: Array[Dictionary] = []
 var minigun_light_cooldown := 0.0
 var flash_materials := {}
 var beam_pool: Array[Dictionary] = []
+var beam_looks := {}
 var ring_pool: Array[Dictionary] = []
 var flame_systems: Array[GPUParticles3D] = []
 var flame_holder: Node3D
-var flame_time := 0.0
+## The mech and both arms of the Hellbringer.
+var flame_jets: Array[Dictionary] = []
+var fire_patches: Array[Dictionary] = []
 var blast_sets: Array = []
 var blast_pool: Array[Dictionary] = []
 var hit_pool: Array[Dictionary] = []
@@ -256,16 +263,17 @@ func setup_weapon_pools() -> void:
 		lamp.visible = false
 		add_child(lamp)
 		light_pool.append(lamp)
-	for key in ["orange", "hot"]:
+	var flash_colors := {"orange": Color("ff7a1a"), "hot": Color("ffe2b0"), "cyan": Color("33f5ff")}
+	for key: String in flash_colors:
 		var fm := StandardMaterial3D.new()
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		var col := Color("ff7a1a") if key == "orange" else Color("ffe2b0")
+		var col: Color = flash_colors[key]
 		fm.albedo_color = col
 		fm.emission_enabled = true
 		fm.emission = col
-		fm.emission_energy_multiplier = 5.0 if key == "orange" else 2.6
+		fm.emission_energy_multiplier = 2.6 if key == "hot" else 5.0
 		fm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		fm.vertex_color_use_as_albedo = true
 		flash_materials[key] = fm
@@ -384,6 +392,21 @@ func muzzle(p: Vector2, direction: Vector2, kind: String, world_origin := Vector
 			shape = "cone"
 			size = 0.65
 			energy = 1.6
+		"autocannon":
+			shape = "burst"
+			size = 1.35
+			energy = 2.8
+			radius = 3.4
+		"railgun":
+			shape = "spike"
+			mat = "cyan"
+			size = 1.7
+			energy = 4.0
+			radius = 5.0
+		"mortar":
+			size = 1.6
+			energy = 3.0
+			radius = 4.0
 		"turret":
 			mat = "hot"
 			size = 0.7
@@ -406,11 +429,11 @@ func muzzle(p: Vector2, direction: Vector2, kind: String, world_origin := Vector
 			if kind != "minigun" or minigun_light_cooldown <= 0.0:
 				slot.lamp = acquire_light(pos, energy, radius)
 				if slot.lamp != null:
-					slot.lamp.light_color = Color("ffcf94") if mat == "hot" else Color("ff7a1a")
+					slot.lamp.light_color = {"hot": Color("ffcf94"), "cyan": Color("33f5ff")}.get(mat, Color("ff7a1a"))
 				if kind == "minigun":
 					minigun_light_cooldown = 0.24
 			break
-	if kind in ["minigun", "rocket", "swarm"]:
+	if kind in ["minigun", "rocket", "swarm", "autocannon", "mortar"]:
 		for slot in smoke_pool:
 			if slot.life <= 0.0:
 				slot.life = 0.65
@@ -500,23 +523,41 @@ func proc_material(dir: Vector3, spread: float, vmin: float, vmax: float, gravit
 	pm.color_ramp = ramp
 	return pm
 
+## `dense` is the fire of a boss.
+func flame_jet(dense := false) -> Node3D:
+	var jet := Node3D.new()
+	add_child(jet)
+	var fwd := Vector3(1, 0, 0)
+	var fire := soft_system(130 if dense else 64, 0.45, false, true, proc_material(fwd, 12, 6.0, 9.0, Vector3(0, 0.6, 0), 0.6, 0.95, fade_ramp(Color(1, 0.85, 0.4, 0.9 if dense else 0.55), Color(1, 0.3, 0.04, 0.75 if dense else 0.4))))
+	fire.process_material.damping_min = 0.8
+	fire.process_material.damping_max = 1.2
+	var soot := soft_system(14, 0.75, false, false, proc_material(fwd, 16, 3.0, 5.0, Vector3(0, 0.5, 0), 0.3, 0.5, fade_ramp(Color(0.08, 0.07, 0.06, 0.55), Color(0.05, 0.05, 0.05, 0.4))))
+	var sparks := soft_system(16, 0.5, false, true, proc_material(fwd, 22, 5.0, 10.0, Vector3(0, -3, 0), 0.07, 0.12, fade_ramp(Color(1, 0.95, 0.6, 1), Color(1, 0.5, 0.1, 0.9)), false))
+	var heat := soft_system(6, 0.6, false, true, proc_material(fwd, 22, 3.0, 5.0, Vector3(0, 0.8, 0), 0.9, 1.3, fade_ramp(Color(1, 0.8, 0.6, 0.07), Color(1, 0.7, 0.5, 0.05))))
+	for ps in [fire, soot, sparks, heat]:
+		jet.add_child(ps)
+	return jet
+
 func setup_beam_flame_pools() -> void:
 	var ribbon := ribbon_mesh()
-	var glow_mat := additive_material(Color("ff7a1a"), 1.6)
-	var core_mat := additive_material(Color("ffe0b0"), 2.4)
+	beam_looks = {
+		"orange": [additive_material(Color("ff7a1a"), 1.6), additive_material(Color("ffe0b0"), 2.4), 1.0],
+		"cyan": [additive_material(Color("18cfe8"), 1.9), additive_material(Color("d8fdff"), 2.6), 1.5],
+		"red": [additive_material(Color("ff2a2a"), 2.0), additive_material(Color("ffd9d0"), 2.6), 2.6],
+	}
 	var up := Vector3.UP
 	var glow_proc := proc_material(up, 0, 0, 0, Vector3.ZERO, 0.9, 1.1, fade_ramp(Color(1, 0.8, 0.45, 1), Color(1, 0.4, 0.08, 0.7)))
 	var spark_proc := proc_material(up, 180, 2.0, 4.5, Vector3(0, -4, 0), 0.08, 0.14, fade_ramp(Color(1, 0.9, 0.6, 1), Color(1, 0.5, 0.1, 0.9)), false)
 	for i in range(MAX_BEAMS):
 		var glow := MeshInstance3D.new()
 		glow.mesh = ribbon
-		glow.material_override = glow_mat
+		glow.material_override = beam_looks.orange[0]
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		glow.visible = false
 		add_child(glow)
 		var core := MeshInstance3D.new()
 		core.mesh = ribbon
-		core.material_override = core_mat
+		core.material_override = beam_looks.orange[1]
 		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		core.visible = false
 		add_child(core)
@@ -524,19 +565,18 @@ func setup_beam_flame_pools() -> void:
 		add_child(impact_glow)
 		var impact_sparks := soft_system(8, 0.4, true, true, spark_proc)
 		add_child(impact_sparks)
-		beam_pool.append({"glow": glow, "core": core, "impact_glow": impact_glow, "impact_sparks": impact_sparks, "life": 0.0, "impact": 0.0, "length": 1.0})
-	flame_holder = Node3D.new()
-	add_child(flame_holder)
-	var fwd := Vector3(1, 0, 0)
-	var fire := soft_system(64, 0.45, false, true, proc_material(fwd, 12, 6.0, 9.0, Vector3(0, 0.6, 0), 0.6, 0.95, fade_ramp(Color(1, 0.85, 0.4, 0.55), Color(1, 0.3, 0.04, 0.4))))
-	fire.process_material.damping_min = 0.8
-	fire.process_material.damping_max = 1.2
-	var soot := soft_system(14, 0.75, false, false, proc_material(fwd, 16, 3.0, 5.0, Vector3(0, 0.5, 0), 0.3, 0.5, fade_ramp(Color(0.08, 0.07, 0.06, 0.55), Color(0.05, 0.05, 0.05, 0.4))))
-	var sparks := soft_system(16, 0.5, false, true, proc_material(fwd, 22, 5.0, 10.0, Vector3(0, -3, 0), 0.07, 0.12, fade_ramp(Color(1, 0.95, 0.6, 1), Color(1, 0.5, 0.1, 0.9)), false))
-	var heat := soft_system(6, 0.6, false, true, proc_material(fwd, 22, 3.0, 5.0, Vector3(0, 0.8, 0), 0.9, 1.3, fade_ramp(Color(1, 0.8, 0.6, 0.07), Color(1, 0.7, 0.5, 0.05))))
-	for ps in [fire, soot, sparks, heat]:
-		flame_holder.add_child(ps)
-		flame_systems.append(ps)
+		beam_pool.append({"glow": glow, "core": core, "impact_glow": impact_glow, "impact_sparks": impact_sparks, "life": 0.0, "impact": 0.0, "length": 1.0, "width": 1.0})
+	for i in range(3):
+		flame_jets.append({"node": flame_jet(i > 0), "time": 0.0})
+	flame_holder = flame_jets[0].node
+	flame_systems.assign(flame_holder.get_children())
+	var patch_proc := proc_material(up, 12, 0.8, 2.2, Vector3(0, 0.8, 0), 0.7, 1.15, fade_ramp(Color(1, 0.72, 0.25, 0.6), Color(1, 0.26, 0.03, 0.42)))
+	patch_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	patch_proc.emission_sphere_radius = 0.85
+	for i in range(MAX_FIRE_PATCHES):
+		var patch := soft_system(22, 0.75, false, true, patch_proc)
+		add_child(patch)
+		fire_patches.append({"node": patch, "time": 0.0})
 	var rmesh := ring_mesh()
 	var rmat := additive_material(Color("ff7a1a"), 2.2)
 	for i in range(MAX_RINGS):
@@ -549,17 +589,20 @@ func setup_beam_flame_pools() -> void:
 		ring_pool.append({"node": ring, "life": 0.0, "radius": 1.0})
 
 # Laser: continuous ribbon from muzzle to hit point / end of range.
-func beam(start: Vector2, direction: Vector2, length: float, hit: bool, world_origin := Vector3.INF) -> void:
+func beam(start: Vector2, direction: Vector2, length: float, hit: bool, world_origin := Vector3.INF, tint := "orange", drop := 0.0) -> void:
 	if OS.has_feature("mobile"):
 		return
 	for slot in beam_pool:
 		if slot.life <= 0.0:
-			slot.life = BEAM_TIME
+			slot.life = BEAM_TIME if tint == "orange" else BEAM_TIME * 2.2
+			slot.width = beam_looks[tint][2]
+			slot.glow.material_override = beam_looks[tint][0]
+			slot.core.material_override = beam_looks[tint][1]
 			slot.length = length / 50.0
 			var pos := world_origin if world_origin != Vector3.INF else point(start, 0.8)
 			for key in ["glow", "core"]:
 				slot[key].position = pos + (Vector3(0, 0.01, 0) if key == "core" else Vector3.ZERO)
-				slot[key].rotation.y = -direction.angle()
+				slot[key].rotation = Vector3(0, -direction.angle(), -asin(clampf(drop / slot.length, -1.0, 1.0)))
 				slot[key].visible = true
 			slot.impact = 0.0
 			if hit:
@@ -575,23 +618,63 @@ func beam(start: Vector2, direction: Vector2, length: float, hit: bool, world_or
 func update_beam(slot: Dictionary) -> void:
 	var fade: float = clampf(slot.life / BEAM_TIME, 0.0, 1.0)
 	var flicker := 0.85 + randf() * 0.3
-	slot.glow.scale = Vector3(slot.length, 1, 0.6 * flicker * (0.4 + 0.6 * fade))
-	slot.core.scale = Vector3(slot.length, 1, 0.16 * flicker * (0.4 + 0.6 * fade))
+	slot.glow.scale = Vector3(slot.length, 1, 0.6 * slot.width * flicker * (0.4 + 0.6 * fade))
+	slot.core.scale = Vector3(slot.length, 1, 0.16 * slot.width * flicker * (0.4 + 0.6 * fade))
 
 # Flame cone: one emitter set, kept alive while the weapon keeps firing.
 func flame(start: Vector2, direction: Vector2, world_origin := Vector3.INF) -> void:
 	if OS.has_feature("mobile"):
 		return
-	flame_holder.position = world_origin if world_origin != Vector3.INF else point(start, 0.8)
-	flame_holder.rotation.y = -direction.angle()
-	flame_time = FLAME_HOLD
-	for ps in flame_systems:
+	_jet(flame_jets[0], world_origin if world_origin != Vector3.INF else point(start, 0.8), direction)
+
+func _jet(jet: Dictionary, at: Vector3, direction: Vector2) -> void:
+	jet.node.position = at
+	jet.node.rotation.y = -direction.angle()
+	jet.time = FLAME_HOLD
+	for ps in jet.node.get_children():
 		ps.emitting = true
+
+## Both arms of the Hellbringer, `muzzles` in the world. The jets fall to the floor.
+func boss_flames(muzzles: Array[Vector3], direction: Vector2) -> void:
+	if OS.has_feature("mobile"):
+		return
+	for i in muzzles.size():
+		_jet(flame_jets[i + 1], muzzles[i], direction)
+		flame_jets[i + 1].node.rotation.z = -0.42
+		flame_jets[i + 1].node.scale = Vector3.ONE * 1.5
+
+## Rail shot of the Void Reaper: down from the muzzle, then flat over the floor.
+func rail(p: Vector2, direction: Vector2, length: float, tip: Vector3) -> void:
+	if OS.has_feature("mobile"):
+		return
+	var from := Vector2(tip.x, tip.z) * 50.0
+	var reach := maxf((from - p).dot(direction), 0.0) + 190.0
+	var ground := point(p + direction * reach, 0.5)
+	beam(p, direction, length - reach, false, ground, "red")
+	var way := Vector2(ground.x - tip.x, ground.z - tip.z)
+	beam(p, way.normalized(), tip.distance_to(ground) * 50.0, false, tip, "red", tip.y - ground.y)
+	muzzle(p, direction, "railgun", tip)
+	for i in range(4):
+		explode(p + direction * (reach + 30.0 + i * 170.0), 0)
+
+## Burning floor left by a fire mortar.
+func fire_patch(p: Vector2, time: float) -> void:
+	if OS.has_feature("mobile"):
+		return
+	var patch: Dictionary = fire_patches[0]
+	for candidate in fire_patches:
+		if candidate.time < patch.time:
+			patch = candidate
+	patch.time = time - 0.4
+	patch.node.position = point(p, 0.12)
+	patch.node.emitting = true
 
 func plasma_impact(p: Vector2, radius: float) -> void:
 	burst(p, "explosion")
-	if OS.has_feature("mobile"):
-		return
+	if not OS.has_feature("mobile"):
+		shock_ring(p, radius)
+
+func shock_ring(p: Vector2, radius: float) -> void:
 	for slot in ring_pool:
 		if slot.life <= 0.0:
 			slot.life = RING_TIME
@@ -601,6 +684,15 @@ func plasma_impact(p: Vector2, radius: float) -> void:
 			slot.node.scale = Vector3.ONE * 0.2
 			slot.node.transparency = 0.0
 			break
+
+## Mortar shell, for both sides.
+func shell_impact(p: Vector2, radius: float) -> void:
+	if OS.has_feature("mobile"):
+		burst(p, "explosion")
+		return
+	explode(p, 1)
+	shock_ring(p, radius)
+	scorch(p, radius / 55.0)
 
 func update_beams_flames_rings(delta: float) -> void:
 	for slot in beam_pool:
@@ -616,11 +708,17 @@ func update_beams_flames_rings(delta: float) -> void:
 			if slot.impact <= 0.0:
 				slot.impact_glow.emitting = false
 				slot.impact_sparks.emitting = false
-	if flame_time > 0.0:
-		flame_time -= delta
-		if flame_time <= 0.0:
-			for ps in flame_systems:
-				ps.emitting = false
+	for slot in flame_jets:
+		if slot.time > 0.0:
+			slot.time -= delta
+			if slot.time <= 0.0:
+				for ps in slot.node.get_children():
+					ps.emitting = false
+	for slot in fire_patches:
+		if slot.time > 0.0:
+			slot.time -= delta
+			if slot.time <= 0.0:
+				slot.node.emitting = false
 	for slot in ring_pool:
 		if slot.life > 0.0:
 			slot.life -= delta
@@ -704,8 +802,28 @@ func setup_3b_pools() -> void:
 		var ps := soft_system(6, 0.25, true, true, hit_proc)
 		holder.add_child(ps)
 		hit_pool.append({"node": holder, "ps": ps, "life": 0.0})
-	for decal in ArenaFloor.build_scorch_decals(self):
+	for decal in _build_scorch_decals():
 		scorch_pool.append({"node": decal, "life": 0.0})
+
+# Hidden burn marks for places where something died.
+func _build_scorch_decals() -> Array[Decal]:
+	var out: Array[Decal] = []
+	var tex: Texture2D = load("res://assets/arena/soot.png")
+	for i in SCORCH_MARKS:
+		var decal := Decal.new()
+		decal.name = "Scorch" + str(i)
+		decal.texture_albedo = tex
+		decal.cull_mask = FLOOR_LAYER
+		decal.distance_fade_enabled = true
+		decal.distance_fade_begin = 28.0
+		decal.distance_fade_length = 10.0
+		decal.upper_fade = 0.2
+		decal.lower_fade = 0.2
+		decal.modulate = Color(1, 1, 1, 0.6)
+		decal.visible = false
+		add_child(decal)
+		out.append(decal)
+	return out
 
 # Hit: sparks at the impact point flying along the shot direction. Rate limited.
 func hit(p: Vector2, direction: Vector2, strong := false) -> void:
@@ -758,7 +876,7 @@ func enemy_death(p: Vector2, kind: int) -> void:
 	if OS.has_feature("mobile"):
 		burst(p, "explosion")
 		return
-	if kind == 3:
+	if kind in CameraFeedback.BOSS_KINDS:
 		boss_death(p)
 		return
 	explode(p, 0 if kind == 0 else 1)

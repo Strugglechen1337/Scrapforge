@@ -45,6 +45,44 @@ static func _studio() -> Environment:
 	return env
 
 
+## Bust of the mech for the combat display, rendered once per chassis and paint.
+static func portrait(parent: Node, chassis: String, skin: Resource) -> Texture2D:
+	if not available():
+		return null
+	var key := "%s/%s" % [chassis, skin.resource_path if skin else ""]
+	if is_instance_valid(views.get(key)):
+		return texture(key)
+	var view := SubViewport.new()
+	view.size = Vector2i(192, 192)
+	view.own_world_3d = true
+	view.transparent_bg = true
+	view.msaa_3d = Viewport.MSAA_4X
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var world := WorldEnvironment.new()
+	world.environment = _studio()
+	view.add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-42, -38, 0)
+	sun.light_color = Color("fff1e0")
+	sun.light_energy = 1.6
+	view.add_child(sun)
+	parent.add_child(view)
+	var mech := Robot3D.new()
+	view.add_child(mech)
+	if skin:
+		mech.set_skin(skin)
+	mech.set_chassis(chassis)
+	mech.rotation.y = 0.45
+	mech.set_process(false)
+	var camera := Camera3D.new()
+	camera.fov = 24
+	view.add_child(camera)
+	camera.position = Vector3(0.0, 1.75, 4.1)
+	camera.look_at(Vector3(0.0, 1.62, 0.0))
+	views[key] = view
+	return view.get_texture()
+
+
 static func _build(parent: Node, id: String, definition: UpgradeDefinition, env: Environment) -> void:
 	if not definition.visual_script:
 		return
@@ -66,8 +104,12 @@ static func _build(parent: Node, id: String, definition: UpgradeDefinition, env:
 	var module: Node3D = definition.visual_script.new()
 	view.add_child(module)
 	parent.add_child(view)
-	module.build(id, 1 if UpgradeState.EVOLUTIONS.has(id) else 3, ComicLook.gear(null, UpgradeState.EVOLUTIONS.has(id)))
+	module.build(id, 1, ComicLook.gear(null, UpgradeState.EVOLUTIONS.has(id)))
 	module.set_process(false)
+	# Drones pose above their dock instead of circling out of the picture.
+	for i in module.orbiters.size():
+		module.orbiters[i].position = Vector3(0, 0.34, 0)
+		module.orbiters[i].visible = i == 0
 	var box := AABB()
 	var found := false
 	for node in module.find_children("*", "MeshInstance3D", true, false):

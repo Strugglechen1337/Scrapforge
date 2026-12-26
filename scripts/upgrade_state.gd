@@ -6,12 +6,14 @@ var levels: Dictionary = {}
 func level(id: String) -> int:
 	return int(levels.get(id, 0))
 
-const ARM_WEAPONS = ["minigun", "laser", "flamethrower", "plasma"]
+const ARM_WEAPONS = ["minigun", "laser", "flamethrower", "plasma", "autocannon", "railgun"]
 const EVOLVED_ARM_WEAPONS = {
 	"vulcan": "minigun",
 	"prism_laser": "laser",
 	"inferno": "flamethrower",
 	"singularity": "plasma",
+	"titan_cannon": "autocannon",
+	"gauss": "railgun",
 }
 ## The weapon must be complete, its partner only this far.
 const EVOLUTION_SUPPORT_LEVEL := 3
@@ -24,7 +26,16 @@ const EVOLUTIONS = {
 	"bastion": {"weapon": "turret", "support": "shield"},
 	"hive_drone": {"weapon": "drone", "support": "cooldown"},
 	"shredder": {"weapon": "saw", "support": "armor"},
+	"titan_cannon": {"weapon": "autocannon", "support": "armor"},
+	"gauss": {"weapon": "railgun", "support": "radar"},
+	"barrage": {"weapon": "mortar", "support": "sensor"},
 }
+
+
+## The weapon whose model and sound an evolution uses. The swarm launcher has its own.
+static func base_of(id: String) -> String:
+	return EVOLUTIONS[id]["weapon"] if EVOLUTIONS.has(id) and id != "swarm" else id
+
 
 func arm_socket(id: String) -> String:
 	var is_arm := id in ARM_WEAPONS or id in EVOLVED_ARM_WEAPONS

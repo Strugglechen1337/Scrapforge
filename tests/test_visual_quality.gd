@@ -47,7 +47,6 @@ func run() -> void:
 	for i in range(60):
 		game.hp_bar._process(0.05)
 	check(absf(game.hp_bar.shown - game.hp_bar.ratio) < 0.01, "the gauge settles")
-	check(ArenaDressing.lamp_positions().size() >= 8, "floor lamps form islands")
 	print("Visual quality tests passed")
 	game.queue_free()
 	root.get_node("AudioManager").stop_all()

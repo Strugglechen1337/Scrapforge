@@ -3,6 +3,10 @@ extends Range
 ## Slanted gauge. The fill glides to its value and losses leave a short bright trail.
 
 var fill := Color("ff7a1a")
+## Colour at the tip; left transparent the bar keeps one colour.
+var tail := Color(0, 0, 0, 0)
+## Straight on the left, slanted only on the right.
+var square := false
 var segments := 0
 var slant := 7.0
 var trail := true
@@ -36,6 +40,8 @@ func _process(delta: float) -> void:
 
 func _slab(from: float, to: float) -> PackedVector2Array:
 	var w := size.x - slant
+	if square:
+		return PackedVector2Array([Vector2(size.x * from, 0), Vector2(size.x * to, 0), Vector2(maxf(size.x * to - slant, size.x * from), size.y), Vector2(size.x * from - (slant if from > 0.0 else 0.0), size.y)])
 	return PackedVector2Array([
 		Vector2(slant + w * from, 0), Vector2(slant + w * to, 0),
 		Vector2(w * to, size.y), Vector2(w * from, size.y)])
@@ -49,7 +55,17 @@ func _draw() -> void:
 	if amount > 0.002:
 		var top := fill.lightened(0.22)
 		var low := fill.darkened(0.28)
-		draw_polygon(_slab(0, amount), PackedColorArray([top, top, low, low]))
+		var end := top if tail.a <= 0.0 else tail.lightened(0.15)
+		var end_low := low if tail.a <= 0.0 else tail.darkened(0.2)
+		if tail.a > 0.0 and amount > 0.25 and not square:
+			draw_polygon(_slab(0, amount), PackedColorArray([top, end, end_low, low]))
+		elif tail.a > 0.0 and amount > 0.25:
+			# Only the last fifth of a square bar changes colour.
+			draw_polygon(_slab(0, amount), PackedColorArray([top, top, low, low]))
+			var tip := _slab(amount * 0.78, amount)
+			draw_polygon(tip, PackedColorArray([Color(tail, 0.0), end, end_low, Color(tail, 0.0)]))
+		else:
+			draw_polygon(_slab(0, amount), PackedColorArray([top, top, low, low]))
 		if size.y >= 10.0:
 			var w := size.x - slant
 			draw_line(Vector2(slant, 1.5), Vector2(slant + w * amount, 1.5), Color(1, 1, 1, 0.35), 1.0)
