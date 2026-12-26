@@ -3,8 +3,8 @@ extends Node2D
 signal ui_focus_changed(control: Control)
 signal ui_confirmed(control: Control)
 
-const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone", "autocannon", "railgun", "mortar"]
-const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder", "titan_cannon", "gauss", "barrage"]
+const IDS = ["minigun", "laser", "rocket", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "flamethrower", "plasma", "turret", "sensor", "drone", "autocannon", "railgun", "mortar", "tesla", "cryo", "mines", "disc", "battery", "repair", "breaker", "spikes"]
+const EVO_IDS = ["swarm", "vulcan", "prism_laser", "inferno", "singularity", "bastion", "hive_drone", "shredder", "titan_cannon", "gauss", "barrage", "storm", "blizzard", "minefield", "buzzstorm"]
 const SKIN_IDS = ["standard", "red", "green", "yellow", "blue", "desert", "hazard", "arctic", "blackops"]
 const SETTINGS_PATH = "user://settings.cfg"
 const BG = Color("080f1c")
@@ -117,6 +117,8 @@ var world_3d: ScrapWorld3D
 var boss_spawned := false
 var won := false
 var shake_enabled := true
+## The player points the weapons with the right stick, see Aiming.
+var manual_aim := false
 var shake := 0.0
 var shake_offset := Vector2.ZERO
 var camera_feedback := CameraFeedback.new()
@@ -158,8 +160,11 @@ var screenshot_tasks: Array[int] = []
 var menu_buttons: Array[Button] = []
 var unlocks_back := "hangar"
 var mutation_buttons: Array[Button] = []
+var difficulty_buttons: Array[Button] = []
 var upgrade_cards: Array[Button] = []
 var rerolls := UpgradeScreen.REROLLS
+var special := SpecialWeapons.new()
+var xp_rest := 0.0
 var hangar_buttons: Array[Button] = []
 
 
@@ -316,6 +321,7 @@ func save_settings(path: String = SETTINGS_PATH) -> void:
 	cfg.load(path)
 	cfg.set_value("player", "skin", selected_skin)
 	cfg.set_value("display", "shake_enabled", shake_enabled)
+	cfg.set_value("controls", "manual_aim", manual_aim)
 	cfg.set_value("display", "language", language)
 	cfg.set_value("display", "fullscreen", fullscreen_enabled)
 	cfg.set_value("display", "graphics_quality", graphics_quality)
@@ -329,6 +335,7 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 		if loaded_skin in SKIN_IDS:
 			selected_skin = loaded_skin
 		shake_enabled = bool(cfg.get_value("display", "shake_enabled", true))
+		manual_aim = bool(cfg.get_value("controls", "manual_aim", false))
 		language = str(cfg.get_value("display", "language", "de"))
 		fullscreen_enabled = bool(cfg.get_value("display", "fullscreen", false))
 		var quality := str(cfg.get_value("display", "graphics_quality", "hoch"))
@@ -539,6 +546,13 @@ func play_sfx(id: StringName, pos := Vector2.INF, pitch := 0.0) -> void:
 		am.play(id, pos, pitch)
 
 
+## How hot the fight is, from 0 to 1: many enemies, an event running or little hull left.
+func tension() -> float:
+	var crowd := clampf((enemies.size() - 12) / 30.0, 0.0, 1.0)
+	var danger := 1.0 if hp < max_hp() * 0.35 else 0.0
+	return maxf(crowd, maxf(danger, 0.8 if events.type != "" else 0.0))
+
+
 func play_music(which: String) -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
@@ -553,6 +567,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_eject()
 			get_viewport().set_input_as_handled()
 			return
+	if mode == "playing" and event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_STICK:
+		manual_aim = not manual_aim
+		save_settings()
+		play_sfx(&"menu_confirm")
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("dash") and mode == "playing":
 		try_dash()
 		get_viewport().set_input_as_handled()
@@ -622,8 +642,10 @@ func spark(at: Vector2, color: Color, count: int) -> void:
 func start_game() -> void:
 	AudioManager.play_music("combat")
 	weapons = preload("res://scripts/weapons_3d.gd").new()
+	special = SpecialWeapons.new()
 	pilot = PilotRun.new()
 	progress.worn = ""
+	progress.boost = 0.0
 	state = UpgradeState.new()
 	state.upgrade(ChassisCatalog.start_weapon(progress.selected_chassis))
 	player = Vector2.ZERO
@@ -658,6 +680,7 @@ func start_game() -> void:
 	run_scrap_banked = false
 	last_banked_scrap = 0
 	xp = 0
+	xp_rest = 0.0
 	total_scrap = 0
 	level = 1
 	kills = 0
@@ -843,6 +866,7 @@ func _process(delta: float) -> void:
 		return
 	robot.visible = false
 	world_3d.update_view()
+	AudioManager.muffled = AudioManager.current_music != "menu" and (mode != "playing" or pilot.falling())
 	if mode != "playing":
 		queue_redraw()
 		return
@@ -852,6 +876,7 @@ func _process(delta: float) -> void:
 			return
 		delta *= PilotRun.SLOWED
 	elapsed += delta
+	AudioManager.tension = tension()
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
 	white_flash = maxf(0.0, white_flash - delta * 1.7)
 	GameHUD.settle(self, delta)
@@ -885,6 +910,7 @@ func _process(delta: float) -> void:
 	move_dir = direction.limit_length(1.0) if not pilot.falling() and pilot.leap <= 0.0 else Vector2.ZERO
 	if move_dir.length_squared() > 0.01:
 		facing = move_dir.normalized()
+	Aiming.read(self)
 	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / ChassisCatalog.factor(body, "dash")
 	if dash.active():
 		player += dash.step(delta)
@@ -923,11 +949,14 @@ func _process(delta: float) -> void:
 		WeaponLogic.update_player_fire(self, delta)
 	RunSimulation.update_enemies(self, delta)
 	WeaponLogic.update_bullets(self, delta)
+	special.step(self, delta)
 	WeaponLogic.update_enemy_shots(self, delta)
 	BossAttacks.update_fires(self, delta)
 	nuke.update(self, delta)
 	if ride.riding():
 		hit_flash = 0.0
+	if not pilot.falling():
+		hp = minf(maxf(hp, max_hp()), hp + ModuleStats.repair_rate(self) * delta)
 	RunSimulation.process_deaths(self)
 	if not pilot.falling():
 		WeaponLogic.update_pickups(self, delta)

@@ -12,7 +12,7 @@ const MAX_MUZZLE_SMOKE := 12
 const SMOKE_PARTICLES := 8
 const MUZZLE_TIME := 0.075
 const MAX_BEAMS := 6
-const SCORCH_MARKS := 8
+const SCORCH_MARKS := 16
 ## Render layer of the ground, for decals.
 const FLOOR_LAYER := 4
 const BEAM_TIME := 0.16
@@ -858,19 +858,18 @@ func setup_3b_pools() -> void:
 		scorch_pool.append({"node": decal, "life": 0.0})
 
 # Hidden burn marks for places where something died.
-func _build_scorch_decals() -> Array[Decal]:
-	var out: Array[Decal] = []
+func _build_scorch_decals() -> Array[Node3D]:
+	var out: Array[Node3D] = []
 	var tex: Texture2D = load("res://assets/arena/soot.png")
 	for i in SCORCH_MARKS:
-		var decal := Decal.new()
+		var decal := Mark3D.floor_mark(tex, FLOOR_LAYER)
 		decal.name = "Scorch" + str(i)
-		decal.texture_albedo = tex
-		decal.cull_mask = FLOOR_LAYER
-		decal.distance_fade_enabled = true
-		decal.distance_fade_begin = 28.0
-		decal.distance_fade_length = 10.0
-		decal.upper_fade = 0.2
-		decal.lower_fade = 0.2
+		if decal is Decal:
+			decal.distance_fade_enabled = true
+			decal.distance_fade_begin = 28.0
+			decal.distance_fade_length = 10.0
+			decal.upper_fade = 0.2
+			decal.lower_fade = 0.2
 		decal.modulate = Color(1, 1, 1, 0.6)
 		decal.visible = false
 		add_child(decal)
@@ -955,8 +954,11 @@ func scorch(p: Vector2, size: float) -> void:
 			break
 		if candidate.life < slot.life:
 			slot = candidate
+	# A mark that still shows must not jump away. Only the large ones of a boss may take its place.
+	if slot.life > SCORCH_TIME * 0.25 and size < 2.0:
+		return
 	slot.life = SCORCH_TIME
-	slot.node.position = Vector3(p.x / 50.0, -0.05, p.y / 50.0)
+	slot.node.position = Vector3(p.x / 50.0, 0.0 if slot.node is Mark3D else -0.05, p.y / 50.0)
 	slot.node.rotation.y = randf() * TAU
 	slot.node.size = Vector3(size * 1.6, 0.5, size * 1.6)
 	slot.node.modulate = Color(0.55, 0.5, 0.46, 1.0)

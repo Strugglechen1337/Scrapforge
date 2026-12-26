@@ -144,6 +144,8 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = 40
+	# Nothing is ever this close. A larger value keeps thin layers on the floor apart on phones.
+	camera.near = 0.3
 	camera.position = Vector3(6, 15.5, 10.3)
 	add_child(camera)
 	camera.look_at(Vector3(0, 0.7, 0))
@@ -293,7 +295,10 @@ func _show_pilot() -> void:
 	hangar_pilot.dress(PilotCatalog.model(progress.selected_pilot), progress.outfit())
 	var close: bool = game.mode == "hangar" and game.hangar_tab == "pilot"
 	hangar_pilot.visible = game.mode != "end"
-	hangar_pilot.position = Vector3(-0.04, 0.0, 1.15) if close else (Vector3(0.80, 0.0, 0.98) if game.mode == "hangar" else Vector3(0.58, 0.0, 0.66))
+	# Beside the mech and clear of its arms, but inside the picture on narrow screens too.
+	var wide := get_viewport().get_visible_rect().size
+	var room := clampf((wide.x / maxf(wide.y, 1.0) - 1.6) / 0.178, 0.0, 1.0)
+	hangar_pilot.position = Vector3(-0.04, 0.0, 1.15) if close else (Vector3(1.02, 0.0, 1.05) if game.mode == "hangar" else Vector3(lerpf(0.79, 0.90, room), 0.0, 0.84))
 	hangar_pilot.rotation.y = 0.22 + 0.10 * sin(Time.get_ticks_msec() * 0.0004) if close else -0.30
 
 
@@ -542,6 +547,9 @@ func apply_arena(arena_id: String) -> void:
 ## Everything the graphics setting controls on PC: post effects, shadows, anti-aliasing.
 func apply_quality(quality: String) -> void:
 	if OS.has_feature("mobile"):
+		# Glow and shadows are what some phone drivers get wrong, so both can be switched off.
+		lighting.environment.glow_enabled = quality == "hoch"
+		lighting.sun.shadow_enabled = quality != "niedrig"
 		return
 	ScrapEnvironment3D.apply_quality(lighting.environment, lighting.sun, quality)
 	stage_lit = -1
@@ -666,8 +674,8 @@ func update_view() -> void:
 			camera.position = base_pos + Vector3(-0.08, 1.55, 7.2)
 			camera.look_at(base_pos + Vector3(-0.08, 0.98, 0.0))
 		else:
-			camera.position = base_pos + Vector3(-0.86, 1.02, 4.15)
-			camera.look_at(base_pos + Vector3(-0.80, 1.06, 0.0))
+			camera.position = base_pos + Vector3(-0.68, 1.02, 4.30)
+			camera.look_at(base_pos + Vector3(-0.62, 1.06, 0.0))
 		return
 	camera.fov = 40
 	robot.state = game.pilot.mech_state(game)
@@ -713,6 +721,7 @@ func update_view() -> void:
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
 	if prewarm_frames == 0:
 		markers.update(game)
+		stage.gadgets.update(game, delta)
 	if ComicLook.lite():
 		update_plain_projectiles()
 	elif prewarm_frames == 0 and not booting():

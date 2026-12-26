@@ -27,10 +27,15 @@ func run() -> void:
 			voice.stop()
 			break
 	assert(audio.play(&"minigun"))
+	# Once only the echo is left, a new shot takes over the oldest voice.
+	OS.delay_msec(audio.TAIL + 20)
+	assert(audio.play(&"minigun") and audio.active_count(&"minigun") == minigun_cap)
 	audio.streams[&"minigun"].assign(real_shots)
+	for id in audio.SOUNDS:
+		assert(audio.streams[id].size() == int(audio.SOUNDS[id].versions), "Missing versions of " + String(id))
 	for track in ["menu", "combat", "boss"]:
 		audio.play_music(track)
-		assert(audio.current_music == track and audio.music[audio.music_index].stream.loop, "Music failed: " + track)
+		assert(audio.current_music == track and audio.music[audio.music_index].stream != null, "Music failed: " + track)
 	var original := {}
 	for bus in audio.BUS_NAMES: original[bus] = audio.get_volume(bus)
 	audio.set_volume("Master", 0.65, false)

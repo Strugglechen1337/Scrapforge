@@ -42,6 +42,8 @@ const SHIELD_TURN := 1.0
 ## Otherwise the swarm in between would always shield it. The aim stays on one enemy for as long
 ## as that makes sense, so the mech does not twitch between two that are equally close.
 static func pick_target(game) -> Dictionary:
+	if game.manual_aim:
+		return Aiming.target(game)
 	var best: Dictionary = game.enemies[0]
 	var best_distance := INF
 	var kept_distance := INF

@@ -19,6 +19,9 @@ static func build(parent: Node3D, mobile: bool, quality: String) -> Dictionary:
 		sun.rotation_degrees = Vector3(-55, -35, 0)
 		sun.light_energy = 1.0
 		sun.shadow_enabled = true
+		# One sharp shadow map for what the camera sees. Four coarse ones over 100 metres crawl and flicker.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 38.0
 	else:
 		var sky := Sky.new()
 		var panorama := PanoramaSkyMaterial.new()

@@ -591,3 +591,14 @@ Abnahmekriterien gemacht.
    inkl. Übersichts-UI.
 3. **Abnahme:** Tests für Freischalt-Ziele und Boss-Bedingungen grün;
    Screenshots von Freischalt-Übersicht und neuem Boss.
+
+#### Phase 23 – Rückmeldung vom Handheld: schwerer, klarer, lauter
+1. Kein Flackern mehr am Handy: Der mobile Renderer zeichnet höchstens acht Decals je
+   Objekt. Bodenmarken sind dort jetzt eigene Flächen (`scripts/mark_3d.gd`). Leuchten und
+   Schatten lassen sich in den Einstellungen abschalten.
+2. Zielen automatisch oder mit dem rechten Stick, umschaltbar im Menü (`scripts/aiming.gd`).
+3. Drei Schwierigkeitsgrade, zähere Bosse mit Helfern, seltenere Panzer (`scripts/difficulty.gd`).
+4. Vier neue Waffen mit Evolutionen, vier Module, fünf Labor-Upgrades.
+5. Der Pilot steht im Hauptmenü frei neben dem Mech; gesperrte Mechs nennen ihre Bedingung.
+6. Eigene Soundeffekte und eigene Musik aus `tools/audio/`, Kampfmusik in zwei Schichten.
+7. **Abnahme:** Alle Tests grün; Klang, Schwierigkeit und Flackern bestätigt der Test auf dem Gerät.

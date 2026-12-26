@@ -17,7 +17,7 @@ const SINK := 1.7
 ## How hard a weapon throws the mech and the view back.
 const RECOIL := {
 	"minigun": 0.24, "rocket": 1.0, "swarm": 0.55, "laser": 0.35, "plasma": 0.75,
-	"turret": 0.5, "autocannon": 1.0, "railgun": 1.7, "mortar": 1.25,
+	"turret": 0.5, "autocannon": 1.0, "railgun": 1.7, "mortar": 1.25, "tesla": 0.2, "disc": 0.6,
 	"smg": 0.05, "carbine": 0.1, "sniper": 0.8, "shotgun": 0.7, "launcher": 0.9, "arc_pistol": 0.2,
 	"tank_twin": 0.45, "tank_howitzer": 1.8, "tank_plasma": 0.7,
 }
@@ -33,10 +33,12 @@ const BLAST_REACH := 105.0
 
 
 static func update_player_fire(game, delta: float) -> void:
+	game.progress.boost = ModuleStats.damage_boost(game.state)
 	PilotWeapons.update(game, delta)
 	if game.pilot.phase != PilotRun.SEATED:
 		return
 	game.weapons.update(game, delta)
+	game.special.update(game, delta * game.combo.rate())
 	game.fire_clock -= delta * game.combo.rate() * ChassisCatalog.factor(game.progress.body(), "fire")
 	if game.fire_clock > 0 or game.enemies.is_empty():
 		return
@@ -427,7 +429,11 @@ static func update_pickups(game, delta: float) -> void:
 
 ## Adds scrap and experience. Returns whether the mech reached the next level.
 static func gain(game, amount: int) -> bool:
-	game.xp += amount
+	# The laboratory adds a share; what is left of a whole point waits for the next piece.
+	game.xp_rest += amount * game.progress.xp_bonus()
+	var more := int(game.xp_rest)
+	game.xp_rest -= more
+	game.xp += amount + more
 	game.total_scrap += amount
 	if game.xp < game.level * 5:
 		return false

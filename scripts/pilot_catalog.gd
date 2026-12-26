@@ -34,7 +34,7 @@ const OUTFIT_TITLES := {"standard": "STANDARD", "desert": "WÜSTE", "hazard": "G
 const VISORS := {"blackops": Color(1.0, 0.14, 0.08, 1.0), "desert": Color(1.0, 0.50, 0.12, 1.0), "hazard": Color(1.0, 0.80, 0.25, 1.0)}
 
 ## What lies around on the map, and how often.
-const HULLS := {"tank_recon": 30, "tank_siege": 18, "tank_hover": 16, "salvaged": 30, "prototype": 3, "titan": 3}
+const HULLS := {"tank_recon": 14, "tank_siege": 8, "tank_hover": 8, "salvaged": 80, "prototype": 3, "titan": 3}
 const LEGENDARY := ["prototype", "titan"]
 
 
@@ -55,12 +55,15 @@ static func tank_pool(body: String) -> Array:
 
 
 ## Draws a hull. `luck` adds to the weight of each legendary one.
-static func draw_hull(luck := 0.0, roll := -1.0) -> String:
+static func draw_hull(luck := 0.0, roll := -1.0, tanks := true) -> String:
 	var total := 0.0
 	for id: String in HULLS:
-		total += HULLS[id] + (luck if id in LEGENDARY else 0.0)
+		if tanks or not is_tank(id):
+			total += HULLS[id] + (luck if id in LEGENDARY else 0.0)
 	var left := (randf() if roll < 0.0 else roll) * total
 	for id: String in HULLS:
+		if is_tank(id) and not tanks:
+			continue
 		left -= HULLS[id] + (luck if id in LEGENDARY else 0.0)
 		if left < 0.0:
 			return id

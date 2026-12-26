@@ -10,6 +10,8 @@ Die nachfolgend als CC0 bezeichneten Assets stehen unter [CC0 1.0](https://creat
 
 
 
+Alle Soundeffekte (`assets/audio/sfx/`) und die Musik (`assets/audio/music/`) sind eigene Arbeiten und entstehen per Skript in `tools/audio/`. Die vier folgenden Quellen wurden bis Phase 22 benutzt; ihre Dateien liegen noch im Repo, werden im Spiel aber nicht mehr abgespielt.
+
 - **Kenney – Sci-Fi Sounds**: https://kenney.nl/assets/sci-fi-sounds – CC0 1.0; Soundeffekte, bezogen über https://github.com/GeorgeQLe/assets-sfx-combat/tree/main/assets/kenney/sci-fi-sounds/Audio. UI- und Raketensamples wurden gekürzt und mit Fade versehen.
 - **ZaninDevelopers – Cyberpunk Menu Music**: https://opengameart.org/content/cyberpunk-menu-music – CC0 1.0; Menümusik (`assets/third_party/music/menu.ogg`), in Ogg Vorbis konvertiert.
 - **ColdOneK – Cold Steel Zone -industrial electronic/ level theme**: https://opengameart.org/content/cold-steel-zone-industrial-electronic-level-theme – CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); Kampfmusik (`assets/third_party/music/combat.ogg`), in Ogg Vorbis konvertiert.

@@ -1,56 +1,56 @@
-﻿extends Node
+extends Node
 
 const MAX_SAME := 6
 const MAX_VOICES := 32
 const SETTINGS_PATH := "user://settings.cfg"
-const SOUND_ROOT := "res://assets/third_party/kenney/sci-fi-sounds/"
 const SFX_ROOT := "res://assets/audio/sfx/"
+const MUSIC_ROOT := "res://assets/audio/music/"
+## Every sound: how many versions there are, how loud it plays, how far the pitch wanders and
+## how many may ring at once. All of them come from tools/audio/effects.py.
 const SOUNDS := {
-	&"minigun": [SFX_ROOT + "minigun_0.ogg", SFX_ROOT + "minigun_1.ogg"],
-	&"rocket": [SFX_ROOT + "rocket.ogg"],
-	&"explosion": [SFX_ROOT + "blast_0.ogg", SFX_ROOT + "blast_1.ogg", SFX_ROOT + "blast_2.ogg"],
-	&"laser": [SFX_ROOT + "laser.ogg"],
-	&"flame": [SFX_ROOT + "flame_loop.ogg"],
-	&"plasma": [SFX_ROOT + "plasma.ogg"],
-	&"turret": [SFX_ROOT + "turret.ogg"],
-	&"drone": [SFX_ROOT + "drone.ogg"],
-	&"autocannon": [SFX_ROOT + "autocannon.ogg"],
-	&"railgun": [SFX_ROOT + "railgun.ogg"],
-	&"mortar": [SFX_ROOT + "mortar.ogg"],
-	&"nuke": [SFX_ROOT + "nuke.ogg"],
-	&"mech_step": [SFX_ROOT + "mech_step_0.ogg", SFX_ROOT + "mech_step_1.ogg"],
-	&"crumble": [SFX_ROOT + "crumble_0.ogg", SFX_ROOT + "crumble_1.ogg"],
-	&"enemy_hit": [SFX_ROOT + "hit_0.ogg", SFX_ROOT + "hit_1.ogg", SFX_ROOT + "hit_2.ogg"],
-	&"player_hit": [SOUND_ROOT + "impactMetal_001.ogg"],
-	&"pickup": [SOUND_ROOT + "computerNoise_001.ogg"],
-	&"dash": [SOUND_ROOT + "thrusterFire_000.ogg"],
-	&"level_up": [SFX_ROOT + "level_up.ogg"],
-	&"upgrade": [SOUND_ROOT + "doorOpen_000.ogg"],
-	&"boss": [SFX_ROOT + "boss_spawn.ogg"],
-	&"victory": [SOUND_ROOT + "doorOpen_000.ogg"],
-	&"game_over": [SOUND_ROOT + "doorClose_000.ogg"],
-	&"menu_focus": [SOUND_ROOT + "computerNoise_000.ogg"],
-	&"menu_confirm": [SOUND_ROOT + "computerNoise_001.ogg"],
+	&"minigun": {"file": "minigun", "versions": 4, "db": -8.5, "spread": 0.07, "most": 5},
+	&"rifle": {"file": "rifle", "versions": 3, "db": -6.5, "spread": 0.06, "most": 4},
+	&"smg": {"file": "smg", "versions": 3, "db": -6.0, "spread": 0.07, "most": 5},
+	&"shotgun": {"file": "shotgun", "versions": 2, "db": -5.5, "spread": 0.05, "most": 2},
+	&"sniper": {"file": "sniper", "versions": 2, "db": -5.5, "spread": 0.04, "most": 2},
+	&"rocket": {"file": "rocket", "versions": 3, "db": -6.0, "spread": 0.08, "most": 4},
+	&"explosion": {"file": "blast", "versions": 5, "db": -5.5, "spread": 0.10, "most": 4, "gap": 90},
+	&"laser": {"file": "laser", "versions": 3, "db": -5.5, "spread": 0.06, "most": 3},
+	&"flame": {"file": "flame_loop", "versions": 1, "db": -12.5, "spread": 0.0, "most": 1},
+	&"plasma": {"file": "plasma", "versions": 2, "db": -5.5, "spread": 0.07, "most": 3},
+	&"turret": {"file": "turret", "versions": 3, "db": -7.5, "spread": 0.07, "most": 4},
+	&"drone": {"file": "drone", "versions": 3, "db": -5.5, "spread": 0.08, "most": 3},
+	&"autocannon": {"file": "autocannon", "versions": 3, "db": -6.5, "spread": 0.06, "most": 3},
+	&"tank_gun": {"file": "tank_gun", "versions": 2, "db": -5.0, "spread": 0.05, "most": 2},
+	&"railgun": {"file": "railgun", "versions": 2, "db": -6.0, "spread": 0.05, "most": 2},
+	&"mortar": {"file": "mortar", "versions": 2, "db": -5.5, "spread": 0.07, "most": 3},
+	&"zap": {"file": "zap", "versions": 3, "db": -5.5, "spread": 0.08, "most": 3},
+	&"frost": {"file": "frost", "versions": 3, "db": -11.0, "spread": 0.06, "most": 3},
+	&"mine": {"file": "mine", "versions": 1, "db": -6.0, "spread": 0.06, "most": 2},
+	&"disc": {"file": "disc", "versions": 2, "db": -6.0, "spread": 0.07, "most": 2},
+	&"saw": {"file": "saw", "versions": 3, "db": -7.5, "spread": 0.08, "most": 2, "gap": 130},
+	&"nuke": {"file": "nuke", "versions": 1, "db": -3.5, "spread": 0.02, "most": 1},
+	&"mech_step": {"file": "mech_step", "versions": 4, "db": -10.0, "spread": 0.06, "most": 3},
+	&"crumble": {"file": "crumble", "versions": 3, "db": -6.5, "spread": 0.08, "most": 3},
+	&"enemy_hit": {"file": "hit", "versions": 5, "db": -7.0, "spread": 0.10, "most": 4, "gap": 70},
+	&"player_hit": {"file": "player_hit", "versions": 3, "db": -7.0, "spread": 0.06, "most": 2, "gap": 300},
+	&"pickup": {"file": "pickup", "versions": 1, "db": -4.0, "spread": 0.03, "most": 5},
+	&"dash": {"file": "dash", "versions": 2, "db": -7.0, "spread": 0.05, "most": 2},
+	&"level_up": {"file": "level_up", "versions": 1, "db": -5.0, "spread": 0.0, "most": 2},
+	&"upgrade": {"file": "upgrade", "versions": 1, "db": -6.0, "spread": 0.03, "most": 2},
+	&"evolution": {"file": "evolution", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
+	&"boss": {"file": "boss_spawn", "versions": 1, "db": -4.5, "spread": 0.0, "most": 2},
+	&"alarm": {"file": "alarm", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
+	&"victory": {"file": "victory", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
+	&"game_over": {"file": "game_over", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
+	&"menu_focus": {"file": "menu_focus", "versions": 1, "db": -4.0, "spread": 0.04, "most": 3},
+	&"menu_confirm": {"file": "menu_confirm", "versions": 1, "db": -5.0, "spread": 0.02, "most": 3},
 }
-const MAX_PER_TYPE := {
-	&"minigun": 4,
-	&"rocket": 4,
-	&"laser": 3,
-	&"plasma": 3,
-	&"turret": 3,
-	&"drone": 3,
-	&"autocannon": 3,
-	&"railgun": 2,
-	&"mortar": 2,
-	&"nuke": 1,
-	&"mech_step": 2,
-	&"explosion": 3,
-	&"crumble": 3,
-	&"enemy_hit": 3,
-	&"player_hit": 2,
-	&"pickup": 5,
-	&"dash": 1,
-}
+## After this many milliseconds only the echo of a sound is left, and a new one may take its voice.
+const TAIL := 110
+const MUSIC_DB := -5.0
+const OPEN_HZ := 18000.0
+const MUFFLED_HZ := 650.0
 const BUS_NAMES := ["Master", "Musik", "Effekte"]
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
@@ -62,6 +62,14 @@ var music_tween: Tween
 var flame_player: AudioStreamPlayer
 var flame_until := 0.0
 var sound_cooldowns := {}
+var last_version := {}
+## 0 = quiet, 1 = the fight is on. Brings in the second layer of the combat music.
+var tension := 0.0
+var tension_shown := 0.0
+## Behind the pause or upgrade screen the music sounds as if through a wall.
+var muffled := false
+var muffle: AudioEffectLowPassFilter
+var muffle_shown := 0.0
 var listener := Vector2.ZERO
 var listener_set := false
 
@@ -73,10 +81,11 @@ func _ready() -> void:
 			var index := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(index, bus)
 			AudioServer.set_bus_send(index, "Master")
+	_set_up_mix()
 	load_settings()
 	for key in SOUNDS:
 		var options: Array[AudioStream] = []
-		for path in SOUNDS[key]:
+		for path in files(key):
 			var stream := load(path) as AudioStream
 			if stream: options.append(stream)
 		streams[key] = options
@@ -92,11 +101,36 @@ func _ready() -> void:
 		music.append(voice)
 	flame_player = AudioStreamPlayer.new()
 	flame_player.bus = "Effekte"
-	flame_player.volume_db = -17.0
+	flame_player.volume_db = SOUNDS[&"flame"].db
 	var flame_stream: AudioStreamOggVorbis = streams[&"flame"][0].duplicate()
 	flame_stream.loop = true
 	flame_player.stream = flame_stream
 	add_child(flame_player)
+
+static func files(id: StringName) -> Array[String]:
+	var out: Array[String] = []
+	var sound: Dictionary = SOUNDS[id]
+	for i in int(sound.versions):
+		out.append(SFX_ROOT + sound.file + ("_%d" % i if sound.versions > 1 else "") + ".ogg")
+	return out
+
+## Big bangs push the music down for a moment, and nothing ever clips.
+func _set_up_mix() -> void:
+	var bus := AudioServer.get_bus_index("Musik")
+	muffle = AudioEffectLowPassFilter.new()
+	muffle.cutoff_hz = OPEN_HZ
+	AudioServer.add_bus_effect(bus, muffle)
+	AudioServer.set_bus_effect_enabled(bus, 0, false)
+	var duck := AudioEffectCompressor.new()
+	duck.sidechain = &"Effekte"
+	duck.threshold = -11.0
+	duck.ratio = 3.0
+	duck.attack_us = 4000.0
+	duck.release_ms = 320.0
+	AudioServer.add_bus_effect(bus, duck)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -0.5
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), limiter)
 
 func stop_all() -> void:
 	if music_tween and music_tween.is_valid(): music_tween.kill()
@@ -158,61 +192,89 @@ func set_listener(position: Vector2) -> void:
 	listener_set = true
 
 func max_voices_for(id: StringName) -> int:
-	return int(MAX_PER_TYPE.get(id, MAX_SAME))
+	return mini(int(SOUNDS[id].most), MAX_SAME) if SOUNDS.has(id) else MAX_SAME
 
 ## `pitch` replaces the random pitch when it is greater than zero.
 func play(id: StringName, position := Vector2.INF, pitch := 0.0) -> bool:
 	if not streams.has(id) or streams[id].is_empty(): return false
-	if active_count(id) >= max_voices_for(id): return false
 	var now := Time.get_ticks_msec()
-	var cooldown := 90 if id in [&"explosion", &"enemy_hit"] else (300 if id == &"player_hit" else 0)
-	if cooldown and now < int(sound_cooldowns.get(id, 0)): return false
+	var sound: Dictionary = SOUNDS[id]
+	if sound.has("gap") and now < int(sound_cooldowns.get(id, 0)): return false
+	var voice := _free_voice(id, now)
+	if voice == null: return false
+	sound_cooldowns[id] = now + int(sound.get("gap", 0))
+	voice.stream = _next_version(id)
+	voice.set_meta("sound_id", id)
+	voice.set_meta("since", now)
+	voice.pitch_scale = pitch * randf_range(0.98, 1.02) if pitch > 0.0 else 1.0 + randf_range(-1.0, 1.0) * float(sound.spread)
+	voice.volume_db = sound.db
+	if position.is_finite() and listener_set:
+		voice.volume_db -= clampf(position.distance_to(listener) / 120.0, 0.0, 18.0)
+	voice.play()
+	return true
+
+## A silent voice, or the oldest one of the same sound once only its echo is left.
+func _free_voice(id: StringName, now: int) -> AudioStreamPlayer:
+	var idle: AudioStreamPlayer = null
+	var oldest: AudioStreamPlayer = null
+	var count := 0
 	for voice in voices:
 		if not voice.playing:
-			sound_cooldowns[id] = now + cooldown
-			voice.stream = streams[id].pick_random()
-			voice.set_meta("sound_id", id)
-			if id in [&"minigun", &"rocket", &"laser", &"plasma", &"turret", &"drone", &"mech_step", &"autocannon", &"railgun", &"mortar"]:
-				voice.pitch_scale = randf_range(0.90, 1.10)
-			elif id in [&"explosion", &"enemy_hit", &"player_hit"]:
-				voice.pitch_scale = randf_range(0.84, 0.96)
-			else:
-				voice.pitch_scale = randf_range(0.97, 1.03)
-			if pitch > 0.0: voice.pitch_scale = pitch
-			if id in [&"menu_focus", &"mech_step"]:
-				voice.volume_db = -13.5
-			elif id in [&"minigun", &"enemy_hit"]:
-				voice.volume_db = -10.5
-			elif id in [&"rocket", &"autocannon", &"railgun", &"mortar", &"explosion"]:
-				voice.volume_db = -6.5
-			elif id == &"dash":
-				voice.volume_db = -7.0
-			elif id in [&"boss", &"level_up"]:
-				voice.volume_db = -6.0
-			else:
-				voice.volume_db = -9.0
-			if position.is_finite() and listener_set:
-				voice.volume_db -= clampf(position.distance_to(listener) / 120.0, 0.0, 18.0)
-			voice.play()
-			return true
-	return false
+			if idle == null: idle = voice
+		elif voice.get_meta("sound_id", &"") == id:
+			count += 1
+			if oldest == null or voice.get_meta("since", 0) < oldest.get_meta("since", 0): oldest = voice
+	if count < max_voices_for(id) and idle: return idle
+	return oldest if oldest and now - int(oldest.get_meta("since", 0)) > TAIL else null
+
+## Never the same recording twice in a row.
+func _next_version(id: StringName) -> AudioStream:
+	var options: Array = streams[id]
+	var pick := randi() % options.size()
+	if options.size() > 1 and pick == int(last_version.get(id, -1)): pick = (pick + 1) % options.size()
+	last_version[id] = pick
+	return options[pick]
 
 func flame_active() -> void:
 	flame_until = Time.get_ticks_msec() / 1000.0 + 0.35
 	if not flame_player.playing: flame_player.play()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_mix_music(delta)
 	if flame_player and flame_player.playing and Time.get_ticks_msec() / 1000.0 > flame_until:
 		flame_player.stop()
 
+func _mix_music(delta: float) -> void:
+	if current_music != "combat": tension = 0.0
+	# In quickly, out slowly: the music should not flutter with every enemy.
+	var shown := move_toward(tension_shown, tension, delta * (0.7 if tension > tension_shown else 0.12))
+	if shown != tension_shown:
+		tension_shown = shown
+		music_streams["combat"].set_sync_stream_volume(1, linear_to_db(maxf(sqrt(shown), 0.001)))
+	var wall := move_toward(muffle_shown, 1.0 if muffled else 0.0, delta * 4.0)
+	if wall != muffle_shown:
+		muffle_shown = wall
+		muffle.cutoff_hz = OPEN_HZ * pow(MUFFLED_HZ / OPEN_HZ, wall)
+		AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Musik"), 0, wall > 0.0)
+
 # Loaded once at the start; reading a track from disk mid-fight costs a visible hitch.
-func music_stream(which: String) -> AudioStreamOggVorbis:
+func music_stream(which: String) -> AudioStream:
 	if not music_streams.has(which):
-		var path := "res://assets/third_party/music/" + which + ".ogg"
-		if not ResourceLoader.exists(path): return null
-		var stream := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
-		stream.loop = true
-		music_streams[which] = stream
+		var layers: Array[AudioStream] = []
+		for layer in ([which, which + "_hot"] if which == "combat" else [which]):
+			var path: String = MUSIC_ROOT + layer + ".ogg"
+			if not ResourceLoader.exists(path): return null
+			var stream := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+			stream.loop = true
+			layers.append(stream)
+		if layers.size() == 1:
+			music_streams[which] = layers[0]
+		else:
+			var both := AudioStreamSynchronized.new()
+			both.stream_count = layers.size()
+			for i in layers.size(): both.set_sync_stream(i, layers[i])
+			both.set_sync_stream_volume(1, -60.0)
+			music_streams[which] = both
 	return music_streams[which]
 
 func play_music(which: String) -> void:
@@ -229,6 +291,6 @@ func play_music(which: String) -> void:
 	incoming.play()
 	current_music = which
 	music_tween = create_tween().set_parallel(true)
-	music_tween.tween_property(incoming, "volume_db", -7.0, 1.0)
+	music_tween.tween_property(incoming, "volume_db", MUSIC_DB, 1.0)
 	music_tween.tween_property(old, "volume_db", -60.0, 1.0)
 	music_tween.chain().tween_callback(old.stop)

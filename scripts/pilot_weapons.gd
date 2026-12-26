@@ -48,7 +48,8 @@ static func _fire(game, id: String, level: int) -> bool:
 	var reach := ModuleStats.reach(game.state)
 	var way: Vector2 = target.pos - game.player
 	var dir := way.normalized()
-	if way.length() > (RANGE[id] if RANGE.has(id) else ModuleStats.weapon_range(id, level)) * reach + (30.0 if id == "knife" else 0.0):
+	var free: bool = game.manual_aim and id != "knife"
+	if not free and way.length() > (RANGE[id] if RANGE.has(id) else ModuleStats.weapon_range(id, level)) * reach + (30.0 if id == "knife" else 0.0):
 		return false
 	if id in PilotCatalog.GUNS:
 		game.pilot.busy = HOLD.get(id, 0.0)
@@ -56,18 +57,18 @@ static func _fire(game, id: String, level: int) -> bool:
 	match id:
 		"carbine":
 			WeaponLogic.launch(game, id, level, dir, 0.05, 760.0, {}, target)
-			game.play_sfx(&"minigun", game.player, 1.12)
+			game.play_sfx(&"rifle", game.player)
 		"smg":
 			WeaponLogic.launch(game, id, level, dir.rotated(randf_range(-0.06, 0.06)), 0.10, 700.0, {"visual": "spark", "life": 0.6}, target)
-			game.play_sfx(&"minigun", game.player, 1.45)
+			game.play_sfx(&"smg", game.player)
 		"sniper":
 			dir = game.weapons.best_line(game, dir, 900.0, 26.0)
 			WeaponLogic.launch(game, id, level, dir, 0.0, 1650.0, {"visual": "turret"}, target)
-			game.play_sfx(&"railgun", game.player, 1.35)
+			game.play_sfx(&"sniper", game.player)
 		"shotgun":
 			for shot in ModuleStats.salvo(id, level):
 				WeaponLogic.launch(game, id, level, dir.rotated(randf_range(-0.30, 0.30)), 0.0, randf_range(560.0, 760.0), {"visual": "spark", "life": 0.42, "quiet": shot > 0, "one": true}, target)
-			game.play_sfx(&"plasma", game.player, 1.25)
+			game.play_sfx(&"shotgun", game.player)
 		"launcher":
 			WeaponLogic.launch(game, id, level, dir, 0.16, 560.0, {"rocket": true}, target)
 			game.play_sfx(&"rocket", game.player)
@@ -87,8 +88,7 @@ static func _fire(game, id: String, level: int) -> bool:
 			game.play_sfx(&"autocannon", game.player, 1.1)
 		"tank_howitzer":
 			WeaponLogic.launch(game, id, level, dir, 0.0, 900.0, {"visual": "cannon"}, target)
-			game.play_sfx(&"railgun", game.player, 0.62)
-			game.play_sfx(&"autocannon", game.player, 0.6)
+			game.play_sfx(&"tank_gun", game.player)
 			game.feedback("stomp")
 		"tank_plasma":
 			var splash := ModuleStats.blast_radius(id, level) * reach
@@ -96,7 +96,7 @@ static func _fire(game, id: String, level: int) -> bool:
 			game.play_sfx(&"plasma", game.player)
 		"coax":
 			WeaponLogic.launch(game, id, level, dir.rotated(randf_range(-0.05, 0.05)), 0.06, 700.0, {}, target)
-			game.play_sfx(&"minigun", game.player, 0.95)
+			game.play_sfx(&"rifle", game.player, 0.85)
 	return true
 
 
@@ -113,7 +113,10 @@ static func _arc(game, level: int, target: Dictionary) -> void:
 	var dir: Vector2 = (target.pos - from).normalized()
 	var origin: Vector3 = game.world_3d.actor().weapon_muzzle_world("arc_pistol", game.player, dir)
 	game.world_3d.actor().trigger_weapon_fire("arc_pistol", 1.0)
-	game.play_sfx(&"laser", game.player, 1.4)
+	game.play_sfx(&"zap", game.player, 1.25)
+	if target.has("empty"):
+		game.world_3d.bolts.strike(origin, Vector3(target.pos.x / 50.0, 0.6, target.pos.y / 50.0))
+		return
 	var next := target
 	for i in ModuleStats.salvo("arc_pistol", level):
 		struck.append(next)

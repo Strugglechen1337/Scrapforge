@@ -6,6 +6,7 @@ extends Node3D
 const HAULER_SIZE := 1.05
 const MAX_MARKS := 16
 const DANGER := Color("ff2a2a")
+const AIM := Color("1f8f9c")
 const CODE := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec3 tint : source_color = vec3(1.0, 0.16, 0.16);
@@ -76,8 +77,8 @@ func circle(at: Vector2, radius: float, fill: float, tint: Color) -> void:
 
 
 ## A lane from `at` in direction `heading`.
-func lane(at: Vector2, heading: Vector2, length: float, width: float, fill: float) -> void:
-	_mark(at + heading * length * 0.5, Vector3(width / 50.0, 1.0, length / 50.0), atan2(-heading.x, -heading.y), fill, DANGER, true, length / 50.0)
+func lane(at: Vector2, heading: Vector2, length: float, width: float, fill: float, tint := DANGER) -> void:
+	_mark(at + heading * length * 0.5, Vector3(width / 50.0, 1.0, length / 50.0), atan2(-heading.x, -heading.y), fill, tint, true, length / 50.0)
 
 
 func _mark(at: Vector2, size: Vector3, yaw: float, fill: float, tint: Color, is_lane: bool, metres: float) -> void:
@@ -135,6 +136,8 @@ func update(game) -> void:
 				var heading: Vector2 = enemy.get("heading", Vector2.DOWN)
 				cargo.rotation.y = atan2(heading.x, heading.y)
 				cargo.position = Vector3(enemy.pos.x / 50.0, 1.09 * HAULER_SIZE + sin(game.elapsed * 5.0) * 0.02, enemy.pos.y / 50.0) - cargo.basis.z * 0.22
+	if game.manual_aim and game.mode == "playing" and not game.ride.riding() and not game.pilot.falling():
+		lane(game.player + game.aim_dir * 62.0, game.aim_dir, 230.0, 30.0, 0.0, AIM)
 	for i in range(used, marks.size()):
 		marks[i].visible = false
 

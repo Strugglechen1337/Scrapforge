@@ -162,7 +162,7 @@ func _mutations(game: Node) -> void:
 	game.elapsed = 179.99
 	game.next_boss = BossAttacks.GOLIATH
 	advance(game, 0.05)
-	check(game.boss_spawned and game.enemies.back().max_hp == roundi(2600 * 0.75), "Der frühe Boss ist schwächer")
+	check(game.boss_spawned and game.enemies.back().max_hp == roundi(2600 * 0.75 * Difficulty.toughness(game, true)), "Der frühe Boss ist schwächer")
 
 	setup(game, ["swift"])
 	check(is_equal_approx(RunSimulation.toughen(game, game.make_enemy(0, Vector2.ZERO)).speed, 144.0), "Hetzjagd macht Gegner schneller")
@@ -234,6 +234,8 @@ func _wreck(game: Node) -> void:
 	beat_boss(game, BossAttacks.GOLIATH)
 	game.go_endless()
 	game.player = game.ride.at + Vector2(600, 0)
+	# Long enough to be overrun, and the wreck is what counts here.
+	game.hp = 1e6
 	advance(game, WreckRide.WAIT + 0.1)
 	check(not game.ride.offered() and not game.ride.riding(), "Ein liegengelassenes Wrack verschwindet")
 

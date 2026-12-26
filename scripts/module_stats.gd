@@ -23,10 +23,15 @@ const INTERVALS := {
 	"singularity": 1.15, "turret": 0.65, "bastion": 0.42, "drone": 0.65, "hive_drone": 0.38,
 	"minigun": 0.65, "vulcan": 0.42, "swarm": 0.65, "autocannon": 0.95, "titan_cannon": 0.6,
 	"railgun": 1.9, "gauss": 1.3, "mortar": 2.1, "barrage": 1.6,
+	"tesla": 1.25, "storm": 0.95, "cryo": 0.2, "blizzard": 0.2, "mines": 1.7, "minefield": 1.9, "disc": 1.6, "buzzstorm": 1.5,
 	"carbine": 0.34, "smg": 0.15, "sniper": 1.5, "shotgun": 1.0, "arc_pistol": 0.8, "launcher": 2.4, "grenade": 3.2, "knife": 0.55,
 	"tank_twin": 0.42, "tank_howitzer": 1.9, "tank_plasma": 1.05, "coax": 0.16,
 }
 const LOADER_STEP := 0.10
+const BATTERY_STEP := 0.06
+const REPAIR_STEP := 0.35
+const BREAKER_STEP := 0.10
+const SPIKE_REACH := 14.0
 const VEST_LIFE := 14.0
 const VEST_ARMOR := 0.04
 const PLATING_HULL := 30.0
@@ -67,6 +72,20 @@ static func total_armor(state: UpgradeState, body_bonus: float) -> float:
 static func speed_bonus(state: UpgradeState) -> float:
 	return state.level("thruster") * SPEED_STEP + state.level("boots") * BOOTS_SPEED + state.level("engine") * ENGINE_SPEED
 
+## Share of damage that energy cells add to every weapon.
+static func damage_boost(state: UpgradeState) -> float:
+	return state.level("battery") * BATTERY_STEP
+
+## Extra share of damage against bosses and elites, from this run and from the laboratory.
+static func boss_bonus(state: UpgradeState, progress: ProgressState) -> float:
+	return state.level("breaker") * BREAKER_STEP + progress.level("hunter") * 0.06
+
+## Hull that comes back per second.
+static func repair_rate(game) -> float:
+	if Mutations.has(game, "rust"):
+		return 0.0
+	return game.state.level("repair") * REPAIR_STEP + game.progress.level("nanobots") * 0.12
+
 static func shield_time(level: int) -> float:
 	return 0.4 + level * 0.12
 
@@ -97,6 +116,12 @@ static func salvo(id: String, level: int) -> int:
 			return 2 if level >= 3 else 1
 		"rocket":
 			return 3 if level >= 5 else 1
+		"mines":
+			return 3 if level >= 5 else (2 if level >= 3 else 1)
+		"disc":
+			return 3 if level >= 5 else (2 if level >= 3 else 1)
+		"minefield", "buzzstorm":
+			return 6
 		"plasma", "autocannon", "mortar":
 			return 2 if level >= 5 else 1
 		"drone":
@@ -112,6 +137,17 @@ static func salvo(id: String, level: int) -> int:
 		"hive_drone", "shredder":
 			return 6
 	return 1
+
+## Lightning bolts per discharge, and how many enemies each of them reaches.
+static func bolts(id: String) -> int:
+	return 3 if id == "storm" else 1
+
+static func jumps(id: String, level: int) -> int:
+	return 6 if id == "storm" else 2 + level
+
+## Share of its speed that a cold enemy loses.
+static func slow(id: String, level: int) -> float:
+	return 0.80 if id == "blizzard" else 0.30 + level * 0.06
 
 ## Enemies a projectile passes through before it stops.
 static func pierce(id: String, level: int) -> int:
@@ -160,6 +196,10 @@ static func blast_radius(id: String, level: int) -> float:
 			return 70.0 + level * 9.0
 		"barrage":
 			return 110.0
+		"mines":
+			return 78.0 + level * 8.0
+		"minefield":
+			return 125.0
 	return 0.0
 
 static func weapon_range(id: String, level: int) -> float:
@@ -176,6 +216,14 @@ static func weapon_range(id: String, level: int) -> float:
 			return 800.0 + (level - 1) * 50.0
 		"gauss":
 			return 1200.0
+		"tesla":
+			return 300.0 + level * 18.0
+		"storm":
+			return 460.0
+		"cryo":
+			return 215.0 + (level - 1) * 18.0
+		"blizzard":
+			return 330.0
 		"arc_pistol":
 			return 300.0 + level * 20.0
 		"knife":
@@ -239,6 +287,22 @@ static func rows(id: String, level: int, definition: UpgradeDefinition, base_spe
 		"sensor":
 			out["Reichweite, Radius"] = "+%d %%" % roundi(level * REACH_STEP * 100.0)
 			out["Sammelradius"] = "+%s m" % _num(level * SENSOR_PICKUP_STEP / 50.0)
+		"battery":
+			out["Schaden"] = "+%d %%" % roundi(level * BATTERY_STEP * 100.0)
+		"repair":
+			out["Hülle"] = "+%s pro s" % _num(level * REPAIR_STEP, 2)
+		"breaker":
+			out["Gegen Bosse"] = "+%d %%" % roundi(level * BREAKER_STEP * 100.0)
+		"spikes":
+			out["Schaden/s"] = str(hit)
+		"tesla", "storm":
+			out["Schaden"] = str(hit) if bolts(id) == 1 else "%d × %d" % [bolts(id), hit]
+			out["Ziele"] = str(jumps(id, level) * bolts(id))
+			out["Reichweite"] = "%s m" % _num(weapon_range(id, level) / 50.0)
+		"cryo", "blizzard":
+			out["Schaden/s"] = str(roundi(definition.values[level - 1] * damage_scale * SpecialWeapons.COLD_SHARE / INTERVALS[id]))
+			out["Verlangsamt"] = "%d %%" % roundi(slow(id, level) * 100.0)
+			out["Reichweite"] = "%s m" % _num(weapon_range(id, level) / 50.0)
 		"flamethrower", "inferno":
 			var per_second: float = definition.values[level - 1] * damage_scale * 0.18 / INTERVALS[id]
 			out["Schaden/s"] = str(roundi(per_second))
@@ -277,5 +341,5 @@ static func evolution_for(id: String, state: UpgradeState) -> String:
 				fallback = evo_id
 	return fallback
 
-static func _num(value: float) -> String:
-	return ("%.1f" % value).replace(".", ",")
+static func _num(value: float, digits := 1) -> String:
+	return ("%.*f" % [digits, value]).replace(".", ",")

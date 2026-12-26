@@ -117,7 +117,7 @@ func run() -> void:
 			assert(fx.light_count <= fx.MAX_LIGHTS)
 			fx._process(0.01)
 		assert(max_blast_seen <= fx.MAX_BLASTS and max_blast_seen > 0)
-		assert(max_scorch_seen <= 8 and max_scorch_seen == 8)
+		assert(max_scorch_seen == CombatEffects3D.SCORCH_MARKS)
 		assert(max_labels_seen <= fx.PC_LABELS)
 		assert(count_nodes(fx) == before4)
 		# colours: normal orange, strong white-yellow

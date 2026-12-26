@@ -41,7 +41,7 @@ const LIMPS_BELOW := 0.62
 ## How hard a shot throws the mech back, and how far to the side of the weapon it twists.
 const KICK := {
 	"minigun": 5.0, "drone": 3.0, "laser": 9.0, "plasma": 13.0, "flamethrower": 2.0, "swarm": 9.0,
-	"rocket": 17.0, "turret": 11.0, "autocannon": 19.0, "railgun": 27.0, "mortar": 21.0,
+	"rocket": 17.0, "turret": 11.0, "autocannon": 19.0, "railgun": 27.0, "mortar": 21.0, "tesla": 4.0, "cryo": 1.5, "disc": 12.0,
 }
 
 ## How far a weapon swings away from its rest towards the target, and how quickly.
@@ -51,9 +51,10 @@ const GUN_SPEED := 13.0
 const GUN_KICK := {
 	"minigun": [0.05, 0.03], "laser": [0.09, 0.05], "plasma": [0.13, 0.10], "flamethrower": [0.02, 0.0], "rocket": [0.13, 0.16],
 	"swarm": [0.08, 0.10], "turret": [0.15, 0.07], "autocannon": [0.19, 0.13], "railgun": [0.24, 0.17], "mortar": [0.05, 0.0],
+	"cryo": [0.02, 0.0], "disc": [0.14, 0.08],
 }
 ## Weapons that point at the target. The mortar fires over everything, the drones fly by themselves.
-const AIMING := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "autocannon", "railgun"]
+const AIMING := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "autocannon", "railgun", "cryo", "disc"]
 
 ## What the guns point at, in the world.
 var aim_point := Vector3.INF
@@ -113,7 +114,7 @@ func _ready() -> void:
 	set_robot_layer(self)
 
 ## Weapons with a model that is enlarged so it reads from the game camera.
-const BIG_WEAPONS := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "hive_drone", "autocannon", "railgun", "mortar"]
+const BIG_WEAPONS := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "hive_drone", "autocannon", "railgun", "mortar", "cryo", "disc"]
 const PARTS := ["torso", "head", "shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r"]
 const SOCKETS := [
 	["left_arm", "forearm_l", Vector3(0, -0.03, 0.42)],

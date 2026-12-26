@@ -8,7 +8,7 @@ var shield_time := 0.0
 func damage(game: Node, amount: float) -> void:
 	if game.dash.active() or game.ride.riding() or game.pilot.untouchable():
 		return
-	amount *= 1.0 + (RunSimulation.threat(game) - 1.0) * 0.35
+	amount *= (1.0 + (RunSimulation.threat(game) - 1.0) * 0.35) * Difficulty.bite(game)
 	var level: int = game.state.level("shield")
 	if shield_time > 0.0:
 		return
@@ -17,7 +17,7 @@ func damage(game: Node, amount: float) -> void:
 		shield_time = ModuleStats.shield_time(level)
 		game.spark(game.player, game.CYAN, 14)
 		return
-	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body())))
+	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body()))) * (1.0 - game.progress.level("plates") * 0.02)
 	AudioManager.play(&"player_hit", game.player)
 
 func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF, tint := "orange") -> void:
@@ -85,6 +85,8 @@ static func in_line(game: Node, direction: Vector2, reach: float, width: float) 
 ## Of the directions the arm can reach, the one with the most enemies in a row.
 static func best_line(game: Node, direction: Vector2, reach: float, width: float) -> Vector2:
 	var best := direction
+	if game.manual_aim:
+		return best
 	var most := in_line(game, direction, reach, width).size()
 	for i in range(7):
 		var way: Vector2 = (game.enemies.pick_random().pos - game.player).normalized()
@@ -102,7 +104,7 @@ static func densest_spot(game: Node, reach: float, radius: float) -> Vector2:
 	var most := -1
 	for i in range(10):
 		var enemy: Dictionary = game.enemies.pick_random()
-		if enemy.pos.distance_to(game.player) > reach:
+		if enemy.pos.distance_to(game.player) > reach or not Aiming.allows(game, enemy.pos):
 			continue
 		var count := 0
 		for other in game.enemies:

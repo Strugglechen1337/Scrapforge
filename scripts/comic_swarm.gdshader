@@ -1,5 +1,5 @@
 shader_type spatial;
-// Instanced enemies. INSTANCE_CUSTOM: hit flash, charge, place in the walk, colour seed (+2 for elites).
+// Instanced enemies. INSTANCE_CUSTOM: hit flash (+2 while frozen), charge, place in the walk, colour seed (+2 for elites).
 render_mode specular_disabled;
 #include "res://scripts/comic.gdshaderinc"
 
@@ -103,8 +103,11 @@ void fragment() {
 	}
 	col *= comic_strokes(uv * 0.9);
 	col = comic_ao(col, ao);
-	ALBEDO = mix(col, vec3(1.0, 0.85, 0.7), inst.x * 0.75);
-	EMISSION = emit + vec3(0.75, 0.42, 0.25) * inst.x;
+	float cold = step(1.5, inst.x);
+	float struck = inst.x - 2.0 * cold;
+	col = mix(col, vec3(0.16, 0.42, 0.66) * (0.35 + dot(col, vec3(0.55))), cold * 0.85);
+	ALBEDO = mix(col, vec3(1.0, 0.85, 0.7), struck * 0.75);
+	EMISSION = emit * (1.0 - 0.6 * cold) + vec3(0.0, 0.025, 0.05) * cold + vec3(0.75, 0.42, 0.25) * struck;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 }

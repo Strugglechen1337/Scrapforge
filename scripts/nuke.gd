@@ -14,7 +14,7 @@ const CRUSH := 330.0
 ## Buildings inside fall at once, the others when the front reaches them. Beyond CRUSH they are only battered.
 const FIREBALL := 170.0
 const BATTER := 420.0
-const BOSS_SHARE := 0.25
+const BOSS_SHARE := 0.12
 ## Every destroyed elite makes the next one more likely to carry a warhead.
 const LUCK_STEP := 0.12
 ## Where it may land, seen from the mech: beside or behind it, so the cloud never hides the mech.

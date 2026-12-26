@@ -36,19 +36,6 @@ Diese Liste erfasst alle aktuell skriptgenerierten 3D-Modelle (`assets/models/mo
 | `boss_weakspot.glb` | Schwachstellen-Kerne an Flanken & Heck des Bosses | `boss_rig` Flanken & Heck (`(±0.92, 1.05, 0.05)`, `(0, 1.38, -1.02)`) | ca. 0,50 × 0,45 × 0,45 m |
 | `boss_armor_plate.glb` | Absprengbare Flankenpanzerung des Bosses | `boss_rig` links/rechts (`(±1.12, 1.05, 0.05)`) | ca. 0,36 × 0,65 × 0,85 m |
 
-## 3. Soundeffekte (`assets/audio/sfx/`)
+## 3. Soundeffekte und Musik
 
-| Dateiname | Verwendung im Spiel | Auslöser | Hinweise |
-| --- | --- | --- | --- |
-| `minigun_0.ogg` | Minigun / Vulcan Schuss (Variante 1) | `weapon_logic.gd` (`&"minigun"`) beim Feuern | Kurzer mechanischer Schuss-Impuls |
-| `minigun_1.ogg` | Minigun / Vulcan Schuss (Variante 2) | `weapon_logic.gd` (`&"minigun"`) beim Feuern | Variation gegen Wiederholungs-Ermüdung |
-| `rocket.ogg` | Raketenwerfer / Schwarm-Werfer Abschuss | `weapon_logic.gd` (`&"rocket"`) beim Abschuss | Tiefer Zisch-/Startimpuls |
-| `laser.ogg` | Laser / Prisma-Laser Schuss | `AudioManager` (`&"laser"`) beim Laser-Impuls | Präziser Energie-Impuls |
-| `flame_loop.ogg` | Flammenwerfer / Inferno Dauerfeuer | `AudioManager` (`&"flame"`) während Flammenstrahl aktiv | Nahtlos loopbar |
-| `plasma.ogg` | Plasmawerfer / Singularität Schuss | `AudioManager` (`&"plasma"`) beim Abschuss | Schwerer Plasma-Impuls |
-| `turret.ogg` | Schultergeschütz Schuss | `AudioManager` (`&"turret"`) beim Feuern | Kompakter Auto-Geschütz-Schuss |
-| `drone.ogg` | Drohnen-Schwarm Angriff | `AudioManager` (`&"drone"`) bei Drohnen-Schuss | Leichter Energie-/Summ-Impuls |
-| `mech_step_0.ogg` | Mech-Schritt (Variante 1) | `robot_3d.gd` (`&"mech_step"`) bei Schrittbewegung | Schwerer Metallschritt |
-| `mech_step_1.ogg` | Mech-Schritt (Variante 2) | `robot_3d.gd` (`&"mech_step"`) bei Schrittbewegung | Zweiter Fuß / Variation |
-| `level_up.ogg` | Aufstieg & Beutekisten-Fund | `weapon_logic.gd` (`&"level_up"`) | Klarer positiver Fanfaren-/Synth-Akzent |
-| `boss_spawn.ogg` | Boss-Ankunft | `run_simulation.gd` (`&"boss"`) beim Boss-Spawn | Tiefes Warnsignal / Horn |
+Erledigt in Phase 23: Alles unter `assets/audio/` entsteht mit `tools/audio/effects.py` und `tools/audio/music.py`.

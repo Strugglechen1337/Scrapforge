@@ -82,8 +82,8 @@ func _ready() -> void:
 	display = Node3D.new()
 	add_child(display)
 	title.text = "SCRAPFORGE  |  BAUTEILE STUFE 5"
-	var module_ids := ["minigun", "laser", "rocket", "turret", "drone", "shield", "swarm", "radar", "plasma", "flamethrower", "sensor", "thruster", "saw", "armor", "magnet", "cooldown", "autocannon", "railgun", "mortar"]
-	var module_names := ["Minigun", "Laserkanone", "Raketenwerfer", "Schulterturm", "Drohne", "Schildgenerator", "Schwarm-Werfer", "Radar", "Plasmakanone", "Flammenwerfer", "Sensor", "Schubdüsen", "Sägeblatt", "Panzerung", "Magnet", "Kühlung", "Autokanone", "Railgun", "Mörser"]
+	var module_ids := ["minigun", "laser", "rocket", "turret", "drone", "shield", "swarm", "radar", "plasma", "flamethrower", "sensor", "thruster", "saw", "armor", "magnet", "cooldown", "autocannon", "railgun", "mortar", "tesla", "cryo", "mines", "disc", "battery", "repair", "breaker", "spikes"]
+	var module_names := ["Minigun", "Laserkanone", "Raketenwerfer", "Schulterturm", "Drohne", "Schildgenerator", "Schwarm-Werfer", "Radar", "Plasmakanone", "Flammenwerfer", "Sensor", "Schubdüsen", "Sägeblatt", "Panzerung", "Magnet", "Kühlung", "Autokanone", "Railgun", "Mörser", "Blitzspule", "Kältewerfer", "Minenleger", "Sägewerfer", "Energiezelle", "Nanowerkstatt", "Panzerbrecher", "Stachelpanzer"]
 	camera.size = 8.4
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = Color("56524d")

@@ -4,7 +4,7 @@ func _initialize() -> void:
 	call_deferred("run_tests")
 
 func run_tests() -> void:
-	for model in ["gatling_body", "gatling_barrels", "missile_pod", "laser", "flamer", "tesla", "flak", "autocannon", "railgun", "siege_mortar", "shell", "scout_drone", "scout_rotor", "shield_gen", "saw_arm", "saw_blade", "thruster", "radar_base", "radar_dish", "sensor", "cooler", "magnet", "armor", "armor_plate", "hauler", "cargo", "crystal_big", "repair_kit"]:
+	for model in ["gatling_body", "gatling_barrels", "missile_pod", "laser", "flamer", "tesla", "flak", "autocannon", "railgun", "siege_mortar", "shell", "scout_drone", "scout_rotor", "shield_gen", "saw_arm", "saw_blade", "thruster", "radar_base", "radar_dish", "sensor", "cooler", "magnet", "armor", "armor_plate", "hauler", "cargo", "crystal_big", "repair_kit", "tesla_coil", "cryo", "mine", "mine_rack", "disc_launcher", "disc", "battery", "repair_unit", "breaker", "spikes"]:
 		assert(ComicLook.mesh(model) != null, "Missing weapon " + model)
 	var robot := Robot3D.new()
 	root.add_child(robot)
@@ -32,7 +32,7 @@ func run_tests() -> void:
 	for module in robot.parts.get_children(): swarm_sockets.append(module.get_meta("socket"))
 	assert("left_shoulder" in swarm_sockets and "right_shoulder" in swarm_sockets)
 	# All modules build without primitive MeshInstance3D nodes at level 5.
-	var all_ids := ["minigun", "laser", "rocket", "turret", "drone", "shield", "swarm", "flamethrower", "plasma", "thruster", "armor", "magnet", "cooldown", "radar", "sensor", "saw", "autocannon", "railgun", "mortar", "titan_cannon", "gauss", "barrage"]
+	var all_ids := ["minigun", "laser", "rocket", "turret", "drone", "shield", "swarm", "flamethrower", "plasma", "thruster", "armor", "magnet", "cooldown", "radar", "sensor", "saw", "autocannon", "railgun", "mortar", "titan_cannon", "gauss", "barrage", "tesla", "cryo", "mines", "disc", "battery", "repair", "breaker", "spikes", "storm", "blizzard", "minefield", "buzzstorm"]
 	var mod_script := load("res://scripts/module_visual_3d.gd")
 	for id in all_ids:
 		var m: Node3D = mod_script.new()
