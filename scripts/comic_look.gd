@@ -1,0 +1,83 @@
+class_name ComicLook
+extends RefCounted
+## Materials and models of the comic style. The models come from tools/blender/concept.
+
+const DIR := "res://assets/comic/"
+const OLIVE := Color("7d7f58")
+
+static var _meshes := {}
+static var _grunge: Texture2D
+static var _shaders := {}
+
+
+static func shader_material(shader: String, params := {}) -> ShaderMaterial:
+	if _grunge == null:
+		_grunge = load(DIR + "grunge.png")
+	if not _shaders.has(shader):
+		_shaders[shader] = load("res://scripts/" + shader + ".gdshader")
+	var mat := ShaderMaterial.new()
+	mat.shader = _shaders[shader]
+	if shader != "ink_outline":
+		mat.set_shader_parameter("grunge", _grunge)
+	for key: String in params:
+		mat.set_shader_parameter(key, params[key])
+	return mat
+
+
+static func scene(model: String) -> Node3D:
+	return (load(DIR + model + ".glb") as PackedScene).instantiate() as Node3D
+
+
+## Mesh of a model that consists of a single part.
+static func mesh(model: String) -> Mesh:
+	if not _meshes.has(model):
+		var root := scene(model)
+		var found := root.find_children("*", "MeshInstance3D", true, false)
+		_meshes[model] = (found[0] as MeshInstance3D).mesh
+		root.free()
+	return _meshes[model]
+
+
+## Paint job of the player's mech and weapons for a skin.
+static func apply_skin(mat: ShaderMaterial, skin: Resource) -> void:
+	var armour: Color = skin.armor_color if skin else OLIVE
+	mat.set_shader_parameter("paint", armour)
+	mat.set_shader_parameter("camo", armour.darkened(0.34).lerp(Color("4a5236"), 0.25))
+	mat.set_shader_parameter("camo_light", armour.lerp(Color("a89a72"), 0.55))
+	mat.set_shader_parameter("camo_amount", 1.0 if skin == null or skin.camouflage else 0.0)
+	mat.set_shader_parameter("accent", skin.accent_color if skin else Color("c56a24"))
+
+
+## Materials for weapon modules: "comic" for models with vertex data, the rest for the older
+## ones, keyed by the material names in those files.
+static func gear(skin: Resource, evolved := false) -> Dictionary:
+	var set := {}
+	var classes := {
+		"comic": [-1, Color.WHITE], "mat_metal": [0, Color.WHITE], "mat_dark": [1, Color("4a4844")], "mat_accent": [4, Color.WHITE],
+		"mat_glow": [3, Color("ff7a26")], "mat_cyan": [3, Color("3fe8ee")], "mat_red": [3, Color("ff2a1c")], "steel": [1, Color("8d8a83")],
+	}
+	for key: String in classes:
+		var mat := shader_material("comic", {"detail": 1.6, "rust": 0.2, "fixed_class": float(classes[key][0]), "fixed_base": classes[key][1]})
+		apply_skin(mat, skin)
+		if evolved:
+			mat.set_shader_parameter("accent", Color("8d3fd0"))
+			mat.set_shader_parameter("glow_tint", Color("c65cff"))
+			if key == "mat_glow":
+				mat.set_shader_parameter("fixed_base", Color.WHITE)
+		set[key] = mat
+	return set
+
+
+## Full-screen quad that draws the ink lines behind all transparent effects.
+static func outline() -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	var node := MeshInstance3D.new()
+	node.name = "InkOutline"
+	node.mesh = quad
+	node.extra_cull_margin = 16384.0
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := shader_material("ink_outline")
+	mat.render_priority = -120
+	node.material_override = mat
+	return node

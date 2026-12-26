@@ -99,7 +99,7 @@ func _ready() -> void:
 		display.add_child(module)
 		module.position = Vector3((i % 8 - 3.5) * 1.48, 2.2 - int(i / 8) * 2.3, 0)
 		module.rotation_degrees.y = 155
-		module.build(module_ids[i], 5, metal, dark, glow)
+		module.build(module_ids[i], 5, ComicLook.gear(null))
 		var label := Label.new()
 		label.text = module_names[i]
 		label.size = Vector2(125, 30)

@@ -14,10 +14,10 @@ func run_tests() -> void:
 	assert(not "base_parts" in robot)
 	var gun := robot.parts.get_child(0)
 	assert(gun.get_node_or_null("asset_minigun") != null)
-	var first := robot.parts.get_child(0).get_child_count()
+	var first: float = gun.primary_part.scale.x
 	robot.state.upgrade("minigun")
 	robot.refresh()
-	assert(robot.parts.get_child(0).get_child_count() > first)
+	assert(robot.parts.get_child(0).primary_part.scale.x > first)
 	assert(robot.sockets.size() == 8)
 	assert(robot.sockets["right_arm"].get_parent() == robot.chassis["forearm_r"])
 	assert(robot.animation.has_animation("Walk"))

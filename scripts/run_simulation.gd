@@ -7,6 +7,8 @@ const TIME_LIMIT := 600.0
 ## for elites and the boss, so nothing invisible can ever deal damage.
 const MAX_WAVE_ENEMIES := 560
 const BOSS_SWARM := 0.5
+## A boss flattens houses within this distance.
+const BOSS_REACH := 60.0
 
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
@@ -111,6 +113,7 @@ static func update_enemies(game, delta: float) -> void:
 	var saw_hit_r: float = 30.0 if is_shredder else 23.0
 	var saw_dps: float = game.definitions[saw_id].values[maxi(0, game.state.level(saw_id) - 1)] * game.progress.damage_multiplier()
 	var saw_crit := 1.0 + ModuleStats.crit_chance(game.state) * (ModuleStats.CRIT_DAMAGE - 1.0)
+	var city: bool = game.city.active()
 	game.swarm_physics.separate(game.enemies, game.player, delta)
 	for enemy in game.enemies:
 		var walk: float = SwarmPhysics.step(enemy, delta)
@@ -119,6 +122,18 @@ static func update_enemies(game, delta: float) -> void:
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
+		if city:
+			if enemy.kind in [3, 5]:
+				if enemy.get("intro", 0.0) <= 0.0:
+					game.city.trample(game, enemy.pos, BOSS_REACH)
+			elif enemy.get("phase", "") == "charge":
+				game.city.trample(game, enemy.pos, CityBlocks.MECH_REACH)
+			elif enemy.kind != 4:
+				# The hauler runs away, so it looks for the way round in the other direction.
+				var way: Vector2 = goal
+				if enemy.kind == EnemyTraits.HAULER:
+					way = enemy.pos + enemy.get("heading", enemy.pos - game.player).normalized() * 400.0
+				game.city.steer(enemy, way, delta)
 		if EnemyTraits.step(game, enemy, diff, walk, delta):
 			pass
 		elif enemy.has("slot"):
@@ -223,6 +238,6 @@ static func update_boss_bar_and_end(game) -> void:
 		if not bosses.is_empty():
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
-			game.boss_label.text = "BELAGERUNGS-KOLOSS" if bosses[0].kind == 5 else "SPINNEN-MECH"
+			game.boss_label.text = "TITAN-GOLIATH" if bosses[0].kind == 5 else "APOCALYPSE"
 	if game.hp <= 0 or game.won or game.elapsed >= TIME_LIMIT:
 		game.show_end(game.won)

@@ -7,12 +7,12 @@ die Aufgabe hebt eine Regel ausdrücklich auf.
 
 ## 1. Leitsatz
 
-**Ein schwerer Kampfmech wühlt sich nachts durch eine verlassene
-Schrott-Industriehalle, während Maschinenschwärme aus dem Dunkel kommen.**
+**Ein schwerer Kampfmech stampft durch eine zerbombte Stadt, reißt die letzten
+Häuser ein und kämpft gegen Schwärme aus rostigen Maschinen.**
 
-Alles ist aus Metall, benutzt, schwer und dreckig. Licht kommt von wenigen
-Quellen: kaltes Hallenlicht von oben, warmes Feuer und Mündungsblitze, dazu
-gezielte Neonakzente. Nichts ist sauber, bunt oder verspielt.
+Das Bild wirkt wie eine gezeichnete Graphic Novel: dunkle Tuschekonturen, harte
+Licht- und Schattenflächen, abgeplatzte Farbe, viel Rost. Die Welt ist braun,
+staubig und kaputt. Farbe kommt von Feuer, Kristallen und Warnzonen.
 
 Stimmungsreferenz für Kamera, Lesbarkeit und Effektdichte: Top-down-Mech-Action
 wie *The Riftbreaker*. Referenz heißt Zielniveau und Stimmung, nicht Kopie:
@@ -25,8 +25,8 @@ keine Assets, Logos, Figuren oder Layouts aus anderen Spielen übernehmen.
 2. **Keine Primitive.** Kein sichtbares Objekt besteht aus nackten Würfeln,
    Zylindern, Kugeln oder flachen Scheiben. Ausnahme: Partikel und kurzlebige
    Effekte.
-3. **Ein Stil.** Realistisches PBR. Keine Low-Poly-, Cartoon-, Pixel- oder
-   Chiptune-Elemente.
+3. **Ein Stil.** Gezeichneter Comic-Look auf 3D-Modellen. Kein Fotorealismus,
+   keine niedlichen Formen, keine Pixel- oder Chiptune-Elemente.
 
 ## 3. Farben
 
@@ -40,26 +40,31 @@ etwas anderes verwendet.
 | Gegner / Gefahr | Rot | `ff2a2a` | Gegneraugen, Gegnerprojektile, Warnzonen, Boss-Leiste |
 | Selten / Evolution | Violett | `c65cff` | Nur Evolutionen und seltene Aufstiege |
 | Heilung | Grün | `5dff8a` | Nur Reparatur |
-| Umgebung | Stahlgrau, Rost, Ölschwarz | `4f647d`, `7a4a2e`, `0b111a` | Boden, Wände, Props |
+| Umgebung | Sand, Beton, Ziegel, Rost | `a68a63`, `8d8377`, `8a4a2e`, `5a2c18` | Boden, Häuser, Schutt |
 
 Regeln:
 
 - Die Umgebung ist entsättigt. Gesättigte Farbe gibt es nur als Licht oder
   Emission, nie als großflächiger Lack auf Props.
-- Gegner haben nie Orange oder Cyan, der Spieler nie Rot.
+- Der Mech trägt Oliv-Tarnung mit oranger Zierfläche und orangem Visier. Skins
+  tauschen den Lack.
+- Gegner sind schmutzig grau, braun oder rostig mit roten Flächen. Der Spieler hat
+  nie Rot, außer als Skin.
 - Maximal etwa 10 % der Bildfläche sind gesättigt.
 - UI-Farben stehen in `scripts/ui/ui_theme.gd` (`ORANGE`, `CYAN`) und werden
   von dort verwendet, nicht neu definiert.
 
 ## 4. Licht und Rendering (PC, Forward+)
 
-- Himmel/HDRI als Ambient- und Reflexionsquelle. Metall muss immer etwas zu
-  spiegeln haben.
-- Lichtaufbau: kühles Hauptlicht mit Schatten von oben, warmes Gegenlicht ohne
-  Schatten für die Silhouetten, lokale Lichter an Props und Effekten.
-- SSAO, SSIL, Glow und leichter volumetrischer Nebel sind auf "Hoch" aktiv.
-- Glow kommt nur von emissiven Flächen und Effekten. Kein Schleier über dem
-  ganzen Bild.
+- Warmes, tiefes Sonnenlicht mit harten Schatten, dazu kühles, schwaches
+  Umgebungslicht. Die Halle und der Verladehof behalten ihr dunkles Licht.
+- Licht fällt in zwei Stufen (`comic_diffuse` in `scripts/comic.gdshaderinc`),
+  nie als weicher Verlauf.
+- Konturen zeichnet `scripts/ink_outline.gdshader` für das ganze Bild aus der
+  Tiefe. Kein Modell bringt eigene Konturen mit. Transparente Effekte liegen
+  darüber.
+- Glow kommt nur von leuchtenden Flächen und Effekten. SSAO und volumetrischer
+  Nebel laufen nur im Hangar.
 - Tonemapping filmisch (ACES oder AgX). Schwarz bleibt Schwarz, aber der Boden
   ist nie reines Schwarz: Bodendetails sind überall erkennbar.
 - Jede Lichtquelle hat eine sichtbare Ursache (Lampe, Feuer, Reaktor, Schuss).
@@ -68,12 +73,13 @@ Regeln:
 
 ## 5. Materialien
 
-- Ausschließlich PBR mit Farb-, Normal- und Rauheits-/Metallkarte.
-- Unbeleuchtete (unshaded) Materialien nur für Effekte und UI.
+- Modelle tragen keine Texturen. Farbe, Umgebungsverdeckung und Oberflächenart
+  stehen in den Vertexdaten (`tools/blender/concept/kit.py`), Rost, Kratzer,
+  Tarnmuster und Pinselstriche rechnet der Shader. Einzige Textur ist
+  `assets/comic/grunge.png`.
+- Materialien kommen aus `scripts/comic_look.gd`, nicht aus einzelnen Szenen.
 - Abnutzung ist Pflicht: Kratzer an Kanten, Ruß an Mündungen und Düsen, Rost
   in Vertiefungen, Öl am Boden. Kein Objekt sieht fabrikneu aus.
-- Rauheit variiert innerhalb eines Objekts. Einheitlich glänzend oder
-  einheitlich matt wirkt künstlich.
 - Emissive Flächen sind klein und haben eine Funktion (Auge, Anzeige, Düse,
   Lauf).
 - Skins sind Lack: Sie färben nur lackierte Panzerflächen. Blankes Metall,
@@ -83,17 +89,18 @@ Regeln:
 
 Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 
-| Typ | Dreiecke | Texturen |
-|---|---|---|
-| Spieler-Mech (gesamt, ohne Module) | bis 80.000 | 2K |
-| Waffen- und Zusatzmodul | bis 15.000 | 1K |
-| Schwarmgegner (instanziert) | bis 5.000 | 512–1K |
-| Elite- / Fernkampfgegner | bis 15.000 | 1K |
-| Boss | bis 60.000 | 2K |
-| Prop | bis 10.000 | 1K |
-| Boden / große Flächen | – | 2K, kachelbar, mit Variation |
+| Typ | Dreiecke |
+|---|---|
+| Spieler-Mech (gesamt, ohne Module) | bis 10.000 |
+| Waffen- und Zusatzmodul | bis 4.000 |
+| Schwarmgegner (instanziert) | bis 3.600 |
+| Boss | bis 12.000 |
+| Haus | bis 3.500 |
 
-- Maßstab: 1 Einheit = 1 Meter. Der Spieler-Mech ist rund 4–5 m hoch.
+- Maßstab: 1 Einheit = 1 Meter. Der Spieler-Mech ist rund 2,5 m hoch, Bosse etwa
+  doppelt so hoch.
+- Formensprache: kantige, abgeschrägte Panzerplatten mit Fugen und Nieten,
+  sichtbare Gelenke, Kabel, Antennen, Auspuffrohre.
 - Silhouette zuerst: Jeder Gegnertyp ist aus der Kameraperspektive
   (`scripts/world_3d.gd`, FOV 40, schräg von oben) allein an der Form
   erkennbar. Größe allein reicht nicht als Unterschied.
@@ -106,12 +113,15 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 
 ## 7. Umgebung
 
-- Boden: Industrieboden mit Platten, Rosten, Markierungen, Ölflecken, Pfützen
-  und Brandspuren. Keine sichtbar wiederholte Kachel im Bildausschnitt.
-- Props: Schrott, Container, Fässer, Wracks, Kräne, Rohre. Entsättigt, rostig,
-  mit Warnstreifen als einziger Farbe. Keine leuchtend orangen oder gelben
-  Großflächen.
-- Arena-Grenzen sind Teil der Welt (Wände, Zäune, Schrottberge), keine
+- Ruinenstadt (Standard): rissige Straßen und Gehwege, Krater, Schutt, Autowracks,
+  Rohre und Masten. Am Rand stehen tote Hochhäuser im Staub, zur Kamera hin nur
+  niedriger Schutt.
+- Häuser sind zerstörbar. Der Mech, stürmende Rammer und Bosse reißen sie ein, der
+  Schwarm läuft außen herum. Schutt bleibt liegen und versperrt nichts.
+- Häuser sind oben offen und höchstens so hoch, dass sie Gegner nicht lange
+  verdecken.
+- Halle und Verladehof: Platten, Roste, Ölflecken, Container, Wände.
+- Arena-Grenzen sind Teil der Welt (Schuttwälle, Wände, Zäune), keine
   leuchtenden Linien.
 - Tiefe durch Nebel und abgedunkelten Hintergrund, nie durch harte Schwärze.
 
@@ -120,6 +130,8 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 - Waffen haben Wucht: Mündungsblitz mit kurzem Licht, Leuchtspur, Einschlag
   mit Funken, Rauch. Projektile sind gestreckte Leuchtspuren oder Modelle,
   keine Kugeln.
+- Raketen sind Modelle und ziehen weiße, gezeichnete Rauchfahnen
+  (`scripts/comic_puff.gdshader`). Einstürze machen braunen Staub.
 - Treffer: kurzer heller Flash am Gegner plus Funken. Tod: Explosion, Trümmer,
   Brandfleck auf dem Boden.
 - Gegnerprojektile und Gefahrenzonen sind rot und heller als alles andere im
@@ -165,7 +177,7 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 - [ ] Keine sichtbaren Primitive, kein Stilbruch?
 - [ ] Farben nach Rollentabelle, Umgebung entsättigt?
 - [ ] Spieler und Gegner in der Draufsicht sofort unterscheidbar?
-- [ ] PBR-Material mit Abnutzung, Emission nur mit Funktion?
+- [ ] Material aus `ComicLook` mit Abnutzung, Leuchten nur mit Funktion?
 - [ ] Lizenz erlaubt und in `CREDITS.md` eingetragen?
 - [ ] Tests grün, FPS-Report vorher/nachher verglichen?
 - [ ] Vorher/Nachher-Screenshot aus der Spielkamera erstellt?

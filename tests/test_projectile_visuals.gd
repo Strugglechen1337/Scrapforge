@@ -13,7 +13,7 @@ func run() -> void:
 		assert(world.plasma_orb_mesh is SphereMesh)
 		assert(world.bullet_core_mesh is BoxMesh)
 	else:
-		for mesh in [world.enemy_orb_mesh, world.enemy_halo_mesh, world.bullet_core_mesh, world.bullet_tail_mesh, world.rocket_body_mesh, world.rocket_nose_mesh, world.plasma_orb_mesh]:
+		for mesh in [world.enemy_orb_mesh, world.enemy_halo_mesh, world.bullet_core_mesh, world.bullet_tail_mesh, world.plasma_orb_mesh]:
 			assert(mesh is ArrayMesh)
 		assert(world.tracer.emission == Color("ff7a1a"))
 		assert(world.plasma_glow.emission == Color("ff7a1a"))

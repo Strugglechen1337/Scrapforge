@@ -221,6 +221,35 @@ def synth_level_up() -> list[float]:
     return out
 
 
+def synth_crumble(seed: int) -> list[float]:
+    """A house comes down: one deep crack, then a shower of masonry."""
+    rng = random.Random(seed)
+    dur = 1.5
+    n = int(SAMPLE_RATE * dur)
+    out = [0.0] * n
+    low = mid = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        noise = rng.uniform(-1.0, 1.0)
+        low += (noise - low) * 0.018
+        mid += (noise - mid) * 0.11
+        rumble = low * 5.5 * min(1.0, t / 0.03) * math.exp(-t * 2.4)
+        grit = mid * 0.8 * min(1.0, t / 0.08) * math.exp(-t * 3.4)
+        crack = math.sin(2.0 * math.pi * (52.0 + 60.0 * math.exp(-t * 30.0)) * t) * math.exp(-t * 11.0)
+        out[i] = rumble + grit + crack
+    for _ in range(26):
+        at = 0.06 + rng.random() ** 1.4 * 1.05
+        hz, amp = rng.uniform(90.0, 420.0), rng.uniform(0.12, 0.5) * math.exp(-at * 1.2)
+        start, prev = int(at * SAMPLE_RATE), 0.0
+        for k in range(int(0.07 * SAMPLE_RATE)):
+            if start + k >= n:
+                break
+            t = k / SAMPLE_RATE
+            prev += (rng.uniform(-1.0, 1.0) - prev) * 0.35
+            out[start + k] += (math.sin(2.0 * math.pi * hz * t) * 0.6 + prev) * amp * math.exp(-t * 60.0)
+    return [math.tanh(s * 1.3) for s in out]
+
+
 def main() -> None:
     write_ogg("minigun_0", synth_minigun(101, 108.0))
     write_ogg("minigun_1", synth_minigun(102, 102.0))
@@ -234,7 +263,9 @@ def main() -> None:
     write_ogg("mech_step_1", synth_mech_step(702, 42.0))
     write_ogg("boss_spawn", synth_boss_spawn())
     write_ogg("level_up", synth_level_up())
-    print("Generated 12 SFX OGG files in", OUT_DIR)
+    write_ogg("crumble_0", synth_crumble(801))
+    write_ogg("crumble_1", synth_crumble(802))
+    print("Generated 14 SFX OGG files in", OUT_DIR)
 
 
 if __name__ == "__main__":

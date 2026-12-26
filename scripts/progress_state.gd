@@ -44,7 +44,7 @@ const UPGRADES := {
 var scrap: int = 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
-var selected_arena: String = "foundry"
+var selected_arena: String = "ruins"
 var stats: Dictionary = {
 	"total_kills": 0,
 	"runs_completed": 0,
@@ -155,6 +155,7 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "scrap", scrap)
 	cfg.set_value("progress", "chassis", selected_chassis)
 	cfg.set_value("progress", "arena", selected_arena)
+	cfg.set_value("progress", "city_known", true)
 	cfg.set_value("progress", "unlocked", unlocked_goals)
 	for k: String in stats:
 		cfg.set_value("stats", k, int(stats[k]))
@@ -170,8 +171,11 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0)))
 	var loaded_chassis := str(cfg.get_value("progress", "chassis", "colossus"))
 	selected_chassis = loaded_chassis if (loaded_chassis in ChassisCatalog.CHASSIS_IDS and ChassisCatalog.has_unique_model(loaded_chassis)) else "colossus"
-	var loaded_arena := str(cfg.get_value("progress", "arena", "foundry"))
-	selected_arena = loaded_arena if (loaded_arena in ArenaCatalog.ARENA_IDS and ArenaCatalog.has_unique_scene(loaded_arena)) else "foundry"
+	var loaded_arena := str(cfg.get_value("progress", "arena", "ruins"))
+	# Saves from before the ruined city start there once; after that the choice counts.
+	if not cfg.has_section_key("progress", "city_known"):
+		loaded_arena = "ruins"
+	selected_arena = loaded_arena if (loaded_arena in ArenaCatalog.ARENA_IDS and ArenaCatalog.has_unique_scene(loaded_arena)) else "ruins"
 	var loaded_unlocks = cfg.get_value("progress", "unlocked", [])
 	unlocked_goals.clear()
 	if loaded_unlocks is Array:
