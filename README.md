@@ -39,7 +39,7 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 | ☢️ **Atomrakete** | Elitegegner tragen ab und zu einen Sprengkopf. Einsammeln, zurücklehnen. |
 | 🛡️ **3 Panzer** | Auf der Karte verteilt: Einsteigen und selbst fahren. |
 | 🎯 **6 Zwischenaufträge** | Transporter jagen, Soldaten befreien, Türme und Stützpunkte erobern. |
-| 👹 **5 Bosse, 3 Karten** | Ruinenstadt, Schrott-Halle und Verladehof, jede mit eigenem Aufbau und eigenen Bossen. |
+| 👹 **5 Bosse, 3 Karten** | Ruinenstadt, Schrott-Halle und Verladehof, jede mit eigenem Aufbau und eigener Boss-Auswahl. |
 | 🔧 **Hangar** | Schrott bleibt dir auch nach einer Niederlage. Damit werden Mech, Pilot und Basis dauerhaft stärker. |
 
 ## Bilder
