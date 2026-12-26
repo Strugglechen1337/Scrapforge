@@ -2,7 +2,9 @@ class_name RunSimulation
 extends RefCounted
 
 ## A run ends after this many seconds. Only a boss kill counts as victory.
-const TIME_LIMIT := 600.0
+## A run only ends with the pilot dead or the boss beaten. Whoever takes longer than this meets
+## an ever tougher swarm.
+const PATIENCE := 600.0
 const BOSS_AT := 300.0
 ## Endless: seconds between the death of a boss and the next one.
 const ENDLESS_GAP := 90.0
@@ -54,9 +56,8 @@ static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictiona
 
 ## How much tougher the swarm is than before the first boss. Rises without end once the player fights on.
 static func threat(game) -> float:
-	if not game.endless:
-		return 1.0
-	return 1.0 + 0.45 * pow((game.elapsed - game.endless_from) / 60.0, 1.25)
+	var over: float = game.elapsed - (game.endless_from if game.endless else PATIENCE)
+	return 1.0 + 0.45 * pow(maxf(0.0, over) / 60.0, 1.25)
 
 
 ## Applies the endless curve and the mutations of the run to a new enemy.
@@ -162,6 +163,10 @@ static func update_enemies(game, delta: float) -> void:
 	var city: bool = game.city.active()
 	game.swarm_physics.separate(game.enemies, game.player, delta)
 	var touching := 0
+	# A pilot is smaller than a mech, a tank larger.
+	var bulk: float = game.pilot.bulk()
+	var body_range := BODY_RANGE * bulk
+	var flying: bool = game.pilot.leap > 0.0
 	for enemy in game.enemies:
 		var walk: float = SwarmPhysics.step(enemy, delta)
 		var diff: Vector2 = game.player - enemy.pos
@@ -169,6 +174,8 @@ static func update_enemies(game, delta: float) -> void:
 		var goal: Vector2 = game.player + enemy.get("slot", Vector2.ZERO)
 		var to_goal: Vector2 = goal - enemy.pos
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
+		if stop_dist < 60.0:
+			stop_dist *= bulk
 		if city:
 			if enemy.kind in CameraFeedback.BOSS_KINDS:
 				if enemy.get("intro", 0.0) <= 0.0:
@@ -192,8 +199,8 @@ static func update_enemies(game, delta: float) -> void:
 		elif diff.length() > stop_dist:
 			enemy.pos += diff.normalized() * enemy.speed * walk * delta
 		var gap: float = enemy.pos.distance_to(game.player)
-		if gap < BODY_RANGE and gap > 0.1 and enemy.kind not in CameraFeedback.BOSS_KINDS and enemy.get("phase", "") != "charge":
-			enemy.pos += (enemy.pos - game.player) / gap * (BODY_RANGE - gap) * minf(12.0 * delta, 1.0)
+		if gap < body_range and gap > 0.1 and not flying and enemy.kind not in CameraFeedback.BOSS_KINDS and enemy.get("phase", "") != "charge":
+			enemy.pos += (enemy.pos - game.player) / gap * (body_range - gap) * minf(12.0 * delta, 1.0)
 		if enemy.kind == 2:
 			enemy.attack = enemy.get("attack", 2.0) - delta
 			if enemy.attack <= 0:
@@ -210,7 +217,7 @@ static func update_enemies(game, delta: float) -> void:
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
-		if diff.length() < TOUCH_RANGE and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
+		if diff.length() < TOUCH_RANGE * bulk and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			touching += 1
 	if touching > 0:
 		game.weapons.damage(game, delta * TOUCH_DPS * crowd(touching))
@@ -267,5 +274,9 @@ static func update_boss_bar_and_end(game) -> void:
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
 			game.boss_label.text = BossAttacks.NAMES[bosses[0].kind]
-	if game.hp <= 0 or game.won or (game.elapsed >= TIME_LIMIT and not game.endless):
-		game.show_end(game.won)
+	if game.hp <= 0 and not game.won and not game.pilot.falling():
+		# Not over yet: somebody still sits in there.
+		game.pilot.fall(game)
+		return
+	if game.won:
+		game.show_end(true)

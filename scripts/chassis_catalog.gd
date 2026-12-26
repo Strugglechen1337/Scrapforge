@@ -77,11 +77,47 @@ const CHASSIS := {
 			"head": Vector3(-0.12, 0.90, -0.02), "back": Vector3(-0.16, 0.62, -0.50), "core": Vector3(0, 0.27, 0.38),
 		},
 	},
+	# The rest is never for sale in the hangar: the pilot on foot, and what stands around on the map.
+	"pilot": {
+		"title": "PILOT", "role": "ZU FUSS", "desc": "", "start_weapon": "carbine", "gear": {},
+		"base_hp": 70.0, "base_speed": 222.0, "armor_bonus": 0.0, "dash": 1.5,
+	},
+	"tank_recon": {
+		"title": "SPÄHPANZER", "role": "SCHNELL", "desc": "Flinker Kettenpanzer mit Zwillingskanone.", "start_weapon": "tank_twin", "gear": {},
+		"base_hp": 150.0, "base_speed": 238.0, "armor_bonus": 0.10, "turn": 3.0, "track": 1.12, "ram": 240.0,
+	},
+	"tank_siege": {
+		"title": "BELAGERUNGSPANZER", "role": "SCHWER", "desc": "Dicke Panzerung, Räumschild und Haubitze.", "start_weapon": "tank_howitzer", "gear": {},
+		"base_hp": 250.0, "base_speed": 170.0, "armor_bonus": 0.28, "turn": 2.0, "track": 1.32, "ram": 420.0,
+	},
+	"tank_hover": {
+		"title": "SCHWEBEPANZER", "role": "WENDIG", "desc": "Gleitet über alles hinweg und feuert Plasma.", "start_weapon": "tank_plasma", "gear": {},
+		"base_hp": 160.0, "base_speed": 250.0, "armor_bonus": 0.08, "turn": 3.6, "hover": true, "ram": 160.0,
+	},
+	"salvaged": {
+		"title": "GEBORGENER MECH", "role": "ZUSAMMENGEFLICKT", "desc": "Läuft noch. Gatling und Raketenwerfer sind schon montiert.", "start_weapon": "minigun", "gear": {},
+		"base_hp": 95.0, "base_speed": 188.0, "armor_bonus": 0.0, "skin": "standard",
+	},
+	"prototype": {
+		"title": "PROTOTYP X-01", "role": "LEGENDÄR", "desc": "Energieklingen, Gatling und Raketen aus eigener Hand.", "start_weapon": "minigun", "gear": {},
+		"base_hp": 240.0, "base_speed": 238.0, "armor_bonus": 0.20, "dash": 1.6, "fire": 1.25, "damage": 1.25, "size": 1.05, "skin": "prototype",
+		"sockets": {"left_shoulder": Vector3(0.16, 0.44, -0.10), "right_shoulder": Vector3(-0.16, 0.44, -0.10)},
+	},
+	"titan": {
+		"title": "TITAN OMEGA", "role": "LEGENDÄR", "desc": "Schulter-Railgun, Raketenwand und Siegesschild.", "start_weapon": "minigun", "gear": {},
+		"base_hp": 360.0, "base_speed": 178.0, "armor_bonus": 0.35, "damage": 1.4, "size": 1.14, "skin": "titan",
+		"sockets": {"left_shoulder": Vector3(0.18, 0.46, -0.06), "right_shoulder": Vector3(-0.18, 0.46, -0.06), "back": Vector3(0, 0.56, -0.56)},
+	},
 }
 
 
 static func get_def(id: String) -> Dictionary:
 	return CHASSIS.get(id, CHASSIS["colossus"])
+
+
+## Whether this is a mech, with legs and sockets.
+static func is_mech(id: String) -> bool:
+	return id in CHASSIS_IDS or get_def(id).has("skin")
 
 
 static func start_weapon(id: String) -> String:

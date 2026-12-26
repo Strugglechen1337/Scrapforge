@@ -1,3 +1,15 @@
+# Skulptierte Modelle (Mechs, Piloten, Panzer, Handwaffen)
+
+`assets/sculpt/` entsteht mit `tools/blender/sculpt/` aus Distanzfeldern (numpy und openvdb),
+wird vereinfacht und mit gebackenen Texturen ausgegeben:
+`_a` Farbe, `_n` Normalen, `_m` Material, `_z` Lackzonen (nur Mechs).
+
+```powershell
+& 'D:/DevCache/blender/blender-5.2.3-windows-x64/blender.exe' -b --factory-startup -P tools/blender/sculpt/build_people.py -- m standard
+```
+
+Ein Modell dauert drei bis vier Minuten.
+
 # Comic-Modelle (Mechs, Waffen, Gegner, Bosse, Stadt, Hangar)
 
 Alle Modelle unter `assets/comic/` entstehen aus Code, ohne Fremdassets:

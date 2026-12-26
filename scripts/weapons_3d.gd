@@ -6,7 +6,7 @@ var shield_cooldown := 0.0
 var shield_time := 0.0
 
 func damage(game: Node, amount: float) -> void:
-	if game.dash.active() or game.ride.riding():
+	if game.dash.active() or game.ride.riding() or game.pilot.untouchable():
 		return
 	amount *= 1.0 + (RunSimulation.threat(game) - 1.0) * 0.35
 	var level: int = game.state.level("shield")
@@ -17,7 +17,7 @@ func damage(game: Node, amount: float) -> void:
 		shield_time = ModuleStats.shield_time(level)
 		game.spark(game.player, game.CYAN, 14)
 		return
-	game.hp -= amount * (1.0 - ModuleStats.armor(game.state.level("armor"), ChassisCatalog.armor_bonus(game.progress.selected_chassis)))
+	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body())))
 	AudioManager.play(&"player_hit", game.player)
 
 func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF, tint := "orange") -> void:

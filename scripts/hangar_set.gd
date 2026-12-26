@@ -123,7 +123,7 @@ static func _camp(stage: Node3D, mat: Material) -> void:
 	_ruin_batch(stage, "tower_a", [_spot_at(-9.5, -17.0, 0.3, 1.2)])
 	_ruin_batch(stage, "tower_b", [_spot_at(8.5, -19.0, -0.2, 1.3)])
 	_ruin_batch(stage, "house_c", [_spot_at(-1.5, -16.0, 0.1, 1.2)])
-	_spot(stage, Vector3(-3.4, 5.4, 5.6), Vector3(0, 0.9, 0), Color("ffe2bd"), 30.0, 30.0, true, 0.3)
+	_spot(stage, Vector3(-3.4, 5.4, 5.6), Vector3(0, 0.9, 0), Color("ffe2bd"), 15.0, 30.0, true, 0.3)
 	_spot(stage, Vector3(4.9, 3.2, -3.4), Vector3(0, 0.8, -0.6), Color("ffdca0"), 22.0, 40.0, true, 1.0)
 	_spot(stage, Vector3(-4.8, 3.2, -3.3), Vector3(0.2, 0.6, -1.0), Color("ffdca0"), 18.0, 44.0, false, 1.0)
 	for x: float in [-3.2, 3.6]:
@@ -169,7 +169,7 @@ static func _fortress(stage: Node3D, mat: Material) -> void:
 	ring.material_override = glow
 	ring.position.y = FLOOR_Y + 0.03
 	stage.add_child(ring)
-	_spot(stage, Vector3(-3.4, 5.4, 5.6), Vector3(0, 0.9, 0), Color("f4f6ff"), 34.0, 27.0, true, 0.3)
+	_spot(stage, Vector3(-3.4, 5.4, 5.6), Vector3(0, 0.9, 0), Color("f4f6ff"), 17.0, 27.0, true, 0.3)
 	_spot(stage, Vector3(3.4, 4.8, -3.6), Vector3(0, 1.0, 0), Color("7fe4ff"), 26.0, 32.0, true, 1.4)
 	_spot(stage, Vector3(4.6, 2.6, 4.4), Vector3(0, 1.0, 0), Color("ffb070"), 5.0, 26.0, false, 0.2)
 	for x: float in [-6.0, -2.0, 2.0, 6.0]:
@@ -312,7 +312,7 @@ static func _spot(stage: Node3D, from: Vector3, to: Vector3, color: Color, energ
 
 static func _lights(stage: Node3D) -> void:
 	# Warm key from the front left, cool edge from behind, warm kick from the right.
-	_spot(stage, Vector3(-3.4, 5.4, 5.6), Vector3(0, 0.9, 0), Color("fff0dc"), 34.0, 27.0, true, 0.3)
+	_spot(stage, Vector3(-3.4, 5.4, 5.6), Vector3(0, 0.9, 0), Color("fff0dc"), 17.0, 27.0, true, 0.3)
 	_spot(stage, Vector3(3.4, 4.8, -3.6), Vector3(0, 1.0, 0), Color("ffc48c"), 24.0, 30.0, true, 1.6)
 	_spot(stage, Vector3(4.6, 2.6, 4.4), Vector3(0, 1.0, 0), Color("ff9a4a"), 5.0, 26.0, false, 0.2)
 	# Amber light below the lamp strips on the wall, one lamp over the bench.

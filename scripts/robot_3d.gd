@@ -57,6 +57,9 @@ const AIMING := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret
 
 ## What the guns point at, in the world.
 var aim_point := Vector3.INF
+## Guns that are part of the body: the legendary mechs carry them on the shoulders.
+var built_in := {}
+var extras: Array[Node3D] = []
 var last_position := Vector3.ZERO
 var velocity := Vector3.ZERO
 var tilt := Vector3.ZERO
@@ -103,7 +106,7 @@ func _ready() -> void:
 	animation.play("Walk")
 	parts = Node3D.new()
 	add_child(parts)
-	body_material = ComicLook.shader_material("comic", {"rust": 0.16, "glow": 2.4})
+	body_material = ComicLook.shader_material("sculpt_mech")
 	scale = Vector3.ONE * size * ChassisCatalog.factor(chassis_id, "size")
 	_build_chassis("colossus")
 	set_skin(load("res://data/skins/standard.tres"))
@@ -129,17 +132,25 @@ func _build_chassis(id: String) -> void:
 		model.queue_free()
 	chassis.clear()
 	sockets.clear()
-	model = ComicLook.scene("mech_" + id)
+	built_in.clear()
+	model = ComicLook.sculpt_scene("mech_" + id)
+	ComicLook.sculpt_mech(body_material, "mech_" + id)
 	add_child(model)
 	for part_name: String in PARTS:
 		var node := model.find_child(part_name, true, false) as MeshInstance3D
 		node.material_override = body_material
 		chassis[part_name] = node
+	for point: String in ["right", "left"]:
+		var gun := model.find_child("gun_" + point[0], true, false) as MeshInstance3D
+		if gun:
+			gun.material_override = body_material
+			built_in[point] = {"node": gun, "rest": gun.position, "kick": 0.0, "muzzle": Vector3(0, gun.get_aabb().get_center().y, gun.get_aabb().end.z)}
 	for entry: Array in SOCKETS:
 		sockets[entry[0]] = make_marker(chassis[entry[1]], entry[0], ChassisCatalog.socket(id, entry[0], entry[2]))
 	for part_name in ["torso", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r"]:
 		hips[part_name] = chassis[part_name].position
 	sole = -(chassis["foot_l"] as MeshInstance3D).mesh.get_aabb().position.y
+	_wear_livery()
 	set_robot_layer(model)
 
 func make_marker(parent: Node3D, marker_name: String, offset: Vector3) -> Marker3D:
@@ -153,10 +164,45 @@ func make_marker(parent: Node3D, marker_name: String, offset: Vector3) -> Marker
 func set_skin(value: Resource) -> void:
 	skin = value
 	if not skin: return
-	ComicLook.apply_skin(body_material, skin)
+	_wear_livery()
 	gear = ComicLook.gear(skin)
 	evolved_gear = ComicLook.gear(skin, true)
 	signature = ""
+
+## Paint and what hangs on it. Mechs from the map keep the paint they were found in.
+func _wear_livery() -> void:
+	var look: Resource = skin
+	if ChassisCatalog.get_def(chassis_id).has("skin"):
+		look = load("res://data/skins/%s.tres" % ChassisCatalog.get_def(chassis_id).skin)
+	if look:
+		ComicLook.apply_skin(body_material, look)
+	for node in extras:
+		if is_instance_valid(node):
+			node.queue_free()
+	extras = MechLivery.dress(chassis, chassis_id, look)
+	for node in extras:
+		set_robot_layer(node)
+
+
+## Muzzle of a gun that belongs to the body, in the world. It slides back with every call.
+func own_weapon(point: String) -> Vector3:
+	if not built_in.has(point):
+		return global_position + Vector3(0, 1.4, 0)
+	built_in[point].kick = 1.0
+	return (built_in[point].node as Node3D).global_transform * (built_in[point].muzzle as Vector3)
+
+
+func _aim_built_in(delta: float) -> void:
+	for gun: Dictionary in built_in.values():
+		var node: Node3D = gun.node
+		var pitch := 0.0
+		if aim_point.is_finite():
+			var way := (node.get_parent() as Node3D).global_transform.affine_inverse() * aim_point - gun.rest as Vector3
+			pitch = clampf(-atan2(way.y, Vector2(way.x, way.z).length()), -0.35, 0.55)
+		node.rotation.x = lerpf(node.rotation.x, pitch, 1.0 - exp(-9.0 * delta))
+		gun.kick = move_toward(gun.kick, 0.0, delta * 5.0)
+		node.position = gun.rest - Vector3(0, 0, 0.09 * gun.kick * gun.kick)
+
 
 func set_robot_layer(node: Node) -> void:
 	if node is GeometryInstance3D:
@@ -164,7 +210,7 @@ func set_robot_layer(node: Node) -> void:
 	for child in node.get_children(): set_robot_layer(child)
 
 func set_chassis(id: String) -> void:
-	if id not in ChassisCatalog.CHASSIS_IDS:
+	if not ChassisCatalog.is_mech(id):
 		id = "colossus"
 	if chassis_id == id:
 		return
@@ -324,7 +370,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	squat = move_toward(squat, 0.0, delta * 3.6)
 	var game = get_parent().game if get_parent() is ScrapWorld3D else null
-	if game and game.mode != "playing":
+	if game and (game.mode != "playing" or destroyed):
 		game = null
 	var step := global_position - last_position
 	last_position = global_position
@@ -363,6 +409,7 @@ func _process(delta: float) -> void:
 	twist_vel = twisted[1]
 	if animation.is_playing() or fallen > 0.0005:
 		_pose(game, speed, delta)
+	_aim_built_in(delta)
 	for part in parts.get_children():
 		if "move_intensity" in part:
 			part.move_intensity = motion
@@ -375,7 +422,7 @@ func _show_damage(damage: float, delta: float) -> void:
 	var next := snappedf(damage, 0.04)
 	if next != shown_damage:
 		shown_damage = next
-		for mesh: MeshInstance3D in chassis.values():
+		for mesh: MeshInstance3D in chassis.values() + built_in.values().map(func(gun): return gun.node) + extras:
 			mesh.set_instance_shader_parameter("damage", next)
 		for node in parts.find_children("*", "MeshInstance3D", true, false):
 			node.set_instance_shader_parameter("damage", next * 0.8)

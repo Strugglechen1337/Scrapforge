@@ -32,6 +32,11 @@ static func build(game) -> void:
 	make_boss_bar(game)
 	make_event_panel(game)
 	_build_combo(game)
+	if game.pilot.falling():
+		var alarm := EjectAlarm.new()
+		alarm.game = game
+		game.panel.add_child(alarm)
+		alarm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	update(game)
 
 
@@ -83,7 +88,7 @@ static func _build_vitals(game) -> void:
 	plates.rivets = PackedVector2Array([Vector2(12, 14), Vector2(86, 14), Vector2(12, 88), Vector2(86, 88)])
 	plates.stripes.assign([Rect2(104, 88, 62, 7)])
 	var portrait := TextureRect.new()
-	portrait.texture = ModuleRender.portrait(game, game.progress.selected_chassis, game.get_selected_skin_resource())
+	portrait.texture = ModuleRender.portrait(game, game.progress.body(), game.get_selected_skin_resource(), game.progress)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.position = Vector2(8, 10)
 	portrait.size = Vector2(82, 82)
@@ -94,7 +99,7 @@ static func _build_vitals(game) -> void:
 	game.hp_bar.square = true
 	game.hp_bar.position = Vector2(104, 14)
 	plates.add_child(game.hp_bar)
-	_on(plates, "HÜLLE", Vector2(110, 17), 15, Color.WHITE)
+	_on(plates, "LEBEN" if game.pilot.on_foot() else "HÜLLE", Vector2(110, 17), 15, Color.WHITE)
 	game.hp_value_label = _on(plates, "100 / 100", Vector2(164, 15), 18, Color.WHITE, 110, HORIZONTAL_ALIGNMENT_CENTER)
 	game.shield_bar = ForgeBar.new(Color("38c9e8"), Vector2(212, 26))
 	game.shield_bar.slant = 16.0
@@ -103,7 +108,7 @@ static func _build_vitals(game) -> void:
 	game.shield_bar.max_value = 1.0
 	game.shield_bar.position = Vector2(104, 48)
 	plates.add_child(game.shield_bar)
-	_on(plates, "SCHILD", Vector2(110, 51), 15, Color.WHITE)
+	_on(plates, "SCHILD" if game.pilot.phase == PilotRun.SEATED or (game.pilot.falling() and not PilotCatalog.is_tank(game.progress.body())) else str(ChassisCatalog.get_def(game.progress.body()).title) if PilotCatalog.is_tank(game.progress.body()) else str(PilotCatalog.get_def(game.progress.selected_pilot).title), Vector2(110, 51), 15, Color.WHITE)
 	game.shield_label = _on(plates, "", Vector2(164, 50), 16, Color.WHITE, 110, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -157,12 +162,16 @@ static func _counter(plates: Control, kind: String, title: String, color: Color,
 
 
 # Bottom right: thruster gauge. Gives way to the button while TouchControls are shown.
+static func dash_word(game) -> String:
+	return "ROLLE" if game.pilot.on_foot() else "SCHUB"
+
+
 static func make_dash_panel(game) -> void:
 	game.dash_bar = HudParts.DashGauge.new()
 	game.dash_bar.position = Vector2(982, 624)
 	game.panel.add_child(game.dash_bar)
 	ScrapUI.anchor_horizontal(game.dash_bar, 1.0)
-	_on(game.dash_bar, "SCHUB", Vector2(42, 41), 22, Color("ffc873"), 84, HORIZONTAL_ALIGNMENT_CENTER)
+	_on(game.dash_bar, dash_word(game), Vector2(42, 41), 22, Color("ffc873"), 84, HORIZONTAL_ALIGNMENT_CENTER)
 	var runner := ScrapUI.Glyph.new("run", Color("ffb45c"), 32)
 	runner.position = Vector2(18, 113)
 	runner.size = Vector2(32, 32)
@@ -234,6 +243,21 @@ static func _update_event(game) -> void:
 		game.event_bar.value = ride.entering if ride.offered() else ride.left / ride.full
 		game.event_hint.text = "Stell dich hinein und übernimm es  ·  %d S" % ceili(ride.waiting) if ride.offered() else "Unverwundbar  ·  walze alles nieder  ·  %d S" % ceili(ride.left)
 		return
+	var near := {}
+	for hull in game.pilot.hulls:
+		if hull.pos.distance_to(game.player) < 260.0:
+			near = hull
+	if not near.is_empty():
+		var legend: bool = near.id in PilotCatalog.LEGENDARY
+		var about := ChassisCatalog.get_def(near.id)
+		game.event_panel.visible = true
+		game.event_title.text = ("LEGENDÄR: %s" if legend else "%s GEFUNDEN") % about.title
+		game.event_title.add_theme_color_override("font_color", BodyStage3D.GOLD if legend else Color.WHITE)
+		game.event_bar.visible = true
+		game.event_bar.value = near.entering
+		game.event_hint.visible = true
+		game.event_hint.text = "Stell dich daneben und steig ein" if legend else "Stell dich daneben und steig ein  ·  %s" % about.role
+		return
 	game.event_panel.visible = events.visible()
 	if not events.visible():
 		return
@@ -264,7 +288,7 @@ static func update(game) -> void:
 	var shield: int = game.state.level("shield")
 	var ready_share: float = 1.0 - clampf(game.weapons.shield_cooldown / ModuleStats.shield_recharge(shield), 0.0, 1.0) if shield > 0 else 0.0
 	game.shield_bar.value = ready_share
-	game.shield_label.text = "—" if shield == 0 else ("BEREIT" if ready_share >= 1.0 else "%d %%" % int(ready_share * 100.0))
+	game.shield_label.text = "" if game.pilot.phase != PilotRun.SEATED else "—" if shield == 0 else ("BEREIT" if ready_share >= 1.0 else "%d %%" % int(ready_share * 100.0))
 	game.level_badge_label.text = str(game.level)
 	var max_xp := maxi(1, game.level * 5)
 	game.xp_bar.max_value = max_xp
@@ -290,7 +314,7 @@ static func update(game) -> void:
 		for child in game.module_bar.get_children():
 			game.module_bar.remove_child(child)
 			child.queue_free()
-		for id: String in game.EVO_IDS + game.IDS:
+		for id: String in game.EVO_IDS + game.IDS + PilotCatalog.GEAR:
 			var lv: int = game.state.level(id)
 			if lv > 0:
 				game.module_bar.add_child(_module_slot(id, lv, id in game.EVO_IDS))
@@ -320,7 +344,7 @@ static func bump(label: Label, value: String) -> void:
 
 
 static func settle(game, delta: float) -> void:
-	for label: Label in [game.scrap_label, game.kills_label]:
+	for label in [game.scrap_label, game.kills_label]:
 		if is_instance_valid(label) and label.scale.x > 1.0:
 			label.scale = label.scale.move_toward(Vector2.ONE, delta * 1.1)
 

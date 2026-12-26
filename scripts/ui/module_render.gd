@@ -46,10 +46,11 @@ static func _studio() -> Environment:
 
 
 ## Bust of the mech for the combat display, rendered once per chassis and paint.
-static func portrait(parent: Node, chassis: String, skin: Resource) -> Texture2D:
+static func portrait(parent: Node, chassis: String, skin: Resource, progress: ProgressState = null) -> Texture2D:
 	if not available():
 		return null
-	var key := "%s/%s" % [chassis, skin.resource_path if skin else ""]
+	var on_foot := chassis == "pilot" and progress != null
+	var key := "%s/%s" % [chassis, "%s_%s" % [progress.selected_pilot, progress.outfit()] if on_foot else skin.resource_path if skin else ""]
 	if is_instance_valid(views.get(key)):
 		return texture(key)
 	var view := SubViewport.new()
@@ -67,18 +68,42 @@ static func portrait(parent: Node, chassis: String, skin: Resource) -> Texture2D
 	sun.light_energy = 1.6
 	view.add_child(sun)
 	parent.add_child(view)
-	var mech := Robot3D.new()
-	view.add_child(mech)
-	if skin:
-		mech.set_skin(skin)
-	mech.set_chassis(chassis)
-	mech.rotation.y = 0.45
-	mech.set_process(false)
+	var from := Vector3(0.0, 1.75, 4.1)
+	var to := Vector3(0.0, 1.62, 0.0)
+	var figure: Node3D
+	if on_foot:
+		var someone := Pilot3D.new()
+		figure = someone
+		view.add_child(someone)
+		someone.showing = true
+		someone.dress(PilotCatalog.model(progress.selected_pilot), progress.outfit())
+		from = Vector3(0.0, 1.68, 1.75)
+		to = Vector3(0.0, 1.60, 0.0)
+	elif PilotCatalog.is_tank(chassis):
+		var tank := Tank3D.new()
+		figure = tank
+		view.add_child(tank)
+		tank.build(chassis)
+		from = Vector3(0.0, 2.6, 7.6)
+		to = Vector3(0.0, 0.62, 0.0)
+	else:
+		var mech := Robot3D.new()
+		figure = mech
+		view.add_child(mech)
+		if skin:
+			mech.set_skin(skin)
+		mech.set_chassis(chassis)
+		# The titan is a head taller and needs a step back.
+		var tall: float = ChassisCatalog.factor(chassis, "size")
+		to.y *= tall
+		from = Vector3(0.0, from.y * tall, from.z * tall * tall)
+	figure.rotation.y = 0.45
+	figure.set_process(false)
 	var camera := Camera3D.new()
 	camera.fov = 24
 	view.add_child(camera)
-	camera.position = Vector3(0.0, 1.75, 4.1)
-	camera.look_at(Vector3(0.0, 1.62, 0.0))
+	camera.position = from
+	camera.look_at(to)
 	views[key] = view
 	return view.get_texture()
 

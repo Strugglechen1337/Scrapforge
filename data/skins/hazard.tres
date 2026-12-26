@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkinDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skin_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Gefahrgut"
+armor_color = Color(0.8314, 0.6039, 0.1020, 1)
+accent_color = Color(0.9098, 0.6902, 0.1255, 1)
+camouflage = true
+pattern = "stripes"
+unit_number = "13"
+second_color = Color(0.2706, 0.2784, 0.2902, 1)
+camo_color = Color(0.7529, 0.5333, 0.0706, 1)
+camo_light_color = Color(0.8784, 0.6824, 0.2275, 1)
+camo_size = 0.8
+camo_amount = 0.45
+light_color = Color(1.0000, 0.8510, 0.5412, 1)
+extras = PackedStringArray("lamps")

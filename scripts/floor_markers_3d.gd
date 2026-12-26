@@ -108,6 +108,10 @@ func update(game) -> void:
 		circle(game.ride.at, WreckRide.REACH, game.ride.entering, ScrapUI.CYAN)
 	elif game.ride.riding():
 		circle(game.player, WreckRide.CRUSH_RADIUS + 14.0, 0.0, ScrapUI.ORANGE)
+	for hull in game.pilot.hulls:
+		circle(hull.pos, PilotRun.REACH, hull.entering, BodyStage3D.GOLD if hull.id in PilotCatalog.LEGENDARY else ScrapUI.CYAN)
+	if game.pilot.falling():
+		circle(game.player, 70.0, game.pilot.window / PilotRun.WINDOW, DANGER)
 	# Bosses first: their warnings must never be the ones that no longer fit.
 	for bullet in game.bullets:
 		if bullet.get("hostile", false):

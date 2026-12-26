@@ -23,13 +23,22 @@ const INTERVALS := {
 	"singularity": 1.15, "turret": 0.65, "bastion": 0.42, "drone": 0.65, "hive_drone": 0.38,
 	"minigun": 0.65, "vulcan": 0.42, "swarm": 0.65, "autocannon": 0.95, "titan_cannon": 0.6,
 	"railgun": 1.9, "gauss": 1.3, "mortar": 2.1, "barrage": 1.6,
+	"carbine": 0.34, "smg": 0.15, "sniper": 1.5, "shotgun": 1.0, "arc_pistol": 0.8, "launcher": 2.4, "grenade": 3.2, "knife": 0.55,
+	"tank_twin": 0.42, "tank_howitzer": 1.9, "tank_plasma": 1.05, "coax": 0.16,
 }
+const LOADER_STEP := 0.10
+const VEST_LIFE := 14.0
+const VEST_ARMOR := 0.04
+const PLATING_HULL := 30.0
+const PLATING_ARMOR := 0.05
+const BOOTS_SPEED := 14.0
+const ENGINE_SPEED := 13.0
 
 
 # ---- Support modules ----
 
 static func fire_rate(state: UpgradeState) -> float:
-	return 1.0 + state.level("cooldown") * FIRE_RATE_STEP
+	return 1.0 + state.level("cooldown") * FIRE_RATE_STEP + state.level("loader") * LOADER_STEP
 
 static func interval(id: String, state: UpgradeState) -> float:
 	return INTERVALS[id] / fire_rate(state)
@@ -47,6 +56,16 @@ static func reach(state: UpgradeState) -> float:
 
 static func armor(level: int, chassis_bonus := 0.0) -> float:
 	return minf(ARMOR_CAP, level * ARMOR_STEP + chassis_bonus)
+
+## Hull or life that upgrades of the current run add.
+static func extra_hull(state: UpgradeState) -> float:
+	return state.level("vest") * VEST_LIFE + state.level("plating") * PLATING_HULL
+
+static func total_armor(state: UpgradeState, body_bonus: float) -> float:
+	return armor(state.level("armor"), body_bonus + state.level("vest") * VEST_ARMOR + state.level("plating") * PLATING_ARMOR)
+
+static func speed_bonus(state: UpgradeState) -> float:
+	return state.level("thruster") * SPEED_STEP + state.level("boots") * BOOTS_SPEED + state.level("engine") * ENGINE_SPEED
 
 static func shield_time(level: int) -> float:
 	return 0.4 + level * 0.12
@@ -68,6 +87,14 @@ static func salvo(id: String, level: int) -> int:
 	match id:
 		"minigun", "turret":
 			return 3 if level >= 5 else (2 if level >= 3 else 1)
+		"carbine":
+			return 2 if level >= 4 else 1
+		"shotgun":
+			return 4 + level
+		"arc_pistol":
+			return 2 + level
+		"tank_twin":
+			return 2 if level >= 3 else 1
 		"rocket":
 			return 3 if level >= 5 else 1
 		"plasma", "autocannon", "mortar":
@@ -93,6 +120,10 @@ static func pierce(id: String, level: int) -> int:
 			return 2 if level >= 4 else 1
 		"vulcan":
 			return 3
+		"carbine":
+			return 1 if level >= 3 else 0
+		"sniper":
+			return 2 + level
 		"bastion":
 			return 1
 	return 0
@@ -117,6 +148,16 @@ static func blast_radius(id: String, level: int) -> float:
 			return 95.0
 		"mortar":
 			return 90.0 + (level - 1) * 10.0
+		"launcher":
+			return 85.0 + level * 9.0
+		"grenade":
+			return 85.0 + level * 10.0
+		"tank_twin":
+			return 38.0 + level * 5.0
+		"tank_howitzer":
+			return 105.0 + level * 11.0
+		"tank_plasma":
+			return 70.0 + level * 9.0
 		"barrage":
 			return 110.0
 	return 0.0
@@ -135,6 +176,10 @@ static func weapon_range(id: String, level: int) -> float:
 			return 800.0 + (level - 1) * 50.0
 		"gauss":
 			return 1200.0
+		"arc_pistol":
+			return 300.0 + level * 20.0
+		"knife":
+			return 62.0 + level * 7.0
 	return 0.0
 
 ## Half the width of a beam.
@@ -158,7 +203,7 @@ static func rows(id: String, level: int, definition: UpgradeDefinition, base_spe
 	if level <= 0:
 		return {}
 	var out := {}
-	var hit := roundi(definition.values[level - 1] * damage_scale)
+	var hit := roundi(definition.values[level - 1] * damage_scale) if definition.values.size() >= level else 0
 	match id:
 		"shield":
 			out["Blockt alles für"] = "%s s" % _num(shield_time(level))
@@ -168,6 +213,23 @@ static func rows(id: String, level: int, definition: UpgradeDefinition, base_spe
 			out["Schub lädt in"] = "%s s" % _num(dash_cooldown(level))
 		"armor":
 			out["Weniger Schaden"] = "%d %%" % roundi(armor(level) * 100.0)
+		"vest":
+			out["Leben"] = "+%d" % roundi(level * VEST_LIFE)
+			out["Weniger Schaden"] = "%d %%" % roundi(level * VEST_ARMOR * 100.0)
+		"plating":
+			out["Hülle"] = "+%d" % roundi(level * PLATING_HULL)
+			out["Weniger Schaden"] = "%d %%" % roundi(level * PLATING_ARMOR * 100.0)
+		"boots", "engine":
+			out["Tempo"] = "+%d %%" % roundi(level * (BOOTS_SPEED if id == "boots" else ENGINE_SPEED) / base_speed * 100.0)
+			if id == "boots":
+				out["Rolle lädt in"] = "%s s" % _num(dash_cooldown(level) / 1.5)
+			else:
+				out["Rammschaden"] = "+%d %%" % (level * 18)
+		"loader":
+			out["Feuerrate"] = "+%d %%" % roundi(level * LOADER_STEP * 100.0)
+		"arc_pistol":
+			out["Schaden"] = str(hit)
+			out["Überschläge"] = str(salvo(id, level) - 1)
 		"magnet":
 			out["Sammelradius"] = "+%s m" % _num(level * MAGNET_STEP / 50.0)
 		"cooldown":
@@ -201,6 +263,8 @@ static func rows(id: String, level: int, definition: UpgradeDefinition, base_spe
 
 ## The evolution this module leads to. A support with two recipes names the weapon you carry.
 static func evolution_for(id: String, state: UpgradeState) -> String:
+	if not state.pool.is_empty():
+		return ""
 	var fallback := ""
 	for evo_id: String in UpgradeState.EVOLUTIONS:
 		var recipe: Dictionary = UpgradeState.EVOLUTIONS[evo_id]

@@ -12,12 +12,12 @@ static func rerolls(progress: ProgressState) -> int:
 
 static func choose(game, force_show := false) -> void:
 	if game.autoplay and not force_show:
-		var auto_candidates: Array = game.IDS.filter(func(id): return game.state.can_upgrade(id) and not (game.state.level("swarm") > 0 and id in ["rocket", "radar"]))
+		var auto_candidates: Array = game.pilot.pool(game).filter(func(id): return game.state.can_upgrade(id) and not (game.state.level("swarm") > 0 and id in ["rocket", "radar"]))
 		if not auto_candidates.is_empty():
 			game.state.upgrade(auto_candidates.pick_random())
 			game.play_sfx(&"upgrade")
 		return
-	var candidates: Array = game.IDS.filter(func(id): return game.state.can_upgrade(id))
+	var candidates: Array = game.pilot.pool(game).filter(func(id): return game.state.can_upgrade(id))
 	if not force_show:
 		candidates = _draw_order(game.state, candidates)
 	for evo_id in game.state.available_evolutions():
@@ -43,7 +43,10 @@ static func choose(game, force_show := false) -> void:
 			if UpgradeState.EVOLUTIONS.has(id):
 				game.state.evolve_id(id)
 			else:
+				var before: float = game.max_hp()
 				game.state.upgrade(id)
+				# A thicker hull arrives in one piece.
+				game.hp += maxf(0.0, game.max_hp() - before)
 			game.resume_game()
 		)
 		cards_row.add_child(card)
@@ -275,7 +278,7 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 ## One centred line per effect with the numbers the simulation really uses, improvements in green.
 static func _add_stats(game, info: VBoxContainer, id: String, level: int, about: String) -> void:
 	var definition: UpgradeDefinition = game.definitions[id]
-	var speed: float = ChassisCatalog.base_speed(game.progress.selected_chassis)
+	var speed: float = ChassisCatalog.base_speed(game.progress.body())
 	var scale: float = game.progress.damage_multiplier()
 	var before := ModuleStats.rows(id, level, definition, speed, scale)
 	var after := ModuleStats.rows(id, level + 1, definition, speed, scale)

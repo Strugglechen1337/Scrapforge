@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SkinDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skin_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Prototyp"
+armor_color = Color(0.8471, 0.8118, 0.7059, 1)
+accent_color = Color(0.7843, 0.5804, 0.2039, 1)
+camouflage = true
+pattern = "camo"
+unit_number = "00"
+second_color = Color(0.7255, 0.5412, 0.2039, 1)
+camo_color = Color(0.4667, 0.4627, 0.3098, 1)
+camo_light_color = Color(0.7255, 0.5608, 0.2706, 1)
+camo_size = 1.6
+camo_amount = 0.75
+light_color = Color(0.36, 0.9, 0.97, 0)
+extras = PackedStringArray()

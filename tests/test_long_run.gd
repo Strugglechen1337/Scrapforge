@@ -253,7 +253,7 @@ func _endless(game: Node) -> void:
 	game.elapsed = game.endless_from + 180.0
 	check(RunSimulation.threat(game) > 2.5, "Der Schwarm wird immer zäher")
 	check(RunSimulation.toughen(game, game.make_enemy(0, Vector2.ZERO)).max_hp > 24 * 2, "Zähigkeit gilt für neue Gegner")
-	game.elapsed = RunSimulation.TIME_LIMIT + 50.0
+	game.elapsed = RunSimulation.PATIENCE + 50.0
 	game.boss_at = game.elapsed + 0.01
 	game._process(STEP)
 	check(game.mode == "playing", "Im Endloskampf gibt es kein Zeitlimit")
@@ -268,6 +268,8 @@ func _endless(game: Node) -> void:
 	game.total_scrap = 65
 	game.hp = 0.0
 	game._process(STEP)
+	for i in 40:
+		game._process(0.1)
 	check(game.mode == "end", "Der Tod beendet den Endloskampf")
 	check(progress.scrap == banked + 25, "Nur neuer Schrott kommt dazu: %d statt %d" % [progress.scrap, banked + 25])
 	check(progress.stats["bosses_defeated"] == 2 and progress.stats["runs_completed"] == 1, "Ein Einsatz, zwei Bosse")
@@ -277,6 +279,8 @@ func _endless(game: Node) -> void:
 	setup(game)
 	game.hp = 0.0
 	game._process(STEP)
+	for i in 40:
+		game._process(0.1)
 	check(game.mode == "end" and button_with(game, "go_endless") == null, "Nach einer Niederlage kein Endloskampf")
 
 

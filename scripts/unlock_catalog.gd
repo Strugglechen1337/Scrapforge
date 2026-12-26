@@ -12,7 +12,13 @@ const GOAL_IDS := [
 	"mutant",
 	"wreck_rider",
 	"survivor",
+	"livery_desert",
+	"livery_hazard",
+	"livery_arctic",
+	"livery_blackops",
 ]
+## Goal that brings each paint and the outfit that goes with it.
+const LIVERIES := {"desert": "livery_desert", "hazard": "livery_hazard", "arctic": "livery_arctic", "blackops": "livery_blackops"}
 
 const GOALS := {
 	"chassis_vanguard": {
@@ -104,6 +110,42 @@ const GOALS := {
 		"target": 180,
 		"perk": {"hull": 15.0},
 		"perk_text": "+15 Hülle",
+	},
+	"livery_desert": {
+		"title": "WÜSTENFUCHS",
+		"desc": "Erreiche insgesamt 1.000 Abschüsse.",
+		"reward": "Lackierung und Outfit WÜSTE",
+		"stat": "total_kills",
+		"target": 1000,
+		"perk": {"scrap": 0.05},
+		"perk_text": "+5 % Schrott",
+	},
+	"livery_hazard": {
+		"title": "NOTAUSSTIEG",
+		"desc": "Rette dich 3-mal aus deinem brennenden Mech.",
+		"reward": "Lackierung und Outfit GEFAHRGUT",
+		"stat": "ejections",
+		"target": 3,
+		"perk": {"hull": 5.0},
+		"perk_text": "+5 Hülle",
+	},
+	"livery_arctic": {
+		"title": "SCHROTTSAMMLER",
+		"desc": "Übernimm 5 Fundstücke auf der Karte.",
+		"reward": "Lackierung und Outfit ARKTIS",
+		"stat": "hulls",
+		"target": 5,
+		"perk": {"scrap": 0.05},
+		"perk_text": "+5 % Schrott",
+	},
+	"livery_blackops": {
+		"title": "LEGENDE",
+		"desc": "Übernimm einen legendären Mech.",
+		"reward": "Lackierung und Outfit BLACK OPS",
+		"stat": "legends",
+		"target": 1,
+		"perk": {"damage": 0.03},
+		"perk_text": "+3 % Schaden",
 	},
 }
 
