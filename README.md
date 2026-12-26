@@ -18,9 +18,10 @@ Die Arena zeigt den Colossus Walker 2 mit modularen Waffen, Spinnengegnern, Stur
 
 ## Steuerung
 
-- Tastatur: WASD oder Pfeiltasten bewegen den Mech, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs.
-- Controller: linker Stick bewegt den Mech, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert.
-- Touch: links den virtuellen Stick ziehen; Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
+- Tastatur: WASD oder Pfeiltasten bewegen den Mech, Umschalt löst den Schub aus, Escape pausiert oder geht zurück; Pfeiltasten und Enter bedienen Menüs.
+- Controller: linker Stick bewegt den Mech, X oder RB löst den Schub aus, Steuerkreuz navigiert, A bestätigt, B geht zurück und Start pausiert.
+- Der Schub ist ein kurzer Ausfallschritt mit 2,5 Sekunden Abklingzeit. Währenddessen nimmt der Mech keinen Schaden und drängt Gegner zur Seite.
+- Touch: links den virtuellen Stick ziehen, rechts unten die Schub-Schaltfläche antippen; Menüs, Aufstiegskarten und Pause-Schaltfläche antippen. Android verwendet das Querformat.
 
 ## Entwicklung und Plattformen
 

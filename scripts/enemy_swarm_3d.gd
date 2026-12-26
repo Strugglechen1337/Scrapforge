@@ -4,22 +4,13 @@ class_name EnemySwarm3D
 const CAPACITY := 600
 const SIZES := [0.45, 0.80, 0.60, 2.50, 0.68, 2.95]
 
-var spider_kind_cache: Array[int] = []
 var spider: MultiMeshInstance3D
 var brute: MultiMeshInstance3D
 var brute_armor: MultiMeshInstance3D
 var ranged: MultiMeshInstance3D
 var ranged_cannon: MultiMeshInstance3D
 var ranged_sensor: MultiMeshInstance3D
-var bodies: MultiMeshInstance3D
-var heads: MultiMeshInstance3D
-var armor: MultiMeshInstance3D
-var seams: MultiMeshInstance3D
 var eyes: MultiMeshInstance3D
-var accents: MultiMeshInstance3D
-var legs: MultiMeshInstance3D
-var guns: MultiMeshInstance3D
-var boss_lights: MultiMeshInstance3D
 var boss_rig: Node3D
 var boss_leg_pivots: Array[Node3D] = []
 var boss_hit_overlay: ShaderMaterial
@@ -41,10 +32,10 @@ var enemy_dark_mat := StandardMaterial3D.new()
 var plates_normal: Texture2D
 var plates_roughness: Texture2D
 var time := 0.0
-var leg_phase := 0
 var prewarm_boss_frames := 2
-var previous_kinds: Array[int] = []
+var gait_counter := 0.0
 var elite_lights: Array[OmniLight3D] = []
+var contact_shadows: MultiMeshInstance3D
 
 func enemy_scale(kind: int) -> float:
 	return SIZES[clampi(kind, 0, SIZES.size() - 1)]
@@ -80,16 +71,6 @@ func _ready() -> void:
 	plates_normal = load("res://assets/third_party/ambientcg/MetalPlates001/MetalPlates001_1K-JPG_NormalGL.jpg")
 	plates_roughness = load("res://assets/third_party/ambientcg/MetalPlates001/MetalPlates001_1K-JPG_Roughness.jpg")
 
-	var shell := StandardMaterial3D.new()
-	shell.albedo_color = Color.WHITE
-	shell.metallic = 0.52
-	shell.roughness = 0.48
-	shell.vertex_color_use_as_albedo = true
-	shell.vertex_color_is_srgb = true
-	shell.normal_enabled = true
-	shell.normal_scale = 0.45
-	shell.normal_texture = plates_normal
-
 	enemy_gunmetal_mat.albedo_color = Color("2b313a")
 	enemy_gunmetal_mat.metallic = 0.52
 	enemy_gunmetal_mat.roughness = 0.48
@@ -106,10 +87,10 @@ func _ready() -> void:
 	enemy_dark_mat.normal_scale = 0.45
 
 	eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	eye_mat.albedo_color = Color(2.8, 0.28, 0.22, 1.0)
+	eye_mat.albedo_color = Color(2.8, 0.28, 0.22, 1.0) if OS.has_feature("mobile") else Color(3.4, 0.06, 0.30, 1.0)
 	eye_mat.emission_enabled = true
-	eye_mat.emission = Color("ff2a2a")
-	eye_mat.emission_energy_multiplier = 4.2
+	eye_mat.emission = Color("ff2a2a") if OS.has_feature("mobile") else Color(1.0, 0.03, 0.06)
+	eye_mat.emission_energy_multiplier = 4.2 if OS.has_feature("mobile") else 1.8
 
 	boss_steel_mat.albedo_color = Color("626c7a")
 	boss_steel_mat.metallic = 0.38
@@ -126,70 +107,6 @@ func _ready() -> void:
 	boss_dark_mat.normal_texture = plates_normal
 	boss_dark_mat.normal_scale = 0.45
 
-	var leg_shader := Shader.new()
-	leg_shader.code = """
-shader_type spatial;
-render_mode cull_back, specular_schlick_ggx;
-
-uniform float metallic : hint_range(0.0, 1.0) = 0.50;
-uniform float roughness : hint_range(0.0, 1.0) = 0.48;
-
-varying vec3 v_color;
-
-void vertex() {
-	int inst = INSTANCE_ID;
-	int enemy_id = inst / 16;
-	int rem = inst % 16;
-	int leg_id = rem / 2;
-	int seg_id = rem % 2;
-
-	float active = step(0.5, COLOR.a);
-	float side = (leg_id < 4) ? -1.0 : 1.0;
-	float row = float(leg_id % 4);
-	float spread = (row - 1.5) * 0.24;
-
-	float phase = TIME * 11.5 + float(enemy_id) * 0.77 + row * 1.85 + side * 1.57;
-	float stride = sin(phase) * 0.13;
-	float lift = max(0.0, cos(phase)) * 0.10;
-
-	vec3 hip = vec3(side * 0.28, 0.22, spread * 0.75);
-	vec3 knee = vec3(side * 0.62, 0.45 + lift * 0.55, spread * 1.12 + stride * 0.65);
-	vec3 foot = vec3(side * 0.88, 0.02 + lift, spread * 1.40 + stride);
-
-	vec3 p0 = (seg_id == 0) ? hip : knee;
-	vec3 p1 = (seg_id == 0) ? knee : foot;
-	vec3 dir = p1 - p0;
-	float len = max(length(dir), 0.001);
-	vec3 forward = dir / len;
-	vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
-	vec3 up = cross(forward, right);
-
-	float t = VERTEX.z + 0.5;
-	float width = (seg_id == 0) ? mix(0.09, 0.11, t) : mix(0.095, 0.045, t);
-	vec3 local_pos = p0 + forward * (t * len) + right * (VERTEX.x * width) + up * (VERTEX.y * width * 1.2);
-
-	VERTEX = local_pos * active;
-	vec3 geom_n = normalize(right * NORMAL.x + up * NORMAL.y + forward * NORMAL.z);
-	NORMAL = normalize(mix(geom_n, vec3(0.0, 1.0, 0.0), 0.35));
-	v_color = pow(COLOR.rgb, vec3(2.2));
-}
-
-void fragment() {
-	ALBEDO = v_color;
-	METALLIC = metallic;
-	ROUGHNESS = roughness;
-}
-"""
-	var leg_mat := ShaderMaterial.new()
-	leg_mat.shader = leg_shader
-
-	var block := BoxMesh.new()
-	block.size = Vector3.ONE
-	var dome := SphereMesh.new()
-	dome.radius = 0.5
-	dome.height = 1.0
-	dome.radial_segments = 8
-	dome.rings = 4
 	var eye_sphere := SphereMesh.new()
 	eye_sphere.radius = 0.5
 	eye_sphere.height = 1.0
@@ -203,6 +120,8 @@ void fragment() {
 	var spider_material := ShaderMaterial.new()
 	spider_material.shader = load("res://assets/third_party/sketchfab/mech_spider/walk.gdshader")
 	spider_material.set_shader_parameter("albedo_texture", load("res://assets/third_party/sketchfab/mech_spider/gunmetal.png"))
+	spider_material.set_shader_parameter("detail_normal", plates_normal)
+	spider_material.set_shader_parameter("detail_rough", plates_roughness)
 	spider_material.set_shader_parameter("walk_vat", load("res://assets/third_party/sketchfab/mech_spider/walk_vat.png"))
 	spider = batch(spider_mesh, spider_material, CAPACITY, true)
 	brute = variant_batch("res://assets/third_party/sketchfab/brute_spider/brute_spider.glb", false)
@@ -211,21 +130,36 @@ void fragment() {
 	ranged_cannon = attachment_batch("res://assets/models/enemies/ranged_cannon.glb", CAPACITY)
 	var sensor_mat := StandardMaterial3D.new()
 	sensor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sensor_mat.albedo_color = Color("ff2a2a")
+	sensor_mat.albedo_color = Color("ff2a2a") if OS.has_feature("mobile") else eye_mat.albedo_color
 	sensor_mat.emission_enabled = true
-	sensor_mat.emission = Color("ff2a2a")
-	sensor_mat.emission_energy_multiplier = 3.5
+	sensor_mat.emission = eye_mat.emission
+	sensor_mat.emission_energy_multiplier = 3.5 if OS.has_feature("mobile") else 1.8
 	ranged_sensor = batch(eye_sphere, sensor_mat, CAPACITY, false)
-	bodies = batch(dome, shell, CAPACITY, true)
-	heads = batch(block, shell, CAPACITY, true)
-	armor = batch(dome, shell, CAPACITY, true)
-	seams = batch(block, shell, CAPACITY * 3, true)
-	eyes = batch(eye_sphere, eye_mat, CAPACITY * 4, false)
-	accents = batch(block, eye_mat, CAPACITY * 2, false)
-	boss_lights = batch(eye_sphere, eye_mat, 8, false)
-	legs = batch(block, leg_mat, CAPACITY * 16, true)
-	guns = batch(block, shell, CAPACITY * 2, true)
+	eyes = batch(eye_sphere, eye_mat, CAPACITY * 2, false)
 	build_boss_rig()
+	if not OS.has_feature("mobile"):
+		contact_shadows = batch(contact_shadow_mesh(), null, CAPACITY, false)
+		set_shadow_detail(true)
+
+# Soft dark patch under every enemy; grounds the swarm at any quality level.
+func contact_shadow_mesh() -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.3, 2.3)
+	quad.orientation = PlaneMesh.FACE_Y
+	var mat := CombatEffects3D.soft_material(false)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	mat.proximity_fade_enabled = false
+	mat.albedo_color = Color(0.0, 0.0, 0.0, 0.8)
+	mat.render_priority = -10
+	quad.material = mat
+	return quad
+
+func set_shadow_detail(enabled: bool) -> void:
+	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for node in [spider, brute, ranged]:
+		node.cast_shadow = mode
+	for node in boss_rig.find_children("*", "MeshInstance3D", true, false):
+		node.cast_shadow = mode
 
 func find_mesh(node: Node) -> Mesh:
 	if node is MeshInstance3D:
@@ -262,9 +196,14 @@ func variant_batch(path: String, hovering: bool) -> MultiMeshInstance3D:
 		var material := ShaderMaterial.new()
 		material.shader = shader
 		material.set_shader_parameter("hover", hovering)
-		material.set_shader_parameter("normal_texture", plates_normal)
+		material.set_shader_parameter("detail_normal", plates_normal)
+		material.set_shader_parameter("detail_rough", plates_roughness)
 		if source:
 			material.set_shader_parameter("albedo_texture", source.albedo_texture)
+			if source.normal_texture:
+				material.set_shader_parameter("own_normal", source.normal_texture)
+				material.set_shader_parameter("own_rough", source.roughness_texture)
+				material.set_shader_parameter("own_maps", true)
 		mesh.surface_set_material(i, material)
 	return batch(mesh, null, CAPACITY, true)
 
@@ -404,6 +343,16 @@ func prepare_boss_meshes(node: Node) -> void:
 			if orig and orig.emission_enabled and orig.emission.r > 0.5:
 				mesh_node.set_surface_override_material(s, eye_mat)
 				continue
+			if orig and orig.albedo_texture and not OS.has_feature("mobile"):
+				# Keep the authored PBR maps; only lift them so the hull reads in the hall.
+				var authored := orig.duplicate() as StandardMaterial3D
+				authored.albedo_color = Color(0.80, 0.50, 0.46)
+				authored.metallic_specular = 0.6
+				authored.rim_enabled = true
+				authored.rim = 0.35
+				authored.rim_tint = 0.4
+				mesh_node.set_surface_override_material(s, authored)
+				continue
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = Color("56606e")
 			mat.metallic = 0.36
@@ -421,28 +370,18 @@ func prepare_boss_meshes(node: Node) -> void:
 func transform_at(base: Vector3, rotation: Basis, offset: Vector3, scale: Vector3) -> Transform3D:
 	return Transform3D(rotation * Basis.from_scale(scale), base + rotation * offset)
 
+# Every batch holds only the instances it really shows. A scaled-down spare copy would still
+# cost its full triangle count in every render pass.
 func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 	time += delta
-	leg_phase = 1 - leg_phase
 	var count := mini(enemies.size(), CAPACITY)
-	while spider_kind_cache.size() < count:
-		spider_kind_cache.append(-1)
-	spider.multimesh.visible_instance_count = count
-	brute.multimesh.visible_instance_count = count
-	brute_armor.multimesh.visible_instance_count = count
-	ranged.multimesh.visible_instance_count = count
-	ranged_cannon.multimesh.visible_instance_count = count
-	ranged_sensor.multimesh.visible_instance_count = count
-	for node in [bodies, heads, armor]:
-		node.multimesh.visible_instance_count = count
-	seams.multimesh.visible_instance_count = count * 3
-	eyes.multimesh.visible_instance_count = count * 4
-	accents.multimesh.visible_instance_count = count * 2
-	legs.multimesh.visible_instance_count = count * 16
-	guns.multimesh.visible_instance_count = count * 2
-	boss_lights.multimesh.visible_instance_count = 0
+	var spiders := 0
+	var brutes := 0
+	var plates := 0
+	var gunners := 0
+	var cannons := 0
+	var eye_count := 0
 	if prewarm_boss_frames > 0:
-		prewarm_boss_frames -= 1
 		boss_rig.visible = true
 		boss_rig.position = Vector3.ZERO
 	else:
@@ -459,50 +398,57 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		var pos := Vector3(e.pos.x / 50.0, 0.0, e.pos.y / 50.0)
 		var yaw := atan2(player.x - e.pos.x, player.y - e.pos.y)
 		var rotation := Basis(Vector3.UP, yaw)
+		var knock: Vector2 = e.get("knock", Vector2.ZERO)
+		if knock != Vector2.ZERO:
+			# Tip away from the hit.
+			var push := knock.length()
+			rotation = Basis(Vector3(knock.y / push, 0.0, -knock.x / push), minf(push / 300.0, 1.0) * 0.45) * rotation
 		var flash: bool = e.get("flash", 0.0) > 0.0
+		if contact_shadows:
+			contact_shadows.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), pos + Vector3(0, 0.015, 0)))
 
-		if previous_kinds.size() <= i:
-			previous_kinds.append(-1)
-		var kind_changed := previous_kinds[i] != kind
-		previous_kinds[i] = kind
-		var hidden_variant := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO)
-		spider_kind_cache[i] = kind
-		if kind_changed:
-			for node in [spider, brute, brute_armor, ranged, ranged_cannon, ranged_sensor, bodies, heads, armor]:
-				node.multimesh.set_instance_transform(i, hidden_variant)
-			for k in range(3):
-				seams.multimesh.set_instance_transform(i * 3 + k, hidden_variant)
-			for k in range(4):
-				eyes.multimesh.set_instance_transform(i * 4 + k, hidden_variant)
-			for k in range(2):
-				accents.multimesh.set_instance_transform(i * 2 + k, hidden_variant)
-				guns.multimesh.set_instance_transform(i * 2 + k, hidden_variant)
-			for k in range(16):
-				legs.multimesh.set_instance_transform(i * 16 + k, hidden_variant)
-				legs.multimesh.set_instance_color(i * 16 + k, Color(0, 0, 0, 0))
 		if kind < 3 or kind == 4:
-			var chosen: MultiMeshInstance3D = ranged if kind == 4 else [spider, brute, ranged][kind]
+			# The walk offset belongs to the enemy, so nobody skips a step when another one dies.
+			if not e.has("gait"):
+				gait_counter = fmod(gait_counter + 0.173, 1.0)
+				e["gait"] = gait_counter
+			var gait: float = e.gait
 			var type_scale := Vector3(1.0, 0.85, 1.0) if kind == 0 else (Vector3(1.22, 1.08, 1.05) if kind == 1 else (Vector3(1.1, 0.85, 1.25) if kind == 4 else Vector3.ONE))
-			var hover := Vector3(0, 0.35 + sin(time * 8.0 + float(i)) * 0.12, 0) if kind == 4 else Vector3.ZERO
-			chosen.multimesh.set_instance_transform(i, transform_at(pos, rotation, hover, type_scale * size))
+			var hover := Vector3(0, 0.35 + sin(time * 8.0 + gait * TAU) * 0.12, 0) if kind == 4 else Vector3.ZERO
 			var charge := ranged_charge(e)
-			chosen.multimesh.set_instance_color(i, Color(1.0 if flash else 0.0, charge, 0.0, 1.0))
+			var chosen: MultiMesh
+			var slot: int
+			if kind == 0:
+				chosen = spider.multimesh
+				slot = spiders
+				spiders += 1
+			elif kind == 1:
+				chosen = brute.multimesh
+				slot = brutes
+				brutes += 1
+			else:
+				chosen = ranged.multimesh
+				slot = gunners
+				gunners += 1
+			chosen.set_instance_transform(slot, transform_at(pos, rotation, hover, type_scale * size))
+			chosen.set_instance_color(slot, Color(1.0 if flash else 0.0, charge, gait, 1.0))
 			if kind == 0 or kind == 1:
-				for eye in range(2):
-					var eye_x := (-0.12 if eye == 0 else 0.12) * size
-					eyes.multimesh.set_instance_transform(i * 4 + eye, transform_at(pos, rotation, Vector3(eye_x, 0.48 * size, 0.32 * size), Vector3.ONE * 0.10 * size))
-			if is_elite and not OS.has_feature("mobile"):
-				if elite_light_used < elite_lights.size():
-					elite_lights[elite_light_used].position = pos + Vector3(0, 1.3 * size, 0)
-					elite_lights[elite_light_used].visible = true
-					elite_light_used += 1
+				for eye_x: float in [-0.12, 0.12]:
+					eyes.multimesh.set_instance_transform(eye_count, transform_at(pos, rotation, Vector3(eye_x, 0.48, 0.32) * size, Vector3.ONE * 0.10 * size))
+					eye_count += 1
+			if is_elite and elite_light_used < elite_lights.size():
+				elite_lights[elite_light_used].position = pos + Vector3(0, 1.3 * size, 0)
+				elite_lights[elite_light_used].visible = true
+				elite_light_used += 1
 			if kind == 1 or kind == 4 or is_elite:
-				brute_armor.multimesh.set_instance_transform(i, transform_at(pos, rotation, hover, type_scale * size))
+				brute_armor.multimesh.set_instance_transform(plates, transform_at(pos, rotation, hover, type_scale * size))
+				plates += 1
 			if kind == 2:
-				var bob := 0.14 + sin(time * 4.0 + float(i) * 0.77) * 0.045
-				ranged_cannon.multimesh.set_instance_transform(i, transform_at(pos, rotation, Vector3(0, bob, 0) * size, Vector3.ONE * size))
+				var bob := 0.14 + sin(time * 4.0 + gait * TAU * 5.0) * 0.045
+				ranged_cannon.multimesh.set_instance_transform(cannons, transform_at(pos, rotation, Vector3(0, bob, 0) * size, Vector3.ONE * size))
 				var orb_scale := (0.07 + charge * 0.22) * size
-				ranged_sensor.multimesh.set_instance_transform(i, transform_at(pos, rotation, Vector3(0, 0.58 + bob, 0.72) * size, Vector3.ONE * orb_scale))
+				ranged_sensor.multimesh.set_instance_transform(cannons, transform_at(pos, rotation, Vector3(0, 0.58 + bob, 0.72) * size, Vector3.ONE * orb_scale))
+				cannons += 1
 			continue
 
 		if kind == 3 or kind == 5:
@@ -530,23 +476,21 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 				var phase := time * 7.0 + float(j % 2) * PI + float(j / 2) * PI
 				boss_leg_pivots[j].rotation.y = sin(phase) * 0.16
 				boss_leg_pivots[j].rotation.z = sin(phase) * (0.09 if j < 2 else -0.09)
-			var hidden := Transform3D(Basis.from_scale(Vector3.ONE * 0.001), pos)
-			bodies.multimesh.set_instance_transform(i, hidden)
-			bodies.multimesh.set_instance_color(i, Color.BLACK)
-			heads.multimesh.set_instance_transform(i, hidden)
-			heads.multimesh.set_instance_color(i, Color.BLACK)
-			armor.multimesh.set_instance_transform(i, hidden)
-			armor.multimesh.set_instance_color(i, Color.BLACK)
-			for k in range(3):
-				seams.multimesh.set_instance_transform(i * 3 + k, hidden)
-				seams.multimesh.set_instance_color(i * 3 + k, Color.BLACK)
-			for j in range(4):
-				eyes.multimesh.set_instance_transform(i * 4 + j, hidden)
-			for j in range(2):
-				accents.multimesh.set_instance_transform(i * 2 + j, hidden)
-				guns.multimesh.set_instance_transform(i * 2 + j, hidden)
-				guns.multimesh.set_instance_color(i * 2 + j, Color.BLACK)
-			for l in range(16):
-				legs.multimesh.set_instance_transform(i * 16 + l, hidden)
-				legs.multimesh.set_instance_color(i * 16 + l, Color(0, 0, 0, 0))
-			continue
+
+	show_count(spider, spiders)
+	show_count(brute, brutes)
+	show_count(brute_armor, plates)
+	show_count(ranged, gunners)
+	show_count(ranged_cannon, cannons)
+	show_count(ranged_sensor, cannons)
+	show_count(eyes, eye_count)
+	if contact_shadows:
+		show_count(contact_shadows, count)
+	prewarm_boss_frames = maxi(0, prewarm_boss_frames - 1)
+
+# The first frames draw one tiny copy of everything, so its pipeline exists before it is needed.
+func show_count(node: MultiMeshInstance3D, used: int) -> void:
+	if used == 0 and prewarm_boss_frames > 0:
+		node.multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+		used = 1
+	node.multimesh.visible_instance_count = used

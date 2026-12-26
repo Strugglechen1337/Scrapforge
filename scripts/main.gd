@@ -42,19 +42,21 @@ var level := 1
 var kills := 0
 var mode := "menu"
 var panel: Control
+var faded_mode := ""
 var status: Label
-var hp_bar: ProgressBar
+var hp_bar: ForgeBar
 var hp_value_label: Label
-var xp_bar: ProgressBar
+var xp_bar: ForgeBar
 var xp_value_label: Label
 var level_badge_label: Label
 var time_label: Label
 var scrap_label: Label
 var kills_label: Label
-var boss_panel: PanelContainer
-var boss_bar: ProgressBar
+var boss_panel: Control
+var boss_bar: ForgeBar
 var boss_label: Label
 var module_bar: HBoxContainer
+var dash_bar: ForgeBar
 var hud_module_sig := ""
 
 var updater: ReleaseUpdater
@@ -75,6 +77,11 @@ var camera_feedback := CameraFeedback.new()
 var hitstop_until_msec := 0
 var hit_flash := 0.0
 var move_dir := Vector2.ZERO
+var facing := Vector2.DOWN
+var dash := PlayerDash.new()
+var swarm_physics := SwarmPhysics.new()
+var pickup_combo := 0
+var pickup_combo_until := 0.0
 var particles: Array[Dictionary] = []
 var damage_texts: Array[Dictionary] = []
 var shot_dir := ""
@@ -128,12 +135,15 @@ func _ready() -> void:
 	world_3d = ScrapWorld3D.new()
 	world_3d.game = self
 	add_child(world_3d)
+	ModuleRender.warm_up(self, definitions)
+	if world_3d.boot_until > 0:
+		_boot_cover()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--quality=") and not OS.has_feature("mobile"):
 			var quality := arg.trim_prefix("--quality=")
 			if quality in ["hoch", "mittel", "niedrig"]:
 				graphics_quality = quality
-				ScrapEnvironment3D.apply_quality(world_3d.lighting.environment, world_3d.lighting.sun, quality)
+				world_3d.apply_quality(quality)
 		if arg.begins_with("--arena="):
 			var arena_arg := arg.trim_prefix("--arena=")
 			if arena_arg in ArenaCatalog.ARENA_IDS:
@@ -161,6 +171,7 @@ func _ready() -> void:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = joy_bind[1]
 		InputMap.action_add_event(joy_bind[0], jb)
+	setup_dash_action()
 	autoplay = "--autoplay" in OS.get_cmdline_user_args()
 	shot_menu = "--shot-menu" in OS.get_cmdline_user_args()
 	if "--arena-overview" in OS.get_cmdline_user_args():
@@ -181,6 +192,28 @@ func _ready() -> void:
 	if shot_menu:
 		call_deferred("run_menu_shots")
 	get_viewport().size_changed.connect(_update_safe_layout)
+
+
+func setup_dash_action() -> void:
+	if InputMap.has_action("dash"):
+		return
+	InputMap.add_action("dash")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SHIFT
+	InputMap.action_add_event("dash", key)
+	for joy_button in [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER]:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = joy_button
+		InputMap.action_add_event("dash", jb)
+
+
+## Dashes in the movement direction, or straight ahead when the mech stands still.
+func try_dash() -> bool:
+	if mode != "playing" or not dash.try_start(move_dir if move_dir.length_squared() > 0.01 else facing):
+		return false
+	play_sfx(&"dash", player)
+	world_3d.effects_3d.dash(player, dash.direction)
+	return true
 
 
 func _on_gui_focus_changed(control: Control) -> void:
@@ -226,6 +259,22 @@ func get_selected_skin_resource() -> Resource:
 	return skins.get(selected_skin, skins.get("standard"))
 
 
+# Black start cover while world_3d draws everything once, then a short fade.
+func _boot_cover() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	var cover := ColorRect.new()
+	cover.color = Color(0.012, 0.016, 0.024)
+	layer.add_child(cover)
+	add_child(layer)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	while is_instance_valid(world_3d) and Engine.get_frames_drawn() < world_3d.boot_until + 2:
+		await get_tree().process_frame
+	var tween := cover.create_tween().set_ignore_time_scale(true)
+	tween.tween_property(cover, "color:a", 0.0, 0.24)
+	tween.tween_callback(layer.queue_free)
+
+
 func clear_ui() -> void:
 	if is_instance_valid(panel):
 		panel.queue_free()
@@ -233,6 +282,11 @@ func clear_ui() -> void:
 	panel.theme = ScrapUI.get_theme()
 	add_child(panel)
 	_update_safe_layout()
+	# New screens fade in; rebuilding the same screen (e.g. buying an upgrade) does not flicker.
+	if mode != faded_mode and mode != "playing" and DisplayServer.get_name() != "headless":
+		panel.modulate.a = 0.0
+		panel.create_tween().set_ignore_time_scale(true).tween_property(panel, "modulate:a", 1.0, 0.18)
+	faded_mode = mode
 
 
 func _update_safe_layout() -> void:
@@ -336,10 +390,10 @@ func shoot_enemy(origin: Vector2, direction: Vector2, speed := 240.0) -> void:
 	RunSimulation.shoot_enemy(self, origin, direction, speed)
 
 
-func play_sfx(id: StringName, pos := Vector2.INF) -> void:
+func play_sfx(id: StringName, pos := Vector2.INF, pitch := 0.0) -> void:
 	var am := get_node_or_null("/root/AudioManager")
 	if am:
-		am.play(id, pos)
+		am.play(id, pos, pitch)
 
 
 func play_music(which: String) -> void:
@@ -350,6 +404,10 @@ func play_music(which: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_instance_valid(updater) and is_instance_valid(updater.overlay):
+		return
+	if event.is_action_pressed("dash") and mode == "playing":
+		try_dash()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START):
 		if mode == "playing":
@@ -363,6 +421,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_pause()
 			else:
 				show_menu()
+			get_viewport().set_input_as_handled()
+		elif mode == "unlocks":
+			show_hangar()
 			get_viewport().set_input_as_handled()
 		elif mode == "hangar" or mode == "credits":
 			show_menu()
@@ -437,6 +498,11 @@ func start_game() -> void:
 	boss_spawned = false
 	won = false
 	move_dir = Vector2.ZERO
+	facing = Vector2.DOWN
+	dash = PlayerDash.new()
+	swarm_physics = SwarmPhysics.new()
+	pickup_combo = 0
+	pickup_combo_until = 0.0
 	particles.clear()
 	damage_texts.clear()
 	hud_module_sig = ""
@@ -576,6 +642,7 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	hit_flash = maxf(0.0, hit_flash - delta * 3)
+	GameHUD.settle(self, delta)
 	shake = maxf(0.0, shake - delta * 15)
 	shake_offset = Vector2.ZERO
 	if shake_enabled and shake > 0:
@@ -599,7 +666,14 @@ func _process(delta: float) -> void:
 			direction = Vector2.ZERO
 	var base_spd: float = ChassisCatalog.base_speed(progress.selected_chassis)
 	move_dir = direction.limit_length(1.0)
-	player += move_dir * (base_spd + state.level("thruster") * 12.0) * progress.speed_multiplier() * delta
+	if move_dir.length_squared() > 0.01:
+		facing = move_dir.normalized()
+	if dash.active():
+		player += dash.step(delta)
+		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
+	else:
+		dash.step(delta)
+		player += move_dir * (base_spd + state.level("thruster") * 12.0) * progress.speed_multiplier() * delta
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
 	RunSimulation.spawn_waves(self, delta)
 	AudioManager.set_listener(player)
@@ -722,4 +796,13 @@ func run_menu_shots() -> void:
 
 func _draw() -> void:
 	if hit_flash > 0 and mode == "playing":
-		draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(1.0, 0.15, 0.2, hit_flash * 0.08))
+		# Damage glows in from the screen edges and leaves the fight itself readable.
+		var view := get_viewport_rect().size
+		var depth := minf(view.x, view.y) * 0.17
+		var red := Color(ScrapUI.DANGER, minf(hit_flash, 0.4) * 0.38)
+		var clear := Color(ScrapUI.DANGER, 0.0)
+		var outer := [Vector2.ZERO, Vector2(view.x, 0), view, Vector2(0, view.y)]
+		var inner := [Vector2(depth, depth), Vector2(view.x - depth, depth), view - Vector2(depth, depth), Vector2(depth, view.y - depth)]
+		for i in range(4):
+			var j := (i + 1) % 4
+			draw_polygon(PackedVector2Array([outer[i], outer[j], inner[j], inner[i]]), PackedColorArray([red, red, clear, clear]))

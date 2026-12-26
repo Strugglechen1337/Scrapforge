@@ -33,27 +33,30 @@ static func build(parent: Node3D, mobile: bool, quality: String) -> Dictionary:
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.tonemap_exposure = 1.18
 		env.adjustment_enabled = true
-		env.adjustment_contrast = 1.05
-		env.adjustment_saturation = 0.8
+		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 0.96
 		env.glow_enabled = true
 		env.glow_hdr_threshold = 1.5
 		env.glow_bloom = 0.0
 		env.glow_intensity = 0.35
-		env.ssao_radius = 0.8
-		env.ssao_intensity = 0.8
+		env.ssao_radius = 1.1
+		env.ssao_intensity = 1.8
 		env.ssil_radius = 1.0
 		env.ssil_intensity = 0.5
 		env.volumetric_fog_density = 0.002
 		env.volumetric_fog_albedo = Color("746c62")
 		sun.rotation_degrees = Vector3(-55, -35, 0)
-		sun.light_color = Color("dce1e8")
-		sun.light_energy = 1.9
+		sun.light_color = Color("c9dcf5")
+		sun.light_energy = 2.1
+		sun.shadow_blur = 1.4
 		sun.shadow_enabled = true
 		sun.directional_shadow_max_distance = 45.0
 		var rim := DirectionalLight3D.new()
 		rim.rotation_degrees = Vector3(-20, 145, 0)
 		rim.light_color = Color("ffd8ae")
-		rim.light_energy = 2.2
+		rim.name = "RimLight"
+		rim.light_energy = 1.5
+		rim.light_specular = 1.4
 		parent.add_child(rim)
 		# Half-resolution screen-space effects and a smaller fog grid retain the
 		# high profile while reducing GPU work in dense swarms.
@@ -65,7 +68,7 @@ static func build(parent: Node3D, mobile: bool, quality: String) -> Dictionary:
 	world_env.environment = env
 	parent.add_child(world_env)
 	parent.add_child(sun)
-	return {"environment": env, "sun": sun}
+	return {"environment": env, "sun": sun, "rim": parent.get_node_or_null("RimLight")}
 
 static func apply_quality(env: Environment, sun: DirectionalLight3D, quality: String) -> void:
 	env.ssao_enabled = quality != "niedrig"

@@ -23,6 +23,23 @@ static func heading(text: String, size := 36, color: Color = ScrapUI.ORANGE, ali
 	return label
 
 
+static func _mark_selected(b: Button, selected: bool) -> void:
+	if selected:
+		var style := ScrapUI.button_style(ScrapUI.CYAN, 1)
+		style.content_margin_left = 6
+		style.content_margin_right = 6
+		b.add_theme_stylebox_override("normal", style)
+		b.add_theme_color_override("font_color", Color.WHITE)
+
+
+# Small tabs need less side padding than full buttons.
+static func _tight(b: Button) -> void:
+	for state in ["normal", "hover", "focus", "pressed", "disabled"]:
+		var style := b.get_theme_stylebox(state)
+		style.content_margin_left = 6
+		style.content_margin_right = 6
+
+
 static func wire_vertical_focus(buttons: Array[Control]) -> void:
 	var count := buttons.size()
 	for i in range(count):
@@ -42,26 +59,15 @@ static func show_menu(game) -> void:
 	game.mode = "menu"
 	game.clear_ui()
 	game.menu_buttons.clear()
+	ScrapUI.edge_shade(game.panel, SIDE_LEFT, 640.0, 0.86)
 	var left_col := VBoxContainer.new()
-	left_col.position = Vector2(54, 34)
-	left_col.add_theme_constant_override("separation", 18)
+	left_col.position = Vector2(64, 74)
+	left_col.add_theme_constant_override("separation", 46)
 	game.panel.add_child(left_col)
-
-	var logo := ScrapUI.LogoControl.new(Vector2(450, 134))
-	left_col.add_child(logo)
-
-	var menu_frame := PanelContainer.new()
-	var frame_style := ScrapUI.make_chamfer_style(Color(0.045, 0.068, 0.105, 0.88), ScrapUI.BORDER_STEEL, 2, 12, 5)
-	frame_style.content_margin_left = 22
-	frame_style.content_margin_right = 22
-	frame_style.content_margin_top = 20
-	frame_style.content_margin_bottom = 20
-	menu_frame.add_theme_stylebox_override("panel", frame_style)
-	left_col.add_child(menu_frame)
-
+	left_col.add_child(ScrapUI.LogoControl.new(Vector2(430, 130)))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
-	menu_frame.add_child(box)
+	box.add_theme_constant_override("separation", 10)
+	left_col.add_child(box)
 
 	var open_settings := func():
 		game.resume_mode = "menu"
@@ -76,27 +82,18 @@ static func show_menu(game) -> void:
 	]
 	var focus_controls: Array[Control] = []
 	for entry in entries:
-		var b := button(game, entry[0], entry[1], entry[2], Vector2(400, 54))
+		var primary: bool = entry[0] == "START"
+		var b := button(game, entry[0], entry[1], entry[2], Vector2(340, 66 if primary else 50))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 30 if primary else 21)
 		box.add_child(b)
 		game.menu_buttons.append(b)
 		focus_controls.append(b)
 	wire_vertical_focus(focus_controls)
 
-	# Right side Mech platform badge & version label
-	var skin_res: SkinDefinition = game.get_selected_skin_resource()
-	var skin_title := skin_res.title.to_upper() if skin_res else "STANDARD"
-	var badge_panel := PanelContainer.new()
-	badge_panel.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.82), ScrapUI.ORANGE, 1, 8, 4))
-	badge_panel.position = Vector2(740, 36)
-	game.panel.add_child(badge_panel)
-	ScrapUI.anchor_horizontal(badge_panel, 1.0)
-	var badge_lbl := heading("HANGAR-EINHEIT  //  SKIN: " + skin_title, 15, ScrapUI.CYAN)
-	badge_panel.add_child(badge_lbl)
-
-	var ver_str := "v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
-	var ver_lbl := heading("SCRAPFORGE " + ver_str, 15, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	ver_lbl.position = Vector2(980, 756)
-	ver_lbl.custom_minimum_size = Vector2(268, 28)
+	var ver_lbl := heading("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")), 15, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	ver_lbl.position = Vector2(1040, 758)
+	ver_lbl.custom_minimum_size = Vector2(208, 24)
 	game.panel.add_child(ver_lbl)
 	ScrapUI.anchor_horizontal(ver_lbl, 1.0)
 
@@ -152,14 +149,14 @@ static func show_hangar(game) -> void:
 	style.content_margin_bottom = 18
 	frame.add_theme_stylebox_override("panel", style)
 	frame.position = Vector2(20, 36)
-	frame.custom_minimum_size = Vector2(350, 720)
+	frame.custom_minimum_size = Vector2(350, 0)
 	game.panel.add_child(frame)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	frame.add_child(box)
 
-	box.add_child(heading("DEIN HANGAR", 28, ScrapUI.ORANGE))
+	box.add_child(heading("DEIN HANGAR", 34, Color.WHITE))
 	box.add_child(heading("CHASSIS · ARENA · LACKIERUNG", 13, ScrapUI.CYAN))
 
 	var focus_controls: Array[Control] = []
@@ -175,14 +172,16 @@ static func show_hangar(game) -> void:
 		var cdef: Dictionary = ChassisCatalog.get_def(cid)
 		var unlocked: bool = game.progress.is_chassis_unlocked(cid)
 		var is_sel: bool = (game.progress.selected_chassis == cid)
-		var label_txt: String = cdef["title"].split(" ")[0] if unlocked else ("🔒 " + cdef["title"].split(" ")[0])
+		var label_txt: String = cdef["title"].split(" ")[0] if unlocked else (cdef["title"].split(" ")[0])
 		var cb := button(game, label_txt, func():
 			if unlocked:
 				game.progress.selected_chassis = cid
 				game.progress.save()
 				game.show_hangar()
 		, ScrapUI.CYAN if is_sel else (ScrapUI.ORANGE if unlocked else ScrapUI.BORDER_STEEL), Vector2(chassis_w, 38))
-		cb.add_theme_font_size_override("font_size", 11)
+		cb.add_theme_font_size_override("font_size", 15)
+		_tight(cb)
+		_mark_selected(cb, is_sel)
 		cb.clip_text = true
 		cb.disabled = not unlocked
 		cb.set_meta("chassis_id", cid)
@@ -201,14 +200,16 @@ static func show_hangar(game) -> void:
 		var adef: Dictionary = ArenaCatalog.get_def(aid)
 		var unlocked_a: bool = game.progress.is_arena_unlocked(aid)
 		var is_sel_a: bool = (game.progress.selected_arena == aid)
-		var a_txt: String = adef["title"] if unlocked_a else ("🔒 " + adef["title"])
+		var a_txt: String = adef["title"] if unlocked_a else (adef["title"])
 		var ab := button(game, a_txt, func():
 			if unlocked_a:
 				game.progress.selected_arena = aid
 				game.progress.save()
 				game.show_hangar()
 		, ScrapUI.CYAN if is_sel_a else (ScrapUI.ORANGE if unlocked_a else ScrapUI.BORDER_STEEL), Vector2(arena_w, 38))
-		ab.add_theme_font_size_override("font_size", 12)
+		ab.add_theme_font_size_override("font_size", 15)
+		_tight(ab)
+		_mark_selected(ab, is_sel_a)
 		ab.clip_text = true
 		ab.disabled = not unlocked_a
 		ab.set_meta("arena_id", aid)
@@ -223,7 +224,7 @@ static func show_hangar(game) -> void:
 	for skin_id: String in game.SKIN_IDS:
 		var skin_def: SkinDefinition = game.skins[skin_id]
 		var is_active: bool = (skin_id == game.selected_skin)
-		var suffix: String = "   [ AKTIV ]" if is_active else ("   · TARN" if skin_def.camouflage else "")
+		var suffix: String = "  ·  AKTIV" if is_active else ("  ·  TARN" if skin_def.camouflage else "")
 		var b := button(game, "      " + skin_def.title.to_upper() + suffix, func():
 			game.select_skin(skin_id)
 			game.show_hangar()
@@ -266,14 +267,14 @@ static func show_hangar(game) -> void:
 	upg_style.content_margin_top = 16
 	upg_style.content_margin_bottom = 16
 	upg_frame.add_theme_stylebox_override("panel", upg_style)
-	upg_frame.custom_minimum_size = Vector2(360, 700)
+	upg_frame.custom_minimum_size = Vector2(360, 0)
 	upg_frame.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	game.panel.add_child(upg_frame)
 
 	var ubox := VBoxContainer.new()
 	ubox.add_theme_constant_override("separation", 7)
 	upg_frame.add_child(ubox)
-	ubox.add_child(heading("DAUERHAFTE UPGRADES", 22, ScrapUI.ORANGE))
+	ubox.add_child(heading("DAUERHAFTE UPGRADES", 26, Color.WHITE))
 	ubox.add_child(heading("SCHROTT-KONTO: %d" % game.progress.scrap, 15, ScrapUI.CYAN))
 
 	var usep := ColorRect.new()
@@ -297,30 +298,39 @@ static func show_hangar(game) -> void:
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_constant_override("separation", 2)
-		var t_lbl := heading("%s  (S%d/%d)" % [cfg["title"], lv, max_lv], 13, Color.WHITE)
-		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var t_lbl := heading(cfg["title"], 17, Color.WHITE)
 		t_lbl.custom_minimum_size = Vector2(152, 0)
 		info.add_child(t_lbl)
-		var d_lbl := heading(cfg["desc"], 11, ScrapUI.TEXT_MUTED)
+		var d_lbl := heading(cfg["desc"], 14, ScrapUI.TEXT_MUTED)
 		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d_lbl.custom_minimum_size = Vector2(152, 0)
 		info.add_child(d_lbl)
+		info.add_child(ScrapUI.LevelPips.new(lv, 0, ScrapUI.CYAN, Vector2(152, 6)))
 		hbox.add_child(info)
 		var can_buy: bool = game.progress.can_buy(uid)
-		var btn_txt := "MAX" if lv >= max_lv else ("%d SCHROTT" % game.progress.cost(uid))
+		var btn_txt := "MAX" if lv >= max_lv else str(game.progress.cost(uid))
 		var buy_btn := button(game, btn_txt, func():
 			if game.progress.buy(uid):
 				game.progress.save()
 				game.play_sfx(&"upgrade")
 				game.show_hangar()
-		, ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, Vector2(104, 38))
+		, ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, Vector2(84, 44))
 		buy_btn.disabled = not can_buy
 		buy_btn.set_meta("progress_buy_id", uid)
+		if lv < max_lv:
+			buy_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_tight(buy_btn)
+			buy_btn.get_theme_stylebox("normal").content_margin_right = 16
+			for state in ["hover", "focus", "pressed", "disabled"]:
+				buy_btn.get_theme_stylebox(state).content_margin_right = 16
+			var coin := ScrapUI.Glyph.new("scrap", ScrapUI.CYAN if can_buy else ScrapUI.BORDER_STEEL, 20)
+			coin.position = Vector2(12, 12)
+			buy_btn.add_child(coin)
 		hbox.add_child(buy_btn)
 		focus_controls.append(buy_btn)
 
 	var uspacer := Control.new()
-	uspacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	uspacer.custom_minimum_size = Vector2(0, 8)
 	ubox.add_child(uspacer)
 
 	var reset_btn := button(game, "ALLE ZURÜCKSETZEN (100 %)", func():
@@ -357,14 +367,14 @@ static func show_unlocks(game) -> void:
 	style.content_margin_bottom = 22
 	frame.add_theme_stylebox_override("panel", style)
 	frame.position = Vector2(180, 48)
-	frame.custom_minimum_size = Vector2(920, 704)
+	frame.custom_minimum_size = Vector2(920, 0)
 	game.panel.add_child(frame)
 	ScrapUI.anchor_horizontal(frame, 0.5)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	frame.add_child(box)
-	box.add_child(heading("FREISCHALT-ZIELE", 34, ScrapUI.ORANGE))
+	box.add_child(heading("FREISCHALT-ZIELE", 38, Color.WHITE))
 	box.add_child(heading("MEILENSTEINE FÜR CHASSIS, ARENEN & BONUS-SCHROTT", 15, ScrapUI.CYAN))
 
 	for gid: String in UnlockCatalog.GOAL_IDS:
@@ -385,7 +395,7 @@ static func show_unlocks(game) -> void:
 		left.add_child(heading(cfg["title"] + "  —  " + cfg["desc"], 17, Color.WHITE))
 		left.add_child(heading(cfg["reward"], 14, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
 		hbox.add_child(left)
-		var status_txt := "[ FREIGESCHALTET ]" if done else ("%d / %d" % [mini(cur, target), target])
+		var status_txt := "FREIGESCHALTET" if done else ("%d / %d" % [mini(cur, target), target])
 		hbox.add_child(heading(status_txt, 17, ScrapUI.CYAN if done else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT))
 
 	var back := button(game, "ZURÜCK ZUM HANGAR", game.show_hangar, ScrapUI.ORANGE, Vector2(360, 52))
@@ -405,14 +415,14 @@ static func show_settings(game) -> void:
 	style.content_margin_bottom = 22
 	frame.add_theme_stylebox_override("panel", style)
 	frame.position = Vector2(54, 38)
-	frame.custom_minimum_size = Vector2(550, 720)
+	frame.custom_minimum_size = Vector2(550, 0)
 	game.panel.add_child(frame)
 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	frame.add_child(box)
 
-	box.add_child(heading("EINSTELLUNGEN", 34, ScrapUI.ORANGE))
+	box.add_child(heading("EINSTELLUNGEN", 38, Color.WHITE))
 	box.add_child(heading("AUDIO · ANZEIGE · SYSTEM", 15, ScrapUI.CYAN))
 
 	var sep := ColorRect.new()
@@ -486,7 +496,7 @@ static func show_settings(game) -> void:
 		quality_button.select(["hoch", "mittel", "niedrig"].find(game.graphics_quality))
 		quality_button.item_selected.connect(func(index: int):
 			game.graphics_quality = ["hoch", "mittel", "niedrig"][index]
-			ScrapEnvironment3D.apply_quality(game.world_3d.lighting.environment, game.world_3d.lighting.sun, game.graphics_quality)
+			game.world_3d.apply_quality(game.graphics_quality)
 			game.save_settings()
 		)
 		box.add_child(quality_button)
@@ -528,7 +538,7 @@ static func show_pause(game) -> void:
 	game.panel.add_child(center)
 
 	var frame := PanelContainer.new()
-	var style := ScrapUI.make_chamfer_style(Color(0.05, 0.075, 0.118, 0.95), ScrapUI.ORANGE, 2, 12, 6, Color(1.0, 0.48, 0.1, 0.35), 12)
+	var style := ScrapUI.make_chamfer_style(Color(0.05, 0.075, 0.118, 0.95), ScrapUI.ORANGE, 2, 14)
 	style.content_margin_left = 32
 	style.content_margin_right = 32
 	style.content_margin_top = 26
@@ -541,8 +551,9 @@ static func show_pause(game) -> void:
 	box.add_theme_constant_override("separation", 14)
 	frame.add_child(box)
 
-	box.add_child(heading("PAUSE", 38, ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_CENTER))
-	box.add_child(heading("SYSTEME IN BEREITSCHAFT", 15, ScrapUI.CYAN, HORIZONTAL_ALIGNMENT_CENTER))
+	var pause_title := heading("PAUSE", 52, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	pause_title.add_theme_font_override("font", ScrapUI.font(700, 6))
+	box.add_child(pause_title)
 
 	var b_resume := button(game, "WEITER", game.resume_game, ScrapUI.ORANGE, Vector2(390, 54))
 	var b_settings := button(game, "EINSTELLUNGEN", func():
@@ -565,20 +576,15 @@ static func show_end(game, victory: bool) -> void:
 	if is_instance_valid(game.world_3d):
 		game.world_3d.update_view()
 
+	ScrapUI.edge_shade(game.panel, SIDE_LEFT, 420.0, 0.35)
 	# Left side: "DEIN ROBOTER" showcase header above the rotating 3D Mech on the platform
-	var left_badge := PanelContainer.new()
-	left_badge.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.04, 0.06, 0.095, 0.88), ScrapUI.ORANGE, 2, 10, 5))
-	left_badge.position = Vector2(54, 36)
-	left_badge.custom_minimum_size = Vector2(440, 82)
-	game.panel.add_child(left_badge)
-
 	var lb_box := VBoxContainer.new()
-	lb_box.add_theme_constant_override("separation", 2)
-	left_badge.add_child(lb_box)
-	lb_box.add_child(heading("DEIN ROBOTER", 28, ScrapUI.ORANGE))
+	lb_box.position = Vector2(56, 44)
+	lb_box.add_theme_constant_override("separation", 0)
+	game.panel.add_child(lb_box)
+	lb_box.add_child(heading("DEIN MECH", 30, Color.WHITE))
 	var skin_res: SkinDefinition = game.get_selected_skin_resource()
-	var skin_name := skin_res.title.to_upper() if skin_res else "STANDARD"
-	lb_box.add_child(heading("ENDKONFIGURATION  ·  SKIN: " + skin_name, 14, ScrapUI.CYAN))
+	lb_box.add_child(heading("LACKIERUNG  " + (skin_res.title.to_upper() if skin_res else "STANDARD"), 15, ScrapUI.TEXT_MUTED))
 
 	# Right side: Victory/Game-Over Banner, Statistics, Equipped Modules List, and Action Buttons
 	var right_frame := PanelContainer.new()
@@ -589,7 +595,7 @@ static func show_end(game, victory: bool) -> void:
 	rstyle.content_margin_bottom = 20
 	right_frame.add_theme_stylebox_override("panel", rstyle)
 	right_frame.position = Vector2(560, 36)
-	right_frame.custom_minimum_size = Vector2(666, 728)
+	right_frame.custom_minimum_size = Vector2(666, 0)
 	game.panel.add_child(right_frame)
 	ScrapUI.anchor_horizontal(right_frame, 1.0)
 
@@ -597,8 +603,12 @@ static func show_end(game, victory: bool) -> void:
 	box.add_theme_constant_override("separation", 12)
 	right_frame.add_child(box)
 
-	box.add_child(heading("SIEG  //  ARENA GESICHERT" if victory else "SYSTEM AUSGEFALLEN", 34, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
-	box.add_child(heading("EINSATZBERICHT & BAUTEIL-ÜBERSICHT", 15, ScrapUI.TEXT_MUTED))
+	var timed_out: bool = not victory and game.hp > 0 and game.elapsed >= RunSimulation.TIME_LIMIT
+	var title := "ARENA GESICHERT" if victory else ("ZEIT ABGELAUFEN" if timed_out else "SYSTEM AUSGEFALLEN")
+	box.add_child(heading("SIEG" if victory else "EINSATZ BEENDET", 17, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
+	var banner := heading(title, 46, Color.WHITE)
+	banner.add_theme_font_override("font", ScrapUI.font(700, 2))
+	box.add_child(banner)
 
 	# Stats Grid
 	var stats_panel := PanelContainer.new()
@@ -616,12 +626,12 @@ static func show_end(game, victory: bool) -> void:
 		["ZEIT", "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60], ScrapUI.TEXT_LIGHT],
 		["ABSCHÜSSE", str(game.kills), ScrapUI.ORANGE],
 		["SCHROTT", str(game.total_scrap), ScrapUI.CYAN],
-		["STUFE", "LEVEL %d" % game.level, ScrapUI.ORANGE],
+		["STUFE", str(game.level), ScrapUI.TEXT_LIGHT],
 	]:
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_child(heading(pair[0], 13, ScrapUI.TEXT_MUTED))
-		cell.add_child(heading(pair[1], 22, pair[2]))
+		cell.add_child(heading(pair[1], 30, pair[2]))
 		stats_grid.add_child(cell)
 
 	box.add_child(heading("INSTALLIERTE BAUTEILE (%d)" % equipped_ids.size(), 16, ScrapUI.CYAN))
@@ -658,7 +668,7 @@ static func show_end(game, victory: bool) -> void:
 		mtxt.add_child(heading(def.title.to_upper(), 15, ScrapUI.TEXT_LIGHT))
 		mtxt.add_child(heading(ScrapUI.socket_label(id, def.socket), 11, ScrapUI.TEXT_MUTED))
 		mrow.add_child(mtxt)
-		mrow.add_child(heading("EVO" if id in game.EVO_IDS else ("STUFE %d" % lv), 15, maccent, HORIZONTAL_ALIGNMENT_RIGHT))
+		mrow.add_child(heading("EVO" if id in game.EVO_IDS else str(lv), 15, maccent, HORIZONTAL_ALIGNMENT_RIGHT))
 		mod_grid.add_child(mcard)
 
 	var saved := heading("", 14, ScrapUI.CYAN)
@@ -669,9 +679,9 @@ static func show_end(game, victory: bool) -> void:
 	, ScrapUI.CYAN, Vector2(600, 52))
 	var btn_retry := button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(600, 52))
 	var btn_menu := button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(600, 52))
-	box.add_child(btn_save)
-	box.add_child(saved)
 	box.add_child(btn_retry)
 	box.add_child(btn_menu)
-	wire_vertical_focus([btn_save, btn_retry, btn_menu])
-	btn_save.grab_focus()
+	box.add_child(btn_save)
+	box.add_child(saved)
+	wire_vertical_focus([btn_retry, btn_menu, btn_save])
+	btn_retry.grab_focus()

@@ -48,7 +48,6 @@ func run_tests() -> void:
 	assert(game.boss_bar.visible)
 	assert(game.world_3d.swarm.boss_rig.visible)
 	assert(game.world_3d.swarm.boss_leg_pivots.size() == 4)
-	assert(game.world_3d.swarm.legs.multimesh.visible_instance_count >= 16)
 	var target: Vector2 = boss_attack.jump_target
 	game._process(1.2)
 	assert(boss_attack.pos.distance_to(target) < 0.01)

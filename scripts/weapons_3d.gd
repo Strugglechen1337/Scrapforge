@@ -4,6 +4,8 @@ var clocks := {}
 var shield_cooldown := 0.0
 
 func damage(game: Node, amount: float) -> void:
+	if game.dash.active():
+		return
 	var level: int = game.state.level("shield")
 	if level > 0 and shield_cooldown <= 0:
 		shield_cooldown = 10.0 - level
@@ -126,6 +128,7 @@ func update(game: Node, delta: float) -> void:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.dot(direction) > 0 and offset.dot(direction) < beam_range and absf(offset.cross(direction)) < beam_width:
 					enemy.hp -= damage
+					SwarmPhysics.knock(enemy, direction, 170.0)
 					game.world_3d.effects_3d.hit(enemy.pos, direction)
 					AudioManager.play(&"enemy_hit", enemy.pos)
 					enemy.flash = 0.15
@@ -138,6 +141,7 @@ func update(game: Node, delta: float) -> void:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.length() < flame_range and offset.normalized().dot(direction) > flame_dot:
 					enemy.hp -= damage * 0.18
+					SwarmPhysics.knock(enemy, direction, 40.0)
 					AudioManager.play(&"enemy_hit", enemy.pos)
 					enemy.flash = 0.15
 		elif id == "plasma":

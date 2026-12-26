@@ -18,6 +18,7 @@ const SOUNDS := {
 	&"enemy_hit": [SOUND_ROOT + "impactMetal_000.ogg"],
 	&"player_hit": [SOUND_ROOT + "impactMetal_001.ogg"],
 	&"pickup": [SOUND_ROOT + "computerNoise_001.ogg"],
+	&"dash": [SOUND_ROOT + "thrusterFire_000.ogg"],
 	&"level_up": [SFX_ROOT + "level_up.ogg"],
 	&"upgrade": [SOUND_ROOT + "doorOpen_000.ogg"],
 	&"boss": [SFX_ROOT + "boss_spawn.ogg"],
@@ -37,13 +38,15 @@ const MAX_PER_TYPE := {
 	&"explosion": 3,
 	&"enemy_hit": 3,
 	&"player_hit": 2,
-	&"pickup": 3,
+	&"pickup": 5,
+	&"dash": 1,
 }
 const BUS_NAMES := ["Master", "Musik", "Effekte"]
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
 var music: Array[AudioStreamPlayer] = []
 var current_music := ""
+var music_streams := {}
 var music_index := 0
 var music_tween: Tween
 var flame_player: AudioStreamPlayer
@@ -53,6 +56,7 @@ var listener := Vector2.ZERO
 var listener_set := false
 
 func _ready() -> void:
+	for track in ["menu", "combat", "boss"]: music_stream(track)
 	for bus in ["Musik", "Effekte"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
@@ -146,7 +150,8 @@ func set_listener(position: Vector2) -> void:
 func max_voices_for(id: StringName) -> int:
 	return int(MAX_PER_TYPE.get(id, MAX_SAME))
 
-func play(id: StringName, position := Vector2.INF) -> bool:
+## `pitch` replaces the random pitch when it is greater than zero.
+func play(id: StringName, position := Vector2.INF, pitch := 0.0) -> bool:
 	if not streams.has(id) or streams[id].is_empty(): return false
 	if active_count(id) >= max_voices_for(id): return false
 	var now := Time.get_ticks_msec()
@@ -163,8 +168,11 @@ func play(id: StringName, position := Vector2.INF) -> bool:
 				voice.pitch_scale = randf_range(0.84, 0.96)
 			else:
 				voice.pitch_scale = randf_range(0.97, 1.03)
+			if pitch > 0.0: voice.pitch_scale = pitch
 			if id in [&"minigun", &"enemy_hit", &"menu_focus", &"mech_step"]:
 				voice.volume_db = -13.5
+			elif id == &"dash":
+				voice.volume_db = -7.0
 			elif id in [&"boss", &"level_up"]:
 				voice.volume_db = -6.0
 			else:
@@ -183,12 +191,20 @@ func _process(_delta: float) -> void:
 	if flame_player and flame_player.playing and Time.get_ticks_msec() / 1000.0 > flame_until:
 		flame_player.stop()
 
+# Loaded once at the start; reading a track from disk mid-fight costs a visible hitch.
+func music_stream(which: String) -> AudioStreamOggVorbis:
+	if not music_streams.has(which):
+		var path := "res://assets/third_party/music/" + which + ".ogg"
+		if not ResourceLoader.exists(path): return null
+		var stream := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		stream.loop = true
+		music_streams[which] = stream
+	return music_streams[which]
+
 func play_music(which: String) -> void:
 	if which == current_music: return
-	var path := "res://assets/third_party/music/" + which + ".ogg"
-	if not ResourceLoader.exists(path): return
-	var stream := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
-	stream.loop = true
+	var stream := music_stream(which)
+	if stream == null: return
 	if music_tween and music_tween.is_valid(): music_tween.kill()
 	var old := music[music_index]
 	music_index = 1 - music_index

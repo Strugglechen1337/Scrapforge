@@ -6,6 +6,8 @@ extends RefCounted
 
 const KIND_BRUTE := 1
 const KIND_BOSS := 3
+const KIND_SIEGE_BOSS := 5
+const BOSS_KINDS := [KIND_BOSS, KIND_SIEGE_BOSS]
 
 ## Shake amplitude per event. main.gd decays it and world_3d.gd applies it to the camera.
 const SHAKE := {

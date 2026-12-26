@@ -48,6 +48,8 @@ var boss_queue: Array[Dictionary] = []
 var hit_sparks_frame := 0
 var scorch_cooldown := 0.0
 var flash_meshes := {}
+var dash_holder: Node3D
+var dash_systems: Array[GPUParticles3D] = []
 var orange_particles: SphereMesh
 var cyan_particles: SphereMesh
 
@@ -136,6 +138,7 @@ func _ready() -> void:
 		label.font_size = 38 if OS.has_feature("mobile") else 72
 		if not OS.has_feature("mobile"):
 			label.pixel_size = 0.0095
+			label.font = ScrapUI.font(700, 0)
 			label.shaded = false
 			label.render_priority = 20
 			label.outline_modulate = Color(0.04, 0.02, 0.01, 1.0)
@@ -177,6 +180,10 @@ static func soft_material(additive: bool) -> StandardMaterial3D:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.billboard_keep_scale = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if not OS.has_feature("mobile"):
+		# Fade where a billboard meets the floor instead of a hard cut line.
+		m.proximity_fade_enabled = true
+		m.proximity_fade_distance = 0.45
 	return m
 
 # Gradient from start to a fully transparent end colour.
@@ -244,6 +251,8 @@ func setup_weapon_pools() -> void:
 		var lamp := OmniLight3D.new()
 		lamp.light_color = Color("ff7a1a")
 		lamp.shadow_enabled = false
+		# Muzzle light hits the scene, not the mech itself (layer 2), or it burns out white.
+		lamp.light_cull_mask = 0xFFFFF & ~2
 		lamp.visible = false
 		add_child(lamp)
 		light_pool.append(lamp)
@@ -313,6 +322,7 @@ func setup_weapon_pools() -> void:
 		smoke_pool.append({"node": smoke, "life": 0.0})
 	setup_beam_flame_pools()
 	setup_3b_pools()
+	setup_dash()
 
 static func grow_curve() -> CurveTexture:
 	var c := Curve.new()
@@ -842,7 +852,32 @@ func update_weapon_pools(delta: float) -> void:
 			if slot.life <= 0.0:
 				slot.node.emitting = false
 
+# Thruster exhaust and dust that stay behind when the mech dashes.
+func setup_dash() -> void:
+	var fire := proc_material(Vector3.UP, 11.0, 1.5, 13.0, Vector3.ZERO, 0.22, 0.5, fade_ramp(Color(0.45, 0.9, 1.0, 0.9), Color(1.0, 0.42, 0.08, 0.6)), false)
+	var dust := proc_material(Vector3.UP, 38.0, 0.8, 3.2, Vector3(0, 0.5, 0), 0.7, 1.2, fade_ramp(Color(0.42, 0.4, 0.38, 0.5), Color(0.24, 0.23, 0.22, 0.3)))
+	dash_holder = Node3D.new()
+	add_child(dash_holder)
+	dash_systems = [soft_system(28, 0.28, true, true, fire), soft_system(14, 0.7, true, false, dust)]
+	for ps in dash_systems:
+		ps.explosiveness = 0.75
+		ps.visibility_aabb = AABB(Vector3(-6, -2, -6), Vector3(12, 6, 12))
+		dash_holder.add_child(ps)
+
+func dash(p: Vector2, direction: Vector2) -> void:
+	if OS.has_feature("mobile"):
+		burst(p, "pickup")
+		return
+	dash_holder.position = point(p, 0.45)
+	# The particles leave along local +Y, which points against the movement.
+	dash_holder.quaternion = Quaternion(Vector3.UP, Vector3(-direction.x, 0.12, -direction.y).normalized())
+	for ps in dash_systems:
+		ps.restart()
+		ps.emitting = true
+
 func prewarm() -> void:
+	if not OS.has_feature("mobile"):
+		dash(Vector2.ZERO, Vector2.RIGHT)
 	burst(Vector2(0, 0), "explosion")
 	burst(Vector2(10, 0), "pickup")
 	burst(Vector2(-10, 0), "muzzle")

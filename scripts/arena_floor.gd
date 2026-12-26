@@ -3,12 +3,12 @@ extends RefCounted
 
 const MAX_DECALS := 24
 const RESERVED_SCORCH_DECALS := 8
-const STATIC_DECALS := 16
+const STATIC_DECALS := 12
 const SEED := 8125
 const FLOOR_LAYER := 4
 const DIR := "res://assets/third_party/ambientcg/"
 const DECAL_DIR := "res://assets/arena/"
-const KINDS := ["oil", "soot", "puddle", "scratch", "warning"]
+const KINDS := ["oil", "soot", "scratch", "warning"]
 
 static func build(parent: Node3D, mobile: bool) -> Node3D:
 	var root := Node3D.new()
@@ -27,19 +27,14 @@ static func build(parent: Node3D, mobile: bool) -> Node3D:
 		old.uv1_scale = Vector3(20, 14, 1)
 		mat = old
 	else:
-		var shader := ShaderMaterial.new()
-		shader.shader = load("res://scripts/arena_floor.gdshader")
-		shader.set_shader_parameter("floor_mask", load(DECAL_DIR + "floor_mask.png"))
-		for map in [["color", "Color"], ["normal", "NormalGL"], ["rough", "Roughness"]]:
-			shader.set_shader_parameter("metal_" + map[0], load(DIR + "MetalPlates001/MetalPlates001_2K-JPG_" + map[1] + ".jpg"))
-		shader.set_shader_parameter("concrete_color", load(DIR + "Concrete034/Concrete034_2K-JPG_Color.jpg"))
-		mat = shader
+		mat = pc_material()
 	var floor_node := MeshInstance3D.new()
 	floor_node.name = "Floor"
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(80, 0.2, 55)
 	floor_node.mesh = mesh
-	floor_node.position = Vector3(0, -0.2, 0)
+	# PC: the surface meets the feet at y = 0, so nothing hovers.
+	floor_node.position = Vector3(0, -0.2 if mobile else -0.105, 0)
 	floor_node.material_override = mat
 	if not mobile:
 		floor_node.layers = FLOOR_LAYER
@@ -49,6 +44,15 @@ static func build(parent: Node3D, mobile: bool) -> Node3D:
 	else:
 		build_decals(root)
 	return root
+
+static func pc_material() -> ShaderMaterial:
+	var shader := ShaderMaterial.new()
+	shader.shader = load("res://scripts/arena_floor.gdshader")
+	shader.set_shader_parameter("floor_mask", load(DECAL_DIR + "floor_mask.png"))
+	for map in [["color", "Color"], ["normal", "NormalGL"], ["rough", "Roughness"]]:
+		shader.set_shader_parameter("metal_" + map[0], load(DIR + "MetalPlates001/MetalPlates001_2K-JPG_" + map[1] + ".jpg"))
+	shader.set_shader_parameter("concrete_color", load(DIR + "Concrete034/Concrete034_2K-JPG_Color.jpg"))
+	return shader
 
 static func build_old_stains(root: Node3D) -> void:
 	var dirt := StandardMaterial3D.new()
@@ -73,18 +77,18 @@ static func build_decals(root: Node3D) -> void:
 	var textures := {}
 	for kind in KINDS:
 		textures[kind] = load(DECAL_DIR + kind + ".png")
-	var orm := {"puddle": load(DECAL_DIR + "puddle_orm.png"), "oil": load(DECAL_DIR + "oil_orm.png")}
+	var orm := {"oil": load(DECAL_DIR + "oil_orm.png")}
 	# kind, x, z, rotation in degrees, width, depth. Hand placed, so the game camera
-	# (around the arena centre) always sees a few, the rest frames the arena.
+	# (around the arena centre) always sees a few, the rest frames the arena. Puddles live in arena_floor.gdshader.
 	var layout := [
-		["warning", 2.0, 4.5, 0.0, 6.0, 3.0], ["puddle", -3.5, 2.0, 25.0, 3.6, 2.4],
+		["warning", 2.0, 4.5, 0.0, 6.0, 3.0],
 		["oil", 6.5, -2.0, 70.0, 3.4, 2.4], ["soot", -6.5, -3.5, 10.0, 4.2, 3.0],
-		["scratch", 3.0, 0.5, 40.0, 3.0, 3.0], ["puddle", 9.0, 5.5, 110.0, 3.2, 2.2],
+		["scratch", 3.0, 0.5, 40.0, 3.0, 3.0],
 		["warning", -10.0, -7.0, 90.0, 6.0, 3.0], ["oil", -9.0, 6.5, 150.0, 3.2, 2.2],
 		["soot", 12.0, -8.0, 60.0, 4.2, 3.0], ["scratch", -15.0, 1.0, 5.0, 3.0, 3.0],
-		["puddle", 17.0, 2.0, 80.0, 3.4, 2.2], ["warning", 20.0, -14.0, 0.0, 6.0, 3.0],
+		["warning", 20.0, -14.0, 0.0, 6.0, 3.0],
 		["oil", -20.0, 12.0, 30.0, 3.4, 2.4], ["soot", -24.0, -12.0, 120.0, 4.2, 3.0],
-		["warning", 26.0, 14.0, 90.0, 6.0, 3.0], ["puddle", -29.0, 5.0, 15.0, 3.4, 2.2],
+		["warning", 26.0, 14.0, 90.0, 6.0, 3.0],
 	]
 	assert(layout.size() == STATIC_DECALS)
 	for i in range(STATIC_DECALS):
@@ -102,7 +106,7 @@ static func build_decals(root: Node3D) -> void:
 		if orm.has(kind):
 			decal.texture_orm = orm[kind]
 			decal.modulate = Color(0.35, 0.35, 0.35, 1.0)
-		var size_factor := 0.55 if kind in ["oil", "soot", "puddle"] else 1.0
+		var size_factor := 0.55 if kind in ["oil", "soot"] else 1.0
 		decal.size = Vector3(entry[4] * size_factor, 0.5, entry[5] * size_factor)
 		decal.position = Vector3(entry[1], -0.05, entry[2])
 		decal.rotation.y = deg_to_rad(entry[3])
@@ -122,6 +126,7 @@ static func build_scorch_decals(root: Node3D) -> Array[Decal]:
 		decal.distance_fade_length = 10.0
 		decal.upper_fade = 0.2
 		decal.lower_fade = 0.2
+		decal.modulate = Color(1, 1, 1, 0.6)
 		decal.visible = false
 		root.add_child(decal)
 		out.append(decal)
