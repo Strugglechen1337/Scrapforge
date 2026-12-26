@@ -1,0 +1,52 @@
+# Änderungen
+
+## 0.4.0 (26.12.2026)
+
+Alles aus den Phasen 14 bis 26: Ruinenstadt mit einstürzenden Häusern, fünf eigene Mechs, zwei Piloten, Panzer, 15 Waffen, fünf Bosse, sechs Zwischenaufträge, neue Musik und neue Effekte.
+
+- **Behoben:** Auf dem PC blitzten im Kampf weiße Kugeln auf. Ein einzelner ungültiger Bildpunkt der neuen Funken wurde vom Leuchten aufgeblasen.
+- **Android:** Die APK trägt ab jetzt immer dieselbe Signatur. Künftige Updates lassen sich einfach darüber installieren und behalten den Spielstand.
+
+### Phase 26
+
+![Pilot und Pilotin mit dem Helm unter dem Arm](screenshots/piloten.jpg)
+
+| Befreite Soldaten kämpfen mit | Atompilz |
+|---|---|
+| ![Drei befreite Soldaten neben dem Mech](screenshots/auftrag.jpg) | ![Atompilz über der Ruinenstadt](screenshots/atompilz.jpg) |
+
+- **Drei neue Zwischenaufträge:** Gefangene Soldaten befreien, die danach eine Weile mitkämpfen; feindliche Geschütztürme einnehmen, die dann auf den Schwarm schießen; einen Stützpunkt erobern, in dessen Kreis der Mech repariert wird.
+- **Explosionen:** Feuerbälle, Druckwellen, Rauch und der Atompilz entstehen in einem eigenen Volumen-Renderer ([tools/effects/](../tools/effects/)). Dazu fliegen Trümmer und Funken, der Boden wird versengt, Mündungsfeuer und Einschläge passen zur Waffe.
+- **Piloten:** Neue Gesichter mit Haut, Bart und einzelnen Haarsträhnen, Anzüge mit echtem Faltenwurf, Staub und Abrieb. Im Hangar stehen beide locker mit dem Helm unter dem Arm.
+- **Längerer Weg:** Dauerhafte Verbesserungen kosten mehr, und die beiden letzten Stufen verlangen einen Sieg auf HART und auf ALBTRAUM. NORMAL allein reicht nicht mehr für alles.
+- **Behoben:** Fiel der Mech mitten im Feuern, konnte derselbe Tastendruck auf dem Endbildschirm sofort einen neuen Einsatz starten. Menüs warten jetzt, bis die Tasten losgelassen sind.
+
+### Phase 25
+
+![Einsatz planen mit Vorschau von Mech, Pilot und Arena](screenshots/auswahl.jpg)
+
+- **Einsatz planen:** Vor dem Start stehen drei Vorschauen nebeneinander: der gewählte Mech mit Hülle, Tempo und Schutz, der Pilot und ein Bild der Arena.
+- **Echtes Feuer:** Flammen, Rauch und der Strahl des Flammenwerfers stammen aus einer Strömungssimulation in Blender, dazu kommen sechs Arten von Explosionen. Alles entsteht per Skript in [tools/effects/](../tools/effects/).
+- **Sichtbare Schäden:** Mechs und Panzer gehen in vier Stufen kaputt, vom Einschussloch bis zum brennenden Wrack. Getroffene Häuser, Autos und Container brennen, Piloten tragen Verbände und zerrissene Anzüge.
+- **Schrott bleibt:** Wer fällt oder aufgibt, behält den ganzen Schrott, ein Sieg bringt 50 % mehr. Auch beim Schließen mitten im Einsatz geht nichts verloren.
+- **Ruhigerer Klang:** Effekte liegen jetzt unter der Musik und wiederholen sich weniger aufdringlich.
+
+### Phase 24
+
+- **Lesbarer Kampf:** Explosionen öffnen sich vor dem Mech, Treffer blitzen kurz auf statt Gegner weiß zu färben, Schadenszahlen sind kleiner und lassen sich abschalten. Liegende Erfahrung sammelt sich zu größeren Stücken.
+- **Schwarmwellen:** Ab 1:16 Minuten kommt alle 46 Sekunden ein dichter Schub von einer Seite, danach ist kurz Luft. Wellen, Bosse und Funde werden groß angesagt.
+- **Magnet:** Liegt viel Erfahrung herum, erscheint ab und zu ein Magnet, der alles auf einmal heranzieht.
+- **Einsatzbericht:** Am Ende steht, welche Waffe wie viel Schaden gemacht hat. Die Pause zeigt den Aufbau und was zur nächsten Evolution fehlt.
+- **Bedienung:** Laufen folgt genau der Richtung auf dem Bildschirm. Alle Tastenhinweise passen sich an Tastatur, Controller oder Touch an. Mech, Pilot und Arena lassen sich direkt vor dem Start wechseln.
+
+### Phase 23
+
+- **Zielen von Hand:** In den Einstellungen lässt sich `SELBST ZIELEN` einschalten. Dann bestimmt der rechte Stick (oder die Maus, am Handy ein zweiter Stick rechts), wohin geschossen wird; ausgeschaltet zielt der Mech von selbst. Ein Druck auf den rechten Stick wechselt mitten im Einsatz.
+- **Schwierigkeit:** Vor dem Einsatz stehen NORMAL, HART (+50 % Schrott) und ALBTRAUM (+100 % Schrott) zur Wahl. Bosse halten deutlich mehr aus und rufen Helfer, Panzer sind selten geworden.
+- **Neue Waffen:** Blitzspule, Kältewerfer, Minenleger und Scheibenwerfer, jede mit eigener Evolution, dazu die Module Energiezelle, Nanowerkstatt, Panzerbrecher und Stachelpanzer.
+- **Labor:** Der dritte Reiter im Hangar bietet fünf weitere dauerhafte Verbesserungen.
+- **Klang:** Alle Effekte und die Musik sind neu. Die Kampfmusik hat zwei Schichten, die zweite setzt ein, wenn es eng wird. Beides entsteht per Skript in [tools/audio/](../tools/audio/).
+
+## Ältere Versionen
+
+Siehe [Releases](https://github.com/Strugglechen1337/Scrapforge/releases).

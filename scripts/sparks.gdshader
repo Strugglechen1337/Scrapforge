@@ -29,8 +29,10 @@ void vertex() {
 }
 
 void fragment() {
-	float across = 1.0 - abs(UV.y - 0.5) * 2.0;
-	float shape = across * across * pow(UV.x, 1.6);
+	// With anti-aliasing UV can lie just outside the strip. A power of a negative number is not a number, and
+	// the glow would blow that one pixel up into a white ball.
+	float across = clamp(1.0 - abs(UV.y - 0.5) * 2.0, 0.0, 1.0);
+	float shape = across * across * pow(clamp(UV.x, 0.0, 1.0), 1.6);
 	vec3 warm = mix(vec3(0.9, 0.10, 0.01), vec3(1.0, 0.62, 0.20), smoothstep(0.15, 0.7, left));
 	warm = mix(warm, vec3(1.0, 0.92, 0.72), smoothstep(0.65, 1.0, left) * across);
 	vec3 blue = mix(vec3(0.02, 0.25, 1.0), vec3(0.55, 0.95, 1.0), smoothstep(0.2, 0.9, left));
