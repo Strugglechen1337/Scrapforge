@@ -207,6 +207,8 @@ static func tidy(current: String) -> void:
 		for place: String in [program, pack_of(program)]:
 			if FileAccess.file_exists(place + ".alt"):
 				DirAccess.remove_absolute(place + ".alt")
+	if not DirAccess.dir_exists_absolute(UpdateDownload.DIR):
+		return
 	# A download that is newer than this version is still wanted.
 	for file in DirAccess.get_files_at(UpdateDownload.DIR):
 		if ReleaseUpdater.is_newer(file.get_slice("-", 0), current):

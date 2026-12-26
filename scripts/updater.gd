@@ -6,6 +6,13 @@ const API_URL := "https://api.github.com/repos/Strugglechen1337/Scrapforge/relea
 const FILES_URL := "https://github.com/Strugglechen1337/Scrapforge/releases/download/"
 ## How long the new version waits before it clears away what the update has left behind.
 const TIDY_AFTER := 5.0
+## The search at the start tries again: a handheld that just woke up has no network for a few seconds.
+const SEARCHES := 4
+const SEARCH_AGAIN := 15.0
+
+## A build with this feature takes its updates from --update-server and starts them by itself, see
+## tools/test_linux_update.sh. No release has it.
+const TEST_BUILD := "update_test"
 
 var api_url := API_URL
 var files_url := FILES_URL
@@ -15,6 +22,7 @@ var waiting := {}
 ## The release that is being fetched.
 var loading := {}
 var installing := false
+var searches := 0
 var bar: ForgeBar
 var line: Label
 var request: HTTPRequest
@@ -72,8 +80,7 @@ func _ready() -> void:
 	download.finished.connect(_downloaded)
 	download.failed.connect(_download_failed)
 	set_process(false)
-	if OS.is_debug_build():
-		# To play an update through with a server of one's own, never in a release.
+	if OS.has_feature(TEST_BUILD):
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--update-server="):
 				api_url = arg.trim_prefix("--update-server=") + "/latest.json"
@@ -106,12 +113,21 @@ func check(is_manual := true) -> void:
 		if is_manual: notice("Die Suche läuft bereits.")
 		return
 	manual = is_manual
+	searches += 1
 	var result := request.request(api_url, ["User-Agent: Scrapforge-Updater", "Accept: application/vnd.github+json"])
-	if result != OK and manual: notice("Update-Suche derzeit nicht möglich.")
+	if result != OK:
+		if manual: notice("Update-Suche derzeit nicht möglich.")
+		else: _search_later()
+
+func _search_later() -> void:
+	if searches < SEARCHES and is_inside_tree():
+		get_tree().create_timer(SEARCH_AGAIN).timeout.connect(func():
+			if not is_instance_valid(overlay) and waiting.is_empty(): check(false))
 
 func _completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		if manual: notice("Noch kein Release vorhanden." if code == 404 else "Update-Suche derzeit nicht möglich.")
+		elif result != HTTPRequest.RESULT_SUCCESS: _search_later()
 		return
 	var release := parse_release(body.get_string_from_utf8())
 	if release.is_empty():
@@ -242,6 +258,7 @@ func show_release(release: Dictionary) -> void:
 		first = add_button(box, "Herunterladen", in_browser.bind(release))
 	add_button(box, "Später", close, ScrapUI.CYAN)
 	first.grab_focus()
+	if OS.has_feature(TEST_BUILD) and not asset.is_empty(): load_release.call_deferred(release)
 
 ## The file the game can fetch and install by itself, empty if that is not possible here.
 func own_asset(release: Dictionary) -> Dictionary:

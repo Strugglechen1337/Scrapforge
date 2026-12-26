@@ -117,6 +117,7 @@ func run() -> void:
 		assert(UpdateDownload.hash_of(bad).is_empty())
 	assert(UpdateDownload.local_path("v1.0.0", {"name": "../../evil.zip"}) == "user://update/v1.0.0-evil.zip")
 	check_exchange()
+	await check_running()
 	UpdateDownload.clear()
 	assert(not DirAccess.dir_exists_absolute(UpdateDownload.DIR))
 	server.stop()
@@ -136,6 +137,40 @@ func read(path: String) -> String:
 	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else "-"
 
 
+## The exchange has to wait for a program that still runs, and the new one has to be allowed to run.
+func check_running() -> void:
+	var windows := OS.get_name() == "Windows"
+	var base := ProjectSettings.globalize_path(UpdateDownload.DIR).path_join("lauf")
+	DirAccess.make_dir_recursive_absolute(base)
+	var system := OS.get_environment("SystemRoot").path_join("System32/PING.EXE") if windows else "/bin/sleep"
+	var old := base.path_join("spiel.exe" if windows else "spiel.x86_64")
+	var fresh := base.path_join("neu.exe" if windows else "neu.x86_64")
+	for place in [old, fresh]:
+		assert(DirAccess.copy_absolute(system, place) == OK)
+		put(UpdateInstall.pack_of(place), place)
+	if not windows:
+		FileAccess.set_unix_permissions(old, 0x1ED)
+	var wait: PackedStringArray = ["-n", "60", "127.0.0.1"] if windows else ["60"]
+	var process := OS.create_process(old, wait)
+	assert(process > 0)
+	await create_timer(0.5).timeout
+	assert(OS.is_process_running(process) and not UpdateInstall.unlocked(old))
+	OS.kill(process)
+	for i in 40:
+		if UpdateInstall.unlocked(old): break
+		await create_timer(0.1).timeout
+	assert(UpdateInstall.unlocked(old))
+	assert(UpdateInstall.replace(fresh, old) and read(UpdateInstall.pack_of(old)) == fresh)
+	process = OS.create_process(old, wait)
+	await create_timer(0.3).timeout
+	assert(process > 0 and OS.is_process_running(process), "the new program does not start")
+	OS.kill(process)
+	await create_timer(0.5).timeout
+	for file in DirAccess.get_files_at(base):
+		DirAccess.remove_absolute(base.path_join(file))
+	DirAccess.remove_absolute(base)
+
+
 func check_exchange() -> void:
 	var base := ProjectSettings.globalize_path(UpdateDownload.DIR)
 	var zip_path := base.path_join("neu.zip")
@@ -152,6 +187,17 @@ func check_exchange() -> void:
 	assert(program == folder.path_join("Scrapforge.exe") and read(program) == "new program")
 	assert(not FileAccess.file_exists(base.path_join("Scrapforge.exe")) and not FileAccess.file_exists(folder.path_join("readme.txt")))
 	assert(UpdateInstall.unpack_to(zip_path, folder, "Linux").is_empty())
+	var linux_zip := base.path_join("linux.zip")
+	zip.open(linux_zip)
+	for entry in ["Scrapforge.x86_64", "Scrapforge.pck"]:
+		zip.start_file(entry)
+		zip.write_file(entry.to_utf8_buffer())
+		zip.close_file()
+	zip.close()
+	var linux := UpdateInstall.unpack_to(linux_zip, base.path_join("linux"), "Linux")
+	assert(linux.ends_with("linux/Scrapforge.x86_64") and read(UpdateInstall.pack_of(linux)) == "Scrapforge.pck")
+	if OS.get_name() == "Linux":
+		assert(FileAccess.get_unix_permissions(linux) == 0x1ED, "the new program may not run")
 	assert(UpdateInstall.unpack_to(base.path_join("nothing.zip"), folder, "Windows").is_empty())
 
 	var game := base.path_join("spiel")

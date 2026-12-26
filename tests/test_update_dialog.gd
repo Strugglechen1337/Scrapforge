@@ -31,6 +31,13 @@ func run() -> void:
 	game.updater._process(0.0)
 	assert(is_instance_valid(game.updater.overlay) and game.updater.waiting.is_empty())
 	game.updater.close()
+	# Without a network the search at the start tries again a few times, then it gives up.
+	game.updater.manual = false
+	assert(game.updater.searches == 0)
+	for i in 6:
+		game.updater.searches = i
+		game.updater._completed(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), PackedByteArray())
+		assert(game.updater.overlay == null)
 	game.queue_free()
 	root.get_node("AudioManager").stop_all()
 	await create_timer(1.0).timeout
