@@ -62,7 +62,7 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 
 **Android:** APK herunterladen, öffnen und die Installation aus dieser Quelle erlauben. Das Gerät braucht einen 64-Bit-Prozessor (arm64). Wer noch Version 0.3.0 hat, muss sie einmalig deinstallieren. Ab 0.4.0 lassen sich Updates einfach darüber installieren.
 
-**Updates:** Gibt es eine neue Version, bietet das Spiel sie im Hauptmenü an, lädt sie herunter, prüft sie und startet neu. Auf Android fragt das System am Ende einmal nach. Spielstand und Einstellungen bleiben erhalten. Das gilt ab der Version nach 0.4.0, bis dahin öffnet der Knopf die Downloadseite.
+**Updates:** Gibt es eine neue Version, bietet das Spiel sie im Hauptmenü an, lädt sie herunter, prüft sie und startet neu. Auf Android fragt das System am Ende einmal nach. Spielstand und Einstellungen bleiben erhalten. Das gilt ab 0.4.1. In älteren Versionen öffnet der Knopf nur die Downloadseite, 0.4.1 muss dort also einmal von Hand geladen werden.
 
 **Linux:** ZIP entpacken und `Scrapforge.x86_64` starten.
 
