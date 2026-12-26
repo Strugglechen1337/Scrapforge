@@ -6,6 +6,15 @@ func _initialize() -> void:
 func run() -> void:
 	var audio = root.get_node("AudioManager")
 	for voice in audio.voices: voice.stop()
+	# The real shot is so short that it can end before the count below on a busy machine.
+	var long_shot := AudioStreamWAV.new()
+	long_shot.format = AudioStreamWAV.FORMAT_8_BITS
+	long_shot.mix_rate = 8000
+	var silence := PackedByteArray()
+	silence.resize(8000 * 60)
+	long_shot.data = silence
+	var real_shots: Array = audio.streams[&"minigun"].duplicate()
+	audio.streams[&"minigun"].assign([long_shot])
 	var minigun_cap: int = audio.max_voices_for(&"minigun")
 	assert(minigun_cap > 0 and minigun_cap <= audio.MAX_SAME)
 	for i in range(minigun_cap): assert(audio.play(&"minigun"))
@@ -18,6 +27,7 @@ func run() -> void:
 			voice.stop()
 			break
 	assert(audio.play(&"minigun"))
+	audio.streams[&"minigun"].assign(real_shots)
 	for track in ["menu", "combat", "boss"]:
 		audio.play_music(track)
 		assert(audio.current_music == track and audio.music[audio.music_index].stream.loop, "Music failed: " + track)

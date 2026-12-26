@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "magnet"
 title = "Magnet"
-description = "Zieht Kristalle aus größerer Entfernung an."
+description = "Zieht Schrott aus größerer Entfernung an."
 visual_script = ExtResource("2")
 socket = "core"
-values = Array[float]([20, 40, 60, 80, 100])
+values = Array[float]([40, 80, 120, 160, 200])

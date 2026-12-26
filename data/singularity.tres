@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "singularity"
 title = "Singularität"
-description = "Entwickeltes Plasma. Zieht Gegner ins Zentrum der Explosion."
+description = "Zieht Gegner in die Explosion."
 socket = "left_arm"
 visual_script = ExtResource("2")
-values = Array[float]([92, 92, 92, 92, 92])
+values = Array[float]([120, 120, 120, 120, 120])

@@ -30,7 +30,7 @@ const CHASSIS := {
 		"role": "BELAGERUNGS-MECH",
 		"desc": "Schwere Panzerung (+12 % Schutz). Startet mit Flammenwerfer.",
 		"start_weapon": "flamethrower",
-		"base_hp": 135.0,
+		"base_hp": 120.0,
 		"base_speed": 165.0,
 		"armor_bonus": 0.12,
 		"scale": Vector3(1.0, 1.0, 1.0),

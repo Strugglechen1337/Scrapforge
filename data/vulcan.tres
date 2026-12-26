@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "vulcan"
 title = "Vulkan-Sturm"
-description = "Entwickelte Minigun. Feuert schwere 3er-Salven mit höchster Kadenz."
+description = "Dreifachsalven, die ganze Reihen durchschlagen."
 socket = "right_arm"
 visual_script = ExtResource("2")
-values = Array[float]([34, 34, 34, 34, 34])
+values = Array[float]([44, 44, 44, 44, 44])

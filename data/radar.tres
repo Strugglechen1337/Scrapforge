@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "radar"
 title = "Radar"
-description = "Zielsystem für die Entwicklung."
+description = "Treffer können kritisch sein: doppelter Schaden."
 visual_script = ExtResource("2")
 socket = "head"
-values = Array[float]([1, 2, 3, 4, 5])
+values = Array[float]([6, 12, 18, 24, 30])

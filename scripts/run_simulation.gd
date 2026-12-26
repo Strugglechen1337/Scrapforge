@@ -6,6 +6,7 @@ const TIME_LIMIT := 600.0
 ## Waves pause here. The renderer draws EnemySwarm3D.CAPACITY enemies; the gap keeps room
 ## for elites and the boss, so nothing invisible can ever deal damage.
 const MAX_WAVE_ENEMIES := 560
+const BOSS_SWARM := 0.5
 
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
@@ -53,6 +54,13 @@ static func shoot_enemy(game, origin: Vector2, direction: Vector2, speed := 240.
 	game.enemy_shots.append({"pos": origin, "vel": direction.normalized() * speed, "life": 4.0})
 
 
+## Enemies per second. Rises in one smooth curve up to the boss, without a sudden wall.
+## During the boss fight the swarm thins out, so the boss stays the main threat.
+static func spawn_rate(elapsed: float, boss_fight := false) -> float:
+	var rate := lerpf(0.9, 8.8, pow(clampf(elapsed / 300.0, 0.0, 1.0), 2.0))
+	return rate * BOSS_SWARM if boss_fight else rate
+
+
 static func spawn_waves(game, delta: float) -> void:
 	game.spawn_clock -= delta
 	if game.spawn_clock > 0:
@@ -75,8 +83,8 @@ static func spawn_waves(game, delta: float) -> void:
 		var elite_angle := randf() * TAU
 		var elite_kind := 1 if randi() % 2 == 0 else 2
 		game.enemies.append(make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true))
-	game.spawn_clock = lerpf(2.2, 0.28, clampf(game.elapsed / 240.0, 0.0, 1.0))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
+	game.spawn_clock = wave_count / spawn_rate(game.elapsed, game.boss_spawned)
 	for w in range(wave_count):
 		var roll := randi() % 100
 		var kind := 0
@@ -93,11 +101,13 @@ static func spawn_waves(game, delta: float) -> void:
 
 static func update_enemies(game, delta: float) -> void:
 	var is_shredder: bool = game.state.level("shredder") > 0
-	var saw_count: int = 6 if is_shredder else game.state.level("saw")
+	var saw_id := "shredder" if is_shredder else "saw"
+	var saw_count: int = ModuleStats.salvo(saw_id, game.state.level(saw_id))
 	var saw_radius: float = 108.0 if is_shredder else 78.0
 	var saw_speed: float = 2.6 if is_shredder else 1.8
 	var saw_hit_r: float = 30.0 if is_shredder else 23.0
-	var saw_dps: float = (56.0 if is_shredder else 24.0) * game.progress.damage_multiplier()
+	var saw_dps: float = game.definitions[saw_id].values[maxi(0, game.state.level(saw_id) - 1)] * game.progress.damage_multiplier()
+	var saw_crit := 1.0 + ModuleStats.crit_chance(game.state) * (ModuleStats.CRIT_DAMAGE - 1.0)
 	game.swarm_physics.separate(game.enemies, game.player, delta)
 	for enemy in game.enemies:
 		var walk: float = SwarmPhysics.step(enemy, delta)
@@ -128,7 +138,7 @@ static func update_enemies(game, delta: float) -> void:
 		for i in range(saw_count):
 			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saw_speed + TAU * i / saw_count) * saw_radius
 			if enemy.pos.distance_to(blade) < saw_hit_r:
-				enemy.hp -= delta * saw_dps
+				enemy.hp -= delta * saw_dps * saw_crit
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
 				if enemy.flash <= 0.0:
@@ -136,8 +146,7 @@ static func update_enemies(game, delta: float) -> void:
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		if diff.length() < 36:
-			var armor_red: float = minf(0.65, game.state.level("armor") * 0.05 + ChassisCatalog.armor_bonus(game.progress.selected_chassis))
-			game.weapons.damage(game, delta * 8.0 * (1.0 - armor_red))
+			game.weapons.damage(game, delta * 8.0)
 			game.hit_flash = 0.4
 
 

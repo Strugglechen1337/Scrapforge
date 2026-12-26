@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "armor"
 title = "Panzerung"
-description = "Verstärkt den Kern."
+description = "Schützt vor jedem Schaden."
 visual_script = ExtResource("2")
 socket = "core"
-values = Array[float]([10, 20, 30, 40, 50])
+values = Array[float]([6, 12, 18, 24, 30])

@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "drone"
 title = "Drohnen"
-description = "Zwei schwebende Begleiter."
+description = "Begleiter, die mehrere Ziele zugleich angreifen."
 socket = "back"
 visual_script = ExtResource("2")
-values = Array[float]([5, 10, 15, 20, 25])
+values = Array[float]([6, 9, 11, 14, 17])

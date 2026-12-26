@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "swarm"
 title = "Schwarm-Werfer"
-description = "Entwickelte Raketenbatterie."
+description = "Fünf Raketen auf einmal, jede explodiert."
 socket = "right_shoulder"
 visual_script = ExtResource("2")
 values = Array[float]([36, 36, 36, 36, 36])

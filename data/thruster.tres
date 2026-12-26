@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "thruster"
 title = "Schubdüsen"
-description = "Erhöht die Bewegungsgeschwindigkeit."
+description = "Schneller laufen und öfter ausweichen."
 visual_script = ExtResource("2")
 socket = "legs"
 values = Array[float]([12, 24, 36, 48, 60])

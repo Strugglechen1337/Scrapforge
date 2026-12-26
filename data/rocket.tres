@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "rocket"
 title = "Raketenwerfer"
-description = "Schwere Geschosse."
+description = "Langsame Raketen, die im Pulk explodieren."
 visual_script = ExtResource("2")
 socket = "right_shoulder"
-values = Array[float]([25, 35, 45, 60, 80])
+values = Array[float]([24, 28, 32, 36, 40])

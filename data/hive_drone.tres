@@ -7,7 +7,7 @@
 script = ExtResource("1")
 id = "hive_drone"
 title = "Schwarmdrohne"
-description = "Entwickelte Kampfdrohne. Greift bis zu vier Ziele gleichzeitig an."
+description = "Sechs Schüsse auf bis zu sechs Ziele."
 socket = "back"
 visual_script = ExtResource("2")
 values = Array[float]([38, 38, 38, 38, 38])

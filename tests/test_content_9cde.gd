@@ -9,7 +9,7 @@ func run_tests() -> void:
 	assert(ChassisCatalog.start_weapon("colossus") == "minigun")
 	assert(ChassisCatalog.start_weapon("vanguard") == "laser")
 	assert(ChassisCatalog.start_weapon("bastion_mech") == "flamethrower")
-	assert(is_equal_approx(ChassisCatalog.base_hp("bastion_mech"), 135.0))
+	assert(is_equal_approx(ChassisCatalog.base_hp("bastion_mech"), 120.0))
 	assert(is_equal_approx(ChassisCatalog.base_speed("vanguard"), 225.0))
 
 	# 9d: Arena catalog and new enemy kind 4

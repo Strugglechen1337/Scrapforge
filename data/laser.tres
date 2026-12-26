@@ -8,7 +8,7 @@
 script = ExtResource("1")
 id = "laser"
 title = "Laserkanone"
-description = "Automatische Energiegeschosse."
+description = "Der Strahl trifft alle Gegner in einer Linie."
 visual_script = ExtResource("2")
 socket = "left_arm"
 values = Array[float]([12, 18, 24, 32, 42])
