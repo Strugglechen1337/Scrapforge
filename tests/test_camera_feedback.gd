@@ -24,6 +24,10 @@ func run_tests() -> void:
 	assert(shot.shake > 0.0 and slam.shake > shot.shake and death.shake > slam.shake)
 	assert(slam.hitstop == 0.0 and shot.hitstop == 0.0, "slam and player hits do not freeze the game")
 
+	# Rockets and shells: a nudge, weaker than anything that hits the player, and never a frozen picture.
+	var heavy := fb.event("heavy_hit", 31.0, true)
+	assert(heavy.shake > 0.0 and heavy.shake < shot.shake and heavy.hitstop == 0.0)
+
 	# Boss hits freeze once, then are rate limited so the minigun cannot freeze continuously.
 	var fb2 := CameraFeedback.new()
 	var first := fb2.event("boss_hit", 40.0, true)

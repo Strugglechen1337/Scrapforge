@@ -168,6 +168,12 @@ class Mesh:
         return ob
 
 
+def ankle(parts, n, foot, at):
+    """Registers a foot modelled in the space of the shin as its own part that turns at the ankle."""
+    foot.verts = [v - Vector(at) for v in foot.verts]
+    parts["foot_" + n] = (foot, "shin_" + n, at)
+
+
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene

@@ -6,7 +6,7 @@ extends RefCounted
 ## Share of a push each enemy kind takes. Bosses do not move.
 const KNOCK_SCALE := [1.0, 0.35, 0.7, 0.0, 1.1, 0.0, 0.35, 1.0, 0.2, 0.1, 0.0, 0.0, 0.0]
 const ELITE_KNOCK := 0.4
-const MAX_KNOCK := 420.0
+const MAX_KNOCK := 540.0
 ## A push of speed v moves an enemy v / KNOCK_DECAY units in total.
 const KNOCK_DECAY := 9.0
 ## At this push speed the enemy no longer walks towards the player.

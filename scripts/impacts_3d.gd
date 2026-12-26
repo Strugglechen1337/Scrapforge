@@ -29,7 +29,7 @@ var city: CityBlocks
 
 
 func _ready() -> void:
-	if OS.has_feature("mobile"):
+	if ComicLook.lite():
 		return
 	if hole_texture == null:
 		hole_texture = _broken_texture(5, 0.34, 0.60)

@@ -1,4 +1,4 @@
-﻿extends Node3D
+extends Node3D
 class_name Robot3D
 
 var state: UpgradeState
@@ -20,16 +20,74 @@ var model: Node3D
 var chassis: Dictionary = {}
 const MAX_TORSO_TWIST := deg_to_rad(100.0)
 
+## The legs turn towards the walk within this many radians per second squared.
+const BODY_TURN := 9.0
+const TORSO_TURN := 15.0
+## Beyond this twist the mech walks backwards instead of turning its waist further.
+const BACKWARDS_FROM := deg_to_rad(105.0)
+const FORWARDS_FROM := deg_to_rad(75.0)
+## Steps in radians per metre walked, and the most per second.
+const STEP_RATE := 3.92
+const STEP_RATE_MAX := 14.0
+## Longest way a foot can stand behind and ahead of the hip together, in metres of the model.
+const REACH_MAX := 0.80
+## The foot rolls: it lands on the heel and leaves on the toes. Metres from the ankle, radians.
+const HEEL := -0.13
+const TOE := 0.17
+const HEEL_FIRST := -0.24
+const TOE_OFF := 0.52
+## Below this share of its hull the mech starts to limp. At a quarter it is a wreck on legs.
+const LIMPS_BELOW := 0.62
+## How hard a shot throws the mech back, and how far to the side of the weapon it twists.
+const KICK := {
+	"minigun": 5.0, "drone": 3.0, "laser": 9.0, "plasma": 13.0, "flamethrower": 2.0, "swarm": 9.0,
+	"rocket": 17.0, "turret": 11.0, "autocannon": 19.0, "railgun": 27.0, "mortar": 21.0,
+}
+
+## How far a weapon swings away from its rest towards the target, and how quickly.
+const GUN_TURN := deg_to_rad(42.0)
+const GUN_SPEED := 13.0
+## Metres a weapon slides back in its mount, and radians it kicks up.
+const GUN_KICK := {
+	"minigun": [0.05, 0.03], "laser": [0.09, 0.05], "plasma": [0.13, 0.10], "flamethrower": [0.02, 0.0], "rocket": [0.13, 0.16],
+	"swarm": [0.08, 0.10], "turret": [0.15, 0.07], "autocannon": [0.19, 0.13], "railgun": [0.24, 0.17], "mortar": [0.05, 0.0],
+}
+## Weapons that point at the target. The mortar fires over everything, the drones fly by themselves.
+const AIMING := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "autocannon", "railgun"]
+
+## What the guns point at, in the world.
+var aim_point := Vector3.INF
 var last_position := Vector3.ZERO
+var velocity := Vector3.ZERO
+var tilt := Vector3.ZERO
+var tilt_speed := Vector3.ZERO
 var motion := 0.0
-var recoil := 0.0
-var body_recoil := 0.0
+var gait := 0.0
+var backwards := false
+## Place of each foot in its cycle: below 0.5 it stands, above it swings.
+var planted := [0.0, 0.5]
+var footfall := 0.0
+var sag := 0.0
+var sag_vel := 0.0
+## 0 healthy, 1 about to fall apart.
+var wounded := 0.0
+var shown_damage := -1.0
+var wreckage: MechDamage
+## 0 stands, 1 lies on its knees as a burning wreck.
+var fallen := 0.0
+var fallen_vel := 0.0
+var destroyed := false
+var sole := 0.14
 var dash_lean := 0.0
+## Thrown back by shots: 0 at rest, about 1 after the heaviest gun.
+var body_recoil := 0.0
 var body_recoil_vel := 0.0
-var last_facing_y := 0.0
+var twist := 0.0
+var twist_vel := 0.0
+var body_turn := 0.0
+var torso_turn := 0.0
 var aim_yaw := 0.0
-var previous_fire_clock := 0.0
-var last_step_half := -1
+var hips := {}
 var squat := 0.0
 var heat := 0.0
 
@@ -53,7 +111,7 @@ func _ready() -> void:
 
 ## Weapons with a model that is enlarged so it reads from the game camera.
 const BIG_WEAPONS := ["minigun", "laser", "flamethrower", "plasma", "rocket", "turret", "swarm", "hive_drone", "autocannon", "railgun", "mortar"]
-const PARTS := ["torso", "head", "shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r"]
+const PARTS := ["torso", "head", "shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r", "forearm_l", "forearm_r", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r"]
 const SOCKETS := [
 	["left_arm", "forearm_l", Vector3(0, -0.03, 0.42)],
 	["right_arm", "forearm_r", Vector3(0, -0.03, 0.42)],
@@ -79,6 +137,9 @@ func _build_chassis(id: String) -> void:
 		chassis[part_name] = node
 	for entry: Array in SOCKETS:
 		sockets[entry[0]] = make_marker(chassis[entry[1]], entry[0], ChassisCatalog.socket(id, entry[0], entry[2]))
+	for part_name in ["torso", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r"]:
+		hips[part_name] = chassis[part_name].position
+	sole = -(chassis["foot_l"] as MeshInstance3D).mesh.get_aabb().position.y
 	set_robot_layer(model)
 
 func make_marker(parent: Node3D, marker_name: String, offset: Vector3) -> Marker3D:
@@ -120,6 +181,7 @@ func refresh() -> void:
 	if next == signature: return
 	signature = next
 	heat = 0.0
+	shown_damage = -1.0
 	for child in parts.get_children():
 		parts.remove_child(child)
 		child.queue_free()
@@ -156,6 +218,30 @@ func update_parts() -> void:
 			part.position += part.basis.orthonormalized() * Vector3(-0.18, -0.08, 0.02)
 		if mod_id in BIG_WEAPONS or UpgradeState.base_of(mod_id) in BIG_WEAPONS:
 			part.scale *= 1.4 * (1.0 + 0.03 * (int(part.get_meta("level")) - 1))
+		_aim_part(part, UpgradeState.base_of(mod_id))
+
+
+## Each weapon swings in its mount until the barrel points at the target, and slides back when it fires.
+func _aim_part(part: Node3D, base_id: String) -> void:
+	if base_id in AIMING:
+		var ahead := -part.basis.z.normalized()
+		var wanted := Quaternion.IDENTITY
+		if aim_point.is_finite():
+			var way := (aim_point - part.global_position) * global_basis.orthonormalized()
+			if way.length_squared() > 0.01 and way.normalized().dot(ahead) > -0.95:
+				wanted = Quaternion(ahead, way.normalized())
+				var angle := wanted.get_angle()
+				if angle > GUN_TURN:
+					wanted = Quaternion.IDENTITY.slerp(wanted, GUN_TURN / angle)
+		var held: Quaternion = part.get_meta("aim", Quaternion.IDENTITY)
+		held = held.slerp(wanted, 1.0 - exp(-GUN_SPEED * get_process_delta_time())).normalized()
+		part.set_meta("aim", held)
+		part.basis = Basis(held) * part.basis
+	if GUN_KICK.has(base_id) and part.fire_recoil > 0.0:
+		# Back at once, forward again slowly.
+		var push: float = part.fire_recoil * part.fire_recoil
+		part.position += part.basis.z.normalized() * float(GUN_KICK[base_id][0]) * push
+		part.basis = Basis(part.basis.x.normalized(), float(GUN_KICK[base_id][1]) * push) * part.basis
 
 func follow_bone(part: Node3D, marker: Marker3D, weapon: bool) -> void:
 	var local_transform := global_transform.affine_inverse() * marker.global_transform
@@ -180,9 +266,44 @@ func trigger_weapon_fire(weapon_id: String, strength := 1.0) -> void:
 		var m_base: String = UpgradeState.base_of(mid)
 		if (mid == weapon_id or m_base == base_id) and part.has_method("trigger_fire"):
 			part.trigger_fire(strength)
-	if base_id in ["rocket", "turret", "plasma", "laser", "minigun", "autocannon", "railgun", "mortar"]:
-		var body_impulse := 0.55 if base_id in ["rocket", "turret", "autocannon", "railgun", "mortar"] else (0.35 if base_id in ["plasma", "laser"] else 0.16)
-		body_recoil = clampf(body_recoil + body_impulse * strength, 0.0, 1.0)
+	kick(KICK.get(base_id, 0.0) * strength, _side(base_id))
+
+
+## Throws the upper body back. `side` is the shoulder it sits on: that one is pushed furthest.
+func kick(strength: float, side := 0.0) -> void:
+	body_recoil_vel += strength
+	twist_vel += strength * side
+
+
+func _side(base_id: String) -> float:
+	for part in parts.get_children():
+		if UpgradeState.base_of(str(part.get_meta("module_id"))) == base_id:
+			return signf(snappedf(part.position.x, 0.2))
+	return 0.0
+
+
+## Forgets all movement, for a new run.
+func rest() -> void:
+	rotation.y = 0.0
+	aim_yaw = 0.0
+	torso_turn = 0.0
+	body_turn = 0.0
+	velocity = Vector3.ZERO
+	tilt = Vector3.ZERO
+	tilt_speed = Vector3.ZERO
+	body_recoil = 0.0
+	body_recoil_vel = 0.0
+	twist = 0.0
+	twist_vel = 0.0
+	backwards = false
+	wounded = 0.0
+	shown_damage = -1.0
+	sag = 0.0
+	sag_vel = 0.0
+	destroyed = false
+	fallen = 0.0
+	fallen_vel = 0.0
+
 
 ## The landing after a dash: down into the knees, then up again.
 func land() -> void:
@@ -202,83 +323,236 @@ func set_heat(value: float) -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	squat = move_toward(squat, 0.0, delta * 3.6)
-	var speed := global_position.distance_to(last_position) / maxf(delta, 0.001)
+	var game = get_parent().game if get_parent() is ScrapWorld3D else null
+	if game and game.mode != "playing":
+		game = null
+	var step := global_position - last_position
 	last_position = global_position
-	motion = move_toward(motion, clampf(speed / 1.5, 0.0, 1.0), delta * 5.0)
-	if get_parent() is ScrapWorld3D:
-		var game = get_parent().game
-		if game and game.mode == "playing":
-			if game.fire_clock > previous_fire_clock + 0.04 and state and not state.levels.is_empty():
-				recoil = 1.0
-			previous_fire_clock = game.fire_clock
-	var dashing := false
-	if get_parent() is ScrapWorld3D and get_parent().game:
-		dashing = get_parent().game.mode == "playing" and get_parent().game.dash.active()
-	dash_lean = move_toward(dash_lean, 1.0 if dashing else 0.0, delta * (14.0 if dashing else 5.0))
-	recoil = move_toward(recoil, 0.0, delta * 6.0)
-	var desired_aim := 0.0
-	if get_parent() is ScrapWorld3D:
-		var game = get_parent().game
-		if game and game.mode == "playing":
-			var move_dir: Vector2 = game.move_dir if "move_dir" in game else Vector2.ZERO
-			var has_move := move_dir.length_squared() > 0.01
-			var has_target: bool = not game.enemies.is_empty()
-			var target_yaw := rotation.y
-			if has_target:
-				var nearest: Dictionary = game.enemies[0]
-				for enemy in game.enemies:
-					if game.player.distance_squared_to(enemy.pos) < game.player.distance_squared_to(nearest.pos):
-						nearest = enemy
-				var to_target: Vector2 = nearest.pos - game.player
-				if to_target.length_squared() > 0.0001:
-					target_yaw = atan2(to_target.x, to_target.y)
-				else:
-					has_target = false
-			var desired_body_yaw := rotation.y
-			if has_move:
-				var move_yaw := atan2(move_dir.x, move_dir.y)
-				if has_target:
-					var diff := wrapf(target_yaw - move_yaw, -PI, PI)
-					desired_body_yaw = move_yaw if absf(diff) <= MAX_TORSO_TWIST else wrapf(target_yaw - signf(diff) * MAX_TORSO_TWIST, -PI, PI)
-				else:
-					desired_body_yaw = move_yaw
-			elif has_target:
-				var diff := wrapf(target_yaw - rotation.y, -PI, PI)
-				if absf(diff) > MAX_TORSO_TWIST:
-					desired_body_yaw = wrapf(target_yaw - signf(diff) * MAX_TORSO_TWIST, -PI, PI)
-			rotation.y = lerp_angle(rotation.y, desired_body_yaw, minf(1.0, delta * 8.0))
-			if has_target:
-				desired_aim = clampf(wrapf(target_yaw - rotation.y, -PI, PI), -MAX_TORSO_TWIST, MAX_TORSO_TWIST)
-	last_facing_y = rotation.y
-	aim_yaw = lerpf(aim_yaw, desired_aim, minf(1.0, delta * 10.0))
-	body_recoil_vel += (-body_recoil * 90.0 - body_recoil_vel * 14.0) * delta
-	body_recoil = clampf(body_recoil + body_recoil_vel * delta, -0.2, 1.0)
-	if animation.is_playing():
-		var stride := sin(clock * 7.0) * motion
-		var crouch := sin(squat * PI * 0.75)
-		var lean := motion * 0.05 - body_recoil * 0.09 + dash_lean * 0.30 + crouch * 0.22
-		var sway := sin(clock * 3.5) * motion * 0.035
-		if get_parent() is ScrapWorld3D and motion > 0.25:
-			var game = get_parent().game
-			if game and game.mode == "playing":
-				var step_half := int(floor(clock * 7.0 / PI))
-				if step_half != last_step_half:
-					last_step_half = step_half
-					var am := get_node_or_null("/root/AudioManager")
-					if am: am.play(&"mech_step", game.player)
-		if not chassis.is_empty():
-			(chassis["thigh_l"] as Node3D).basis = Basis(Vector3.UP, -aim_yaw) * Basis(Vector3.RIGHT, stride * 0.32 - crouch * 0.5)
-			(chassis["thigh_r"] as Node3D).basis = Basis(Vector3.UP, -aim_yaw) * Basis(Vector3.RIGHT, -stride * 0.32 - crouch * 0.5)
-			(chassis["shin_l"] as Node3D).rotation.x = maxf(0.0, -stride) * 0.25 + crouch * 0.85
-			(chassis["shin_r"] as Node3D).rotation.x = maxf(0.0, stride) * 0.25 + crouch * 0.85
-			(chassis["upper_arm_l"] as Node3D).rotation.x = -stride * 0.12 - recoil * 0.13
-			(chassis["upper_arm_r"] as Node3D).rotation.x = stride * 0.12 - recoil * 0.13
-			(chassis["torso"] as Node3D).rotation = Vector3(lean, aim_yaw, sway)
-		model.position.x = sin(clock * 3.5) * motion * 0.03
-		model.position.y = absf(sin(clock * 7.0)) * motion * 0.025 + sin(clock * 1.8) * 0.006 - absf(body_recoil) * 0.032 - crouch * 0.17
-		model.position.z = -body_recoil * 0.05
+	if step.length() < 3.0 and delta > 0.0:
+		var before := velocity
+		velocity = velocity.lerp(step / delta, 1.0 - exp(-18.0 * delta))
+		# Leans into the way it speeds up and against the way it brakes.
+		var push := (velocity - before) / delta
+		var lean := (velocity * 0.012 + push * 0.006).limit_length(0.2)
+		var tilted := Springs.damp(tilt, tilt_speed, lean, 11.0, delta)
+		tilt = tilted[0]
+		tilt_speed = tilted[1]
+	var dashing: bool = game != null and game.dash.active()
+	dash_lean = lerpf(dash_lean, 1.0 if dashing else 0.0, 1.0 - exp(-(22.0 if dashing else 7.0) * delta))
+	var speed := velocity.length()
+	motion = lerpf(motion, 0.0 if dashing else clampf(speed / 2.0, 0.0, 1.0), 1.0 - exp(-11.0 * delta))
+	aim_point = Vector3.INF
+	var hull: float = clampf(game.hp / maxf(game.max_hp(), 1.0), 0.0, 1.0) if game else 1.0
+	if destroyed:
+		hull = 0.0
+	var falling := Springs.bounce(fallen, fallen_vel, 7.5, 0.62, delta, 1.0 if destroyed else 0.0)
+	fallen = maxf(falling[0], 0.0)
+	fallen_vel = falling[1]
+	wounded = lerpf(wounded, clampf((LIMPS_BELOW - hull) / (LIMPS_BELOW - 0.2), 0.0, 1.0), 1.0 - exp(-4.0 * delta))
+	if game or wounded > 0.0:
+		_show_damage(1.0 - hull, delta)
+	if game:
+		_turn(game, delta)
+	else:
+		aim_yaw = lerpf(aim_yaw, 0.0, 1.0 - exp(-10.0 * delta))
+	var thrown := Springs.bounce(body_recoil, body_recoil_vel, 17.0, 0.5, delta)
+	body_recoil = clampf(thrown[0], -0.5, 1.3)
+	body_recoil_vel = thrown[1]
+	var twisted := Springs.bounce(twist, twist_vel, 15.0, 0.42, delta)
+	twist = clampf(twisted[0], -1.2, 1.2)
+	twist_vel = twisted[1]
+	if animation.is_playing() or fallen > 0.0005:
+		_pose(game, speed, delta)
 	for part in parts.get_children():
 		if "move_intensity" in part:
 			part.move_intensity = motion
 	refresh()
 	update_parts()
+
+
+## Dents, soot and torn paint grow with the damage. Smoke and flames come on top.
+func _show_damage(damage: float, delta: float) -> void:
+	var next := snappedf(damage, 0.04)
+	if next != shown_damage:
+		shown_damage = next
+		for mesh: MeshInstance3D in chassis.values():
+			mesh.set_instance_shader_parameter("damage", next)
+		for node in parts.find_children("*", "MeshInstance3D", true, false):
+			node.set_instance_shader_parameter("damage", next * 0.8)
+	if wreckage == null:
+		if damage < 0.35 or ComicLook.lite():
+			return
+		wreckage = MechDamage.new()
+		add_child(wreckage)
+	wreckage.update(damage, chassis, sockets["left_arm"], delta)
+
+
+## Legs follow the walk, the waist follows the target. Both speed up and brake.
+func _turn(game, delta: float) -> void:
+	var walking: bool = game.move_dir.length_squared() > 0.01
+	var target := EnemyTraits.pick_target(game) if not game.enemies.is_empty() else {}
+	var aim := rotation.y
+	if not target.is_empty():
+		var way: Vector2 = target.pos - game.player
+		aim = atan2(way.x, way.y) if way.length_squared() > 1.0 else rotation.y + aim_yaw
+		aim_point = Vector3(target.pos.x / 50.0, WeaponLogic.target_height(target), target.pos.y / 50.0)
+	elif walking:
+		aim = atan2(game.move_dir.x, game.move_dir.y)
+	var body := rotation.y
+	if walking:
+		body = atan2(game.move_dir.x, game.move_dir.y)
+		var off := absf(wrapf(aim - body, -PI, PI))
+		backwards = off > (FORWARDS_FROM if backwards else BACKWARDS_FROM)
+		if backwards:
+			body += PI
+	elif absf(wrapf(aim - body, -PI, PI)) > deg_to_rad(65.0) or absf(body_turn) > 0.3:
+		# Standing, it only shifts its feet when the waist is twisted far.
+		body = aim
+	var before := rotation.y
+	var legs := Springs.damp_angle(rotation.y, body_turn, body, BODY_TURN, delta)
+	rotation.y = legs[0]
+	body_turn = legs[1]
+	# The legs turn below the waist, which stays on the target. It swings through the front, never
+	# through the back.
+	aim_yaw = clampf(aim_yaw - wrapf(rotation.y - before, -PI, PI), -MAX_TORSO_TWIST, MAX_TORSO_TWIST)
+	var goal := clampf(wrapf(aim - rotation.y, -PI, PI), -MAX_TORSO_TWIST, MAX_TORSO_TWIST)
+	var waist := Springs.damp(aim_yaw, torso_turn, goal, TORSO_TURN, delta)
+	aim_yaw = waist[0]
+	torso_turn = waist[1]
+
+
+## The walk: each foot stands still on the ground for half a cycle while the body moves over it, then
+## swings to the next place. Knees and hips follow the feet, so nothing slides, in any direction.
+func _pose(game, speed: float, delta: float) -> void:
+	if chassis.is_empty():
+		return
+	var grown := global_basis.get_scale().x
+	var ground := velocity * global_basis.orthonormalized() / grown
+	ground.y = 0.0
+	var rate := minf(speed * STEP_RATE / grown, STEP_RATE_MAX)
+	# A turn on the spot needs small steps, too.
+	var shuffle := clampf(absf(body_turn) * 0.35 - 0.1, 0.0, 0.5) * (1.0 - motion)
+	rate = maxf(rate * motion, shuffle * 14.0)
+	gait = fmod(gait + rate * delta, TAU)
+	var stride := maxf(motion, shuffle)
+	# What a foot covers while it stands.
+	var reach := ground * (PI / maxf(rate, 0.5)) if motion > 0.02 else Vector3.ZERO
+	reach = reach.limit_length(REACH_MAX) * motion
+	var limp := wounded * stride
+
+	footfall -= delta
+	for i in 2:
+		var at := fposmod(gait / TAU + 0.5 * i, 1.0)
+		if at < planted[i] and stride > 0.3:
+			_step(game, i)
+		planted[i] = at
+
+	var hurt := Springs.bounce(sag, sag_vel, 15.0, 0.55, delta)
+	sag = hurt[0]
+	sag_vel = hurt[1]
+	var crouch := sin(squat * PI * 0.75)
+	var alive := 1.0 - minf(fallen, 1.0)
+	# The body is lowest when a foot takes the weight and rises over the standing leg.
+	var beat := cos(gait * 2.0 - 0.7)
+	var lowered := 0.065 * stride + beat * 0.028 * stride + crouch * 0.20 + maxf(body_recoil, 0.0) * 0.05 + sag + wounded * 0.045
+	var shift := -cos(gait) * 0.045 * stride * signf(hips["thigh_l"].x)
+	# The bad leg is the left one: the body drops onto it and jerks up again.
+	lowered += limp * 0.075 * maxf(sin(gait), 0.0)
+	lowered -= sin(clock * 1.8) * 0.006 * alive
+	lowered += fallen * 0.44
+
+	var local_tilt := tilt * global_basis.orthonormalized()
+	var ache := wounded * (0.10 + 0.02 * sin(clock * 2.3))
+	var twitch := (sin(clock * 47.0) * sin(clock * 5.3) * maxf(sin(clock * 1.7), 0.0)) * wounded * 0.035 * alive
+	var lean := Basis.from_euler(Vector3(
+		local_tilt.z + dash_lean * 0.24 + crouch * 0.22 + ache * alive + beat * 0.018 * stride + fallen * 0.30,
+		0.0,
+		-local_tilt.x + shift * 0.9 + limp * 0.11 * sin(gait) * signf(hips["thigh_l"].x) + twitch + fallen * 0.13 * signf(hips["thigh_l"].x)))
+	var turn := aim_yaw + twist * 0.13 - sin(gait) * 0.07 * stride
+	var waist := lean * Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -body_recoil * 0.17)
+	var back := Basis(Vector3.UP, aim_yaw) * Vector3(0, 0, -body_recoil * 0.09)
+	var middle: Vector3 = hips["torso"] + back + Vector3(shift, -lowered, 0)
+	var torso: Node3D = chassis["torso"]
+	torso.transform = Transform3D(waist, middle)
+	var undo := torso.transform.affine_inverse()
+
+	for i in 2:
+		var side: String = ["l", "r"][i]
+		var thigh: Node3D = chassis["thigh_" + side]
+		var shin: Node3D = chassis["shin_" + side]
+		var hip: Vector3 = hips["torso"] + hips["thigh_" + side] + Vector3(shift, -lowered, 0) + back * 0.5
+		var knee_rest: Vector3 = hips["shin_" + side]
+		var ankle_rest: Vector3 = hips["foot_" + side]
+		# The spot below the ankle.
+		var spot := Vector3(hips["thigh_" + side].x + knee_rest.x + ankle_rest.x, 0.0, knee_rest.z + ankle_rest.z)
+		var at: float = planted[i]
+		var roll := 0.0
+		if at < 0.5:
+			var stand := at * 2.0
+			spot += reach * (0.5 - stand)
+			roll = HEEL_FIRST * (1.0 - smoothstep(0.0, 0.16, stand)) + TOE_OFF * smoothstep(0.62, 1.0, stand)
+		else:
+			var swing := at * 2.0 - 1.0
+			spot += reach * (swing * swing * (3.0 - 2.0 * swing) - 0.5)
+			roll = lerpf(TOE_OFF, HEEL_FIRST, smoothstep(0.05, 0.75, swing))
+			# A bad leg is dragged more than lifted.
+			spot.y = sin(swing * PI) * stride * (0.13 if i else lerpf(0.13, 0.03, wounded))
+		# Sideways there is no heel and no toe, backwards the toes land first.
+		roll *= clampf(ground.z / maxf(ground.length(), 0.1), -0.7, 1.0) * stride
+		if fallen > 0.001:
+			spot = spot.lerp(Vector3(spot.x * 1.25, 0.02 if i == 0 else 0.0, -0.42 if i == 0 else 0.26), minf(fallen, 1.0))
+			roll = lerpf(roll, 1.05 if i == 0 else 0.0, minf(fallen, 1.0))
+		var edge := Vector3(0, -sole, TOE if roll > 0.0 else HEEL)
+		var ankle := spot + Vector3(0, sole, 0) + edge - Basis(Vector3.RIGHT, roll) * edge
+		_bend_leg(thigh, shin, chassis["foot_" + side], hip, ankle, roll, undo, knee_rest, ankle_rest)
+
+	for side in ["l", "r"]:
+		var way := 1.0 if side == "l" else -1.0
+		var arm: Node3D = chassis["upper_arm_" + side]
+		# Arms swing against the legs. A badly hurt mech lets one hang.
+		arm.rotation.x = way * sin(gait) * 0.17 * stride - maxf(body_recoil, 0.0) * 0.16 + (ache * 1.4 if side == "l" else 0.0) - fallen * 0.42
+		arm.rotation.z = -way * (0.03 * stride + sag * 0.3)
+	# The head keeps its eyes on the target while the body works below it.
+	(chassis["head"] as Node3D).rotation = Vector3(body_recoil * 0.12 - (local_tilt.z + beat * 0.018 * stride) * 0.6, 0.0, (local_tilt.x - shift * 0.9) * 0.5)
+	(chassis["head"] as Node3D).rotation.x += fallen * 0.34
+	model.position = Vector3.ZERO
+
+
+## A foot meets the ground: the whole machine sinks into it for a moment.
+func _step(game, foot: int) -> void:
+	sag_vel += 0.32 + (wounded * 0.35 if foot == 0 else 0.0)
+	if game == null or footfall > 0.0:
+		return
+	footfall = 0.16
+	var am := get_node_or_null("/root/AudioManager")
+	if am: am.play(&"mech_step", game.player)
+	var world: ScrapWorld3D = get_parent()
+	if is_instance_valid(world.effects_3d):
+		var at := global_transform * Vector3(hips["thigh_l"].x * (1.0 if foot == 0 else -1.0), 0.0, 0.1)
+		world.effects_3d.step_dust(at + velocity * 0.12)
+
+
+## Two bones from the hip to the ankle, the knee always points ahead. The foot keeps its own angle
+## to the ground. `undo` leads from the model into the torso.
+func _bend_leg(thigh: Node3D, shin: Node3D, foot: Node3D, hip: Vector3, ankle: Vector3, roll: float, undo: Transform3D, knee_rest: Vector3, ankle_rest: Vector3) -> void:
+	var way := ankle - hip
+	var aside := atan2(way.x - knee_rest.x - ankle_rest.x, -way.y)
+	var flat := Basis(Vector3.BACK, -aside) * way
+	var upper := Vector2(knee_rest.y, knee_rest.z)
+	var lower := Vector2(ankle_rest.y, ankle_rest.z)
+	var a := upper.length()
+	var b := lower.length()
+	var to := Vector2(flat.y, flat.z)
+	var far := clampf(to.length(), absf(a - b) + 0.02, a + b - 0.002)
+	to = to.normalized() * far
+	# Angles run from straight down (y < 0) towards the front (z > 0).
+	var inner := acos(clampf((a * a + far * far - b * b) / (2.0 * a * far), -1.0, 1.0))
+	var knee_at := atan2(to.y, -to.x) + inner
+	var knee := Vector2(-cos(knee_at), sin(knee_at)) * a
+	var bend := knee_at - atan2(upper.y, -upper.x)
+	var rest := to - knee
+	var below := atan2(rest.y, -rest.x) - atan2(lower.y, -lower.x)
+	var leg := Basis(Vector3.BACK, aside) * Basis(Vector3.RIGHT, -bend)
+	thigh.transform = undo * Transform3D(leg, hip)
+	shin.rotation = Vector3(-(below - bend), 0.0, 0.0)
+	foot.basis = (leg * shin.basis).inverse() * Basis(Vector3.RIGHT, roll)

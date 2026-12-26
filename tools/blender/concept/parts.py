@@ -59,6 +59,22 @@ def hose(m, pts, r=.016, col=GUN):
 
 
 # -- modules ----------------------------------------------------------------------------------------
+def torn_cables():
+    """Cables that hang out of a torn joint, bare copper at the ends."""
+    m = Mesh(290)
+    rng = m.rng
+    m.cyl((0, .02, 0), (0, -.03, 0), .060, .050, 9, "metal", GUN, .006)
+    for i in range(7):
+        a = i / 7 * math.tau + rng.uniform(-.2, .2)
+        out = Vector((math.cos(a), 0, math.sin(a)))
+        length = rng.uniform(.18, .36)
+        pts = [out * .030, out * .075 + Vector((0, -length * .25, 0)), out * rng.uniform(.06, .12) + Vector((0, -length * .65, 0)), out * rng.uniform(.03, .14) + Vector((0, -length, 0))]
+        col = ((.34, .10, .05), (.16, .13, .12), (.42, .26, .06))[i % 3]
+        hose(m, pts, .011, col)
+        m.cyl(pts[-1], pts[-1] + out * .012 + Vector((0, -.045, 0)), .006, .004, 5, "metal", (.85, .42, .18))
+    return m
+
+
 def scout_drone():
     """Flying helper: angular hull, big lens, two ring rotors (see scout_rotor), gun below."""
     m = Mesh(201)

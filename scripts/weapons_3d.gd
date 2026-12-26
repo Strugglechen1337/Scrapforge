@@ -1,4 +1,4 @@
-﻿extends RefCounted
+extends RefCounted
 
 var clocks := {}
 var shield_cooldown := 0.0
@@ -21,12 +21,12 @@ func damage(game: Node, amount: float) -> void:
 	AudioManager.play(&"player_hit", game.player)
 
 func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF, tint := "orange") -> void:
-	if not OS.has_feature("mobile"):
+	if not ComicLook.lite():
 		var start: Vector2 = (Vector2(world_origin.x * 50.0, world_origin.z * 50.0) if world_origin != Vector3.INF else game.player + direction * 60)
 		game.world_3d.effects_3d.beam(start, direction, maxf(length - 30.0, 10.0), hit, world_origin, tint)
 		return
 	var beam := MeshInstance3D.new()
-	if OS.has_feature("mobile"): beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ComicLook.lite(): beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.035
 	mesh.bottom_radius = 0.035
@@ -44,12 +44,12 @@ func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit 
 	game.get_tree().create_timer(0.12).timeout.connect(beam.queue_free)
 
 func show_flames(game: Node, direction: Vector2, world_origin := Vector3.INF) -> void:
-	if not OS.has_feature("mobile"):
+	if not ComicLook.lite():
 		var start: Vector2 = (Vector2(world_origin.x * 50.0, world_origin.z * 50.0) if world_origin != Vector3.INF else game.player + direction * 60)
 		game.world_3d.effects_3d.flame(start, direction, world_origin)
 		return
 	var particles := CPUParticles3D.new()
-	if OS.has_feature("mobile"): particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ComicLook.lite(): particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.09
 	mesh.height = 0.18
@@ -59,7 +59,7 @@ func show_flames(game: Node, direction: Vector2, world_origin := Vector3.INF) ->
 	material.emission = Color("ff5700")
 	mesh.material = material
 	particles.mesh = mesh
-	particles.amount = 10 if OS.has_feature("mobile") else 20
+	particles.amount = 10 if ComicLook.lite() else 20
 	particles.lifetime = 0.35
 	particles.one_shot = true
 	particles.direction = Vector3(direction.x, 0, direction.y)
@@ -158,9 +158,12 @@ func update(game: Node, delta: float) -> void:
 			muzzle_world = game.world_3d.robot.weapon_muzzle_world(active_id, game.player, direction)
 			var fire_str := 1.25 if id == "turret" else (1.05 if id == "laser" else (0.85 if id == "flamethrower" else 1.0))
 			game.world_3d.robot.trigger_weapon_fire(active_id, fire_str)
+		game.recoil(direction, WeaponLogic.RECOIL.get(id, 0.0))
 		var muzzle_2d := Vector2(muzzle_world.x * 50.0, muzzle_world.z * 50.0)
-		if not OS.has_feature("mobile"):
-			game.world_3d.effects_3d.muzzle(muzzle_2d, direction, id, muzzle_world)
+		var way := WeaponLogic.aim(muzzle_2d, nearest.pos, direction)
+		if not ComicLook.lite():
+			game.world_3d.effects_3d.muzzle(muzzle_2d, way, id, muzzle_world, Vector3(game.move_vel.x, 0, game.move_vel.y) / 50.0)
+		var first_shot: int = game.bullets.size()
 		if id == "laser":
 			AudioManager.play(&"laser", game.player)
 			var beam_range := weapon_range
@@ -170,9 +173,9 @@ func update(game: Node, delta: float) -> void:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.dot(direction) > 0 and offset.dot(direction) < beam_range and absf(offset.cross(direction)) < beam_width:
 					reach = maxf(reach, offset.dot(direction))
-			var beam_color := Color("c65cff") if (is_evo or OS.has_feature("mobile")) else Color("ff7a1a")
+			var beam_color := Color("c65cff") if (is_evo or ComicLook.lite()) else Color("ff7a1a")
 			game.city.beam(game, game.player, direction, beam_range, struck, 0.9)
-			show_beam(game, direction, reach if reach > 0.0 and not OS.has_feature("mobile") else beam_range, beam_color, reach > 0.0, muzzle_world)
+			show_beam(game, way, reach if reach > 0.0 and not ComicLook.lite() else beam_range, beam_color, reach > 0.0, muzzle_world)
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
 				if offset.dot(direction) > 0 and offset.dot(direction) < beam_range and absf(offset.cross(direction)) < beam_width:
@@ -189,7 +192,7 @@ func update(game: Node, delta: float) -> void:
 			# Nothing stops the slug: no line of bodies and no shield.
 			for enemy in in_line(game, direction, weapon_range, ModuleStats.beam_width(active_id, level)):
 				enemy.hp -= struck
-				SwarmPhysics.knock(enemy, direction, 320.0)
+				SwarmPhysics.knock(enemy, direction, 460.0)
 				enemy.flash = 0.15
 				game.world_3d.effects_3d.hit(enemy.pos, direction, true)
 				if shown < 5:
@@ -209,10 +212,10 @@ func update(game: Node, delta: float) -> void:
 			AudioManager.play(&"autocannon", game.player)
 			var rounds := ModuleStats.salvo(active_id, level)
 			for i in range(rounds):
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": direction.rotated((i - (rounds - 1) * 0.5) * 0.09) * 620, "life": 1.6, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "rocket_radius": ModuleStats.blast_radius(active_id, level) * reach_scale, "visual": "cannon"})
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": way.rotated((i - (rounds - 1) * 0.5) * 0.09) * 620, "from": game.player, "aimed": direction, "life": 1.6, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "rocket_radius": ModuleStats.blast_radius(active_id, level) * reach_scale, "visual": "cannon"})
 		elif id == "flamethrower":
 			AudioManager.flame_active()
-			show_flames(game, direction, muzzle_world)
+			show_flames(game, way, muzzle_world)
 			var flame_dot: float = 0.50 if is_evo else (0.86 - (level - 1) * 0.04)
 			for enemy in game.enemies:
 				var offset: Vector2 = enemy.pos - game.player
@@ -229,7 +232,9 @@ func update(game: Node, delta: float) -> void:
 				game.bullets.append({
 					"pos": muzzle_2d,
 					"y": muzzle_world.y,
-					"vel": direction.rotated((i - (orbs - 1) * 0.5) * 0.28) * 420,
+					"vel": way.rotated((i - (orbs - 1) * 0.5) * 0.28) * 420,
+					"from": game.player,
+					"aimed": direction,
 					"life": 2.0,
 					"damage": damage,
 					"crit": ModuleStats.roll_crit(game.state),
@@ -241,12 +246,16 @@ func update(game: Node, delta: float) -> void:
 			AudioManager.play(&"turret", game.player)
 			var barrels := ModuleStats.salvo(active_id, level)
 			for i in range(barrels):
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": direction.rotated((i - (barrels - 1) * 0.5) * 0.1) * 580, "life": 2.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "pierce": ModuleStats.pierce(active_id, level), "visual": "turret"})
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": way.rotated((i - (barrels - 1) * 0.5) * 0.1) * 580, "from": game.player, "aimed": direction, "life": 2.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "pierce": ModuleStats.pierce(active_id, level), "visual": "turret"})
 		else:
 			AudioManager.play(&"drone", game.player)
 			var targets: Array = game.enemies.duplicate()
 			targets.sort_custom(func(a, b): return game.player.distance_squared_to(a.pos) < game.player.distance_squared_to(b.pos))
 			# Fewer enemies than shots: the drones focus their fire.
 			for i in range(ModuleStats.salvo(active_id, level)):
-				var tdir: Vector2 = (targets[i % targets.size()].pos - game.player).normalized()
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": tdir.rotated((i / targets.size()) * 0.04) * 580, "life": 2.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "visual": "drone"})
+				var prey: Vector2 = targets[i % targets.size()].pos
+				var tdir: Vector2 = (prey - game.player).normalized()
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": WeaponLogic.aim(muzzle_2d, prey, tdir).rotated((i / targets.size()) * 0.04) * 580, "from": game.player, "aimed": tdir, "life": 2.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "visual": "drone"})
+		if id in ["autocannon", "plasma", "turret"]:
+			for i in range(first_shot, game.bullets.size()):
+				WeaponLogic.guide(game.bullets[i], nearest)

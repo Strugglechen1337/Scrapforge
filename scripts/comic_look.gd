@@ -10,6 +10,11 @@ static var _grunge: Texture2D
 static var _shaders := {}
 
 
+## Phones that cannot run the full renderer. Everyone else sees and feels the same fight.
+static func lite() -> bool:
+	return OS.has_feature("mobile") and RenderingServer.get_rendering_device() == null
+
+
 static func shader_material(shader: String, params := {}) -> ShaderMaterial:
 	if _grunge == null:
 		_grunge = load(DIR + "grunge.png")

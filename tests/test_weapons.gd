@@ -22,11 +22,7 @@ func run() -> void:
 	game.enemies.append(game.make_enemy(0, Vector2(130,0)))
 	game.weapons.update(game, 0.01)
 	assert(game.bullets.any(func(b): return b.get("plasma", false)))
-	game.world_3d.update_view()
-	var plasma_node: Node3D = game.world_3d.projectile_nodes[0]
-	assert(plasma_node.get_node("PlasmaOrb").visible)
-	assert(plasma_node.get_node("PlasmaOrb").mesh is SphereMesh if OS.has_feature("mobile") else plasma_node.get_node("PlasmaOrb").mesh is ArrayMesh)
-	assert(not plasma_node.get_child(0).visible)
+	assert(game.bullets.all(func(b): return Rounds3D.kind_of(b) == "plasma"))
 	game.fire_clock = 100
 	game._process(0.2)
 	assert(game.enemies[0].hp < 24 and game.enemies[1].hp < 24)

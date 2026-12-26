@@ -1,6 +1,6 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses titans parts loot mechs squad weapons arsenal city grounds hangar camp fort stations noise"""
+Groups: swarm bosses titans parts loot mechs squad weapons arsenal rounds city grounds hangar camp fort stations noise"""
 import os
 import sys
 
@@ -14,6 +14,7 @@ import hangar
 import houses
 import mechs
 import parts
+import rounds
 import squad
 import titans
 import numpy as np
@@ -91,11 +92,16 @@ def main():
         for name in ("void_reaper", "hellbringer", "iron_swarm"):
             rig(name, getattr(titans, name)(), distance=.7)
     if "arsenal" in groups:
-        for name, model in (("autocannon", "autocannon"), ("railgun", "railgun"), ("siege_mortar", "mortar"), ("shell", "shell")):
+        for name, model in (("autocannon", "autocannon"), ("railgun", "railgun"), ("siege_mortar", "mortar")):
             single(name, getattr(arsenal, model)(), distance=.2, ground=False, strength=.8)
+    if "rounds" in groups:
+        for name, make in rounds.ALL.items():
+            single(name, make(), distance=.15, ground=False, strength=.7)
     if "parts" in groups:
-        for name in ("scout_drone", "scout_rotor", "shield_gen", "saw_arm", "saw_blade", "thruster", "radar_base", "radar_dish", "sensor", "cooler", "magnet", "armor", "armor_plate"):
+        for name in ("scout_drone", "scout_rotor", "shield_gen", "saw_arm", "saw_blade", "thruster", "radar_base", "radar_dish", "sensor", "cooler", "magnet", "armor", "armor_plate", "torn_cables"):
             single(name, getattr(parts, name)(), distance=.2, ground=False, strength=.8)
+    if "cables" in groups:
+        single("torn_cables", parts.torn_cables(), distance=.1, ground=False, strength=.8)
     if "loot" in groups:
         single("hauler", parts.hauler(), distance=.45, strength=.9)
         rig("loot_crate", parts.loot_crate(), distance=.3)
@@ -108,7 +114,7 @@ def main():
         for name, make in (("vanguard", squad.scout), ("assault", squad.assault), ("bastion_mech", squad.juggernaut), ("artillery", squad.artillery)):
             rig("mech_" + name, make(), distance=.35)
     if "weapons" in groups:
-        for name in ("gatling_body", "gatling_barrels", "missile_pod", "laser", "flamer", "tesla", "flak", "missile", "crystal"):
+        for name in ("gatling_body", "gatling_barrels", "missile_pod", "laser", "flamer", "tesla", "flak", "crystal"):
             single(name, getattr(mechs, name)(), distance=.2, ground=False, strength=.8 if name != "crystal" else .3)
     if "city" in groups:
         for name, mesh in houses.all_houses().items():

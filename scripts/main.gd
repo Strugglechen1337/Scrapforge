@@ -12,6 +12,15 @@ const CYAN = Color("33f5ff")
 const ORANGE = Color("ff7a1a")
 const PINK = Color("ff568d")
 
+## How fast the mech reaches its speed, stops, and how a stolen machine does (per second).
+const GRIP := 13.0
+const BRAKE := 16.0
+const RIDE_GRIP := 5.0
+const RECOIL_PUSH := 120.0
+## Share of its speed that a mech close to the end loses.
+const LIMP_SLOWS := 0.10
+const RECOIL_VIEW := 330.0
+
 var weapons = preload("res://scripts/weapons_3d.gd").new()
 var state = UpgradeState.new()
 var progress := ProgressState.new()
@@ -110,6 +119,16 @@ var camera_feedback := CameraFeedback.new()
 var hitstop_until_msec := 0
 var hit_flash := 0.0
 var move_dir := Vector2.ZERO
+## Speed of the mech in units per second. It takes a moment to get going and to stop.
+var move_vel := Vector2.ZERO
+## The enemy that the weapons aim at.
+var focus := {}
+## The view is thrown back by heavy shots, in units.
+var kick := Vector2.ZERO
+var kick_vel := Vector2.ZERO
+var aim_dir := Vector2.DOWN
+var rumble_until := 0
+var rumble_strength := 0.0
 var facing := Vector2.DOWN
 var dash := PlayerDash.new()
 var swarm_physics := SwarmPhysics.new()
@@ -600,6 +619,10 @@ func start_game() -> void:
 	boss_spawned = false
 	won = false
 	move_dir = Vector2.ZERO
+	move_vel = Vector2.ZERO
+	focus = {}
+	kick = Vector2.ZERO
+	kick_vel = Vector2.ZERO
 	facing = Vector2.DOWN
 	dash = PlayerDash.new()
 	swarm_physics = SwarmPhysics.new()
@@ -615,8 +638,7 @@ func start_game() -> void:
 	build_hud()
 	if is_instance_valid(world_3d):
 		if is_instance_valid(world_3d.robot):
-			world_3d.robot.rotation.y = 0.0
-			world_3d.robot.aim_yaw = 0.0
+			world_3d.robot.rest()
 		world_3d.update_view()
 
 
@@ -625,14 +647,47 @@ func resume_game() -> void:
 	build_hud()
 
 
+## A heavy shot pushes the mech and the view back. `strength` is 1 for a rocket.
+func recoil(direction: Vector2, strength: float) -> void:
+	if strength >= 0.5 and not dash.active():
+		move_vel -= direction * strength * RECOIL_PUSH
+	WeaponLogic.muzzle_blast(self, direction, strength)
+	if shake_enabled:
+		if strength >= 0.7:
+			rumble(strength * 0.3)
+		kick_vel = (kick_vel - direction * strength * RECOIL_VIEW).limit_length(RECOIL_VIEW * 1.6)
+
+
 ## Camera shake and hit-stop for heavy events only (see CameraFeedback).
-## Both follow the "screen shake" setting. Hit-stop is skipped on Android.
+## All of it follows the "screen shake" setting. A frozen picture feels like a stutter on a phone,
+## so only the death of something large stops the game there.
 func feedback(event_name: String) -> void:
 	var result := camera_feedback.event(event_name, Time.get_ticks_msec() / 1000.0, shake_enabled)
 	shake = maxf(shake, result.shake)
-	if result.hitstop > 0.0 and not OS.has_feature("mobile"):
+	if result.shake > 0.0:
+		rumble(0.12 + result.shake * 0.14)
+	if result.hitstop > (0.04 if OS.has_feature("mobile") else 0.0):
 		Engine.time_scale = CameraFeedback.HITSTOP_SCALE
 		hitstop_until_msec = Time.get_ticks_msec() + int(result.hitstop * 1000.0)
+
+
+## 0 to 1: how badly the hull slows the mech down.
+func limp() -> float:
+	return clampf((0.5 - hp / maxf(max_hp(), 1.0)) / 0.4, 0.0, 1.0)
+
+
+## Vibration of the phone and of a controller, `strength` from 0 to 1. Never a constant buzz.
+func rumble(strength: float) -> void:
+	var now := Time.get_ticks_msec()
+	if not shake_enabled or autoplay or (now < rumble_until and strength <= rumble_strength):
+		return
+	strength = clampf(strength, 0.0, 1.0)
+	rumble_strength = strength
+	rumble_until = now + 110
+	if TouchControls.phone():
+		Input.vibrate_handheld(int(12.0 + strength * 45.0), 0.25 + strength * 0.75)
+	for pad in Input.get_connected_joypads():
+		Input.start_joy_vibration(pad, strength * 0.5, strength, 0.06 + strength * 0.12)
 
 
 func release_hitstop() -> void:
@@ -751,7 +806,11 @@ func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - delta * 15)
 	shake_offset = Vector2.ZERO
 	if shake_enabled and shake > 0:
-		shake_offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
+		# Waves instead of random numbers: a shake, not a flicker.
+		var beat := Time.get_ticks_msec() * 0.001
+		shake_offset = Vector2(sin(beat * 71.0) + 0.6 * sin(beat * 43.0 + 1.3), sin(beat * 63.0 + 2.1) + 0.6 * sin(beat * 37.0)) * shake * 0.65
+	kick_vel += (-kick * 260.0 - kick_vel * 24.0) * minf(delta, 0.03)
+	kick += kick_vel * minf(delta, 0.03)
 	for particle in particles:
 		particle.pos += particle.vel * delta
 		particle.life -= delta
@@ -776,13 +835,18 @@ func _process(delta: float) -> void:
 	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster")) / ChassisCatalog.factor(progress.selected_chassis, "dash")
 	if dash.active():
 		player += dash.step(delta)
+		move_vel = dash.direction * base_spd
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
 		if not dash.active():
 			Stomp.land(self, 1.5 if ride.riding() else 1.0)
 	else:
 		dash.step(delta)
-		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * city.drag(delta)
-		player += move_dir * speed * delta
+		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * city.drag(delta) * (1.0 - LIMP_SLOWS * limp())
+		var wanted := move_dir * speed
+		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE)
+		var fade := exp(-grip * delta)
+		player += wanted * delta + (move_vel - wanted) * (1.0 - fade) / grip
+		move_vel = wanted + (move_vel - wanted) * fade
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
 	city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
 	RunSimulation.spawn_waves(self, delta)

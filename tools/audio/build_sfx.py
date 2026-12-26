@@ -33,18 +33,48 @@ def write_ogg(name: str, samples: list[float]) -> None:
     os.remove(wav_path)
 
 
+def synth_hit(seed: int, ring_hz: float) -> list[float]:
+    """Round punches through sheet metal: hard click, dull thump, short ring."""
+    rng = random.Random(seed)
+    out, lp = [], 0.0
+    for i in range(int(SAMPLE_RATE * 0.17)):
+        t = i / SAMPLE_RATE
+        lp = lp * 0.55 + rng.uniform(-1.0, 1.0) * 0.45
+        click = lp * math.exp(-t * 150.0) * 1.5
+        thump = math.sin(2.0 * math.pi * (88.0 + 190.0 * math.exp(-t * 80.0)) * t) * math.exp(-t * 32.0)
+        ring = sum(math.sin(2.0 * math.pi * ring_hz * k * t) / k for k in (1.0, 1.48, 2.31)) * math.exp(-t * 42.0) * 0.20
+        out.append(math.tanh((click + thump + ring) * 1.6))
+    return out
+
+
+def synth_blast(seed: int, base_hz: float) -> list[float]:
+    """Explosion: crack, a deep punch and rubble rolling out."""
+    rng = random.Random(seed)
+    out, lp, deep = [], 0.0, 0.0
+    for i in range(int(SAMPLE_RATE * 0.95)):
+        t = i / SAMPLE_RATE
+        white = rng.uniform(-1.0, 1.0)
+        lp = lp * 0.84 + white * 0.16
+        deep = deep * 0.975 + white * 0.025
+        crack = white * math.exp(-t * 70.0) * 0.9
+        punch = math.sin(2.0 * math.pi * (base_hz + 95.0 * math.exp(-t * 26.0)) * t) * math.exp(-t * 7.5) * 1.3
+        body = lp * 2.0 * math.exp(-t * 11.0) + deep * 5.0 * math.exp(-t * 4.4)
+        out.append(math.tanh((crack + punch + body) * 1.5) * min(1.0, (0.95 - t) / 0.2))
+    return out
+
+
 def synth_minigun(seed: int, base_hz: float) -> list[float]:
     rng = random.Random(seed)
-    dur = 0.095
+    dur = 0.15
     n = int(SAMPLE_RATE * dur)
     out = []
     lp = 0.0
     for i in range(n):
         t = i / SAMPLE_RATE
-        env = math.exp(-t * 36.0)
-        freq = base_hz + 140.0 * math.exp(-t * 85.0)
+        env = math.exp(-t * 25.0)
+        freq = base_hz * 0.75 + 190.0 * math.exp(-t * 75.0)
         body = math.sin(2.0 * math.pi * freq * t) * 0.85
-        sub = math.sin(2.0 * math.pi * (base_hz * 0.55) * t) * 0.55
+        sub = math.sin(2.0 * math.pi * (base_hz * 0.52) * t) * 0.85
         noise = rng.uniform(-1.0, 1.0)
         lp = lp * 0.72 + noise * 0.28
         click = math.exp(-t * 160.0) * math.sin(2.0 * math.pi * 1150.0 * t) * 0.35
@@ -318,6 +348,10 @@ def synth_nuke() -> list[float]:
 def main() -> None:
     write_ogg("minigun_0", synth_minigun(101, 108.0))
     write_ogg("minigun_1", synth_minigun(102, 102.0))
+    for i, hz in enumerate((830.0, 960.0, 720.0)):
+        write_ogg(f"hit_{i}", synth_hit(110 + i, hz))
+    for i, hz in enumerate((44.0, 39.0, 49.0)):
+        write_ogg(f"blast_{i}", synth_blast(120 + i, hz))
     write_ogg("rocket", synth_rocket())
     write_ogg("laser", synth_laser())
     write_ogg("plasma", synth_plasma())
@@ -334,7 +368,7 @@ def main() -> None:
     write_ogg("railgun", synth_railgun())
     write_ogg("mortar", synth_mortar())
     write_ogg("nuke", synth_nuke())
-    print("Generated 18 SFX OGG files in", OUT_DIR)
+    print("Generated 24 SFX OGG files in", OUT_DIR)
 
 
 if __name__ == "__main__":

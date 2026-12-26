@@ -1,9 +1,8 @@
 extends Node3D
 class_name ScrapWorld3D
 
-const MAX_PLAYER_PROJECTILES := 128
-const MAX_ENEMY_PROJECTILES := 32
 const MAX_ROCKET_TRAILS := 24
+const SMOKING := ["rocket", "swarm", "shell"]
 const ROCKET_FIRE_PARTICLES := 10
 const ROCKET_SMOKE_PARTICLES := 24
 
@@ -11,7 +10,9 @@ var game: Node
 var lighting: Dictionary
 var robot: Robot3D
 var camera: Camera3D
-const CAMERA_FOLLOW := 14.0
+const CAMERA_FOLLOW := 13.0
+## Seconds the camera looks ahead of the walk. Makes up for most of its lag.
+const CAMERA_LEAD := 0.11
 const MECH_SIZE := 1.3
 ## Sun, ambient light, sky and rim light per arena.
 var camera_center := Vector3.ZERO
@@ -49,16 +50,14 @@ var enemy_halo_mesh = SphereMesh.new()
 var bullet_core_mesh = BoxMesh.new()
 var bullet_tail_mesh = BoxMesh.new()
 var plasma_orb_mesh = SphereMesh.new()
-var plasma_core_mesh: ArrayMesh
-var plasma_aura_mesh: QuadMesh
-var plasma_core_mat := StandardMaterial3D.new()
-var tracer_hot := StandardMaterial3D.new()
 var smoke_mesh := SphereMesh.new()
 var smoke_process := ParticleProcessMaterial.new()
 var rocket_trails: Array[Node3D] = []
+var rounds: Rounds3D
 var missile_mesh: Mesh = ComicLook.mesh("missile")
 var shell_mesh: Mesh = ComicLook.mesh("shell")
 var elapsed := 0.0
+var camera_speed := Vector3.ZERO
 var prewarm_frames := 2
 var boot_until := 0
 var boot_enemies: Array = []
@@ -104,7 +103,7 @@ func _ready() -> void:
 	plasma_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	plasma_glow.emission_energy_multiplier = 3.0
 	soot.albedo_color = Color("8c867e")
-	if not OS.has_feature("mobile"):
+	if not ComicLook.lite():
 		soot.albedo_color = Color(0.32, 0.30, 0.28, 0.35)
 		soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
@@ -131,46 +130,10 @@ func _ready() -> void:
 	smoke_process.initial_velocity_max = 0.7
 	smoke_process.gravity = Vector3(0, 0.4, 0)
 
-	# Keep the legacy mobile meshes and materials intact.  Desktop projectiles
-	# share tapered, vertex-faded strips aligned with their direction of travel.
-	if not OS.has_feature("mobile"):
-		enemy_orb_mesh = tracer_strip(0.17, 1.3)
-		enemy_halo_mesh = tracer_strip(0.34, 1.7)
-		bullet_core_mesh = tracer_strip(0.15, 1.5)
-		bullet_tail_mesh = tracer_strip(0.09, 2.4)
-		plasma_orb_mesh = tracer_strip(0.3, 1.2)
-		plasma_core_mesh = tracer_strip(0.17, 0.9)
-		plasma_core_mat = emissive(Color("fff0d0"))
-		plasma_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		plasma_core_mat.emission_energy_multiplier = 3.0
-		tracer_hot = emissive(Color("ffd27a"))
-		tracer_hot.emission_energy_multiplier = 4.6
-		var aura_mat := CombatEffects3D.soft_material(true)
-		aura_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		aura_mat.albedo_color = Color(1.4, 0.5, 0.1, 0.45)
-		plasma_aura_mesh = QuadMesh.new()
-		plasma_aura_mesh.size = Vector2.ONE * 0.8
-		plasma_aura_mesh.material = aura_mat
-		for mat in [ruby, ruby_halo, tracer, plasma_glow]:
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-			mat.vertex_color_use_as_albedo = true
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		ruby.albedo_color = Color("ff2a2a")
-		ruby.emission = Color("ff2a2a")
-		ruby.emission_energy_multiplier = 6.0
-		ruby_halo.albedo_color = Color(1.0, 0.165, 0.165, 0.35)
-		ruby_halo.emission = Color("ff2a2a")
-		ruby_halo.emission_energy_multiplier = 4.0
-		tracer.albedo_color = Color("ff7a1a")
-		tracer.emission = Color("ff7a1a")
-		tracer.emission_energy_multiplier = 4.4
-		plasma_glow.albedo_color = Color("ff7a1a")
-		plasma_glow.emission = Color("ff7a1a")
-		plasma_glow.emission_energy_multiplier = 4.6
-
-	if not OS.has_feature("mobile"):
+	if not ComicLook.lite():
+		rounds = Rounds3D.new()
+		add_child(rounds)
+		rounds.prewarm()
 		setup_rocket_trails()
 	lighting = ScrapEnvironment3D.build(self, OS.has_feature("mobile"), game.graphics_quality)
 	camera = Camera3D.new()
@@ -195,7 +158,7 @@ func _ready() -> void:
 	ring.outer_radius = 1.18
 	collection_ring.mesh = ring
 	collection_ring.material_override = cyan
-	if not OS.has_feature("mobile"):
+	if not ComicLook.lite():
 		collection_ring.mesh = soft_ring_mesh(1.02, 1.17)
 		var ring_mat := CombatEffects3D.soft_material(true)
 		ring_mat.albedo_texture = null
@@ -222,8 +185,9 @@ func _ready() -> void:
 	add_child(markers)
 
 	# Pre-allocate object pools for projectiles and crystals so combat never stalls on allocations.
-	sync_nodes(projectile_nodes, 48 if OS.has_feature("mobile") else MAX_PLAYER_PROJECTILES, "bullet")
-	sync_nodes(enemy_projectile_nodes, 36 if OS.has_feature("mobile") else MAX_ENEMY_PROJECTILES, "enemy_bullet")
+	if ComicLook.lite():
+		sync_nodes(projectile_nodes, 48, "bullet")
+		sync_nodes(enemy_projectile_nodes, 36, "enemy_bullet")
 	sync_nodes(crystal_nodes, 128, "crystal")
 	if not projectile_nodes.is_empty():
 		projectile_nodes[0].visible = true
@@ -238,7 +202,7 @@ func _ready() -> void:
 			menu_state.upgrade(id)
 	build_hangar_stage()
 	apply_quality(game.graphics_quality)
-	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless" and game.get("mode") == "menu":
+	if not ComicLook.lite() and DisplayServer.get_name() != "headless" and game.get("mode") == "menu":
 		boot_until = Engine.get_frames_drawn() + 8
 		for kind in EnemySwarm3D.SIZES.size():
 			if kind not in EnemySwarm3D.BOSSES:
@@ -435,16 +399,6 @@ func soft_ring_mesh(inner: float, outer: float) -> ArrayMesh:
 	return st.commit()
 
 # Four triangles form a bright center and a tapered, transparent rear.
-func tracer_strip(width: float, length: float) -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var points := [Vector3(0, 0, -length * 0.25), Vector3(-width, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, -length * 0.25), Vector3(0, 0, 0), Vector3(width, 0, 0), Vector3(-width, 0, 0), Vector3(0, 0, length * 0.75), Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, length * 0.75), Vector3(width, 0, 0)]
-	for point in points:
-		var alpha: float = 1.0 if point == Vector3.ZERO else 0.0
-		surface.set_color(Color(1, 1, 1, alpha))
-		surface.add_vertex(point)
-	return surface.commit()
-
 func sync_nodes(nodes: Array[Node3D], count: int, kind: String) -> void:
 	while nodes.size() < count:
 		var node: Node3D
@@ -495,13 +449,11 @@ func sync_nodes(nodes: Array[Node3D], count: int, kind: String) -> void:
 				r_body.material_override = small_things
 				r_body.position = Vector3(0, 0.3, 0)
 				r_body.scale = Vector3.ONE * 1.35
-				# Mobile turns its projectiles the other way round.
-				r_body.rotation.y = PI if OS.has_feature("mobile") else 0.0
+				r_body.rotation.y = PI
 				r_body.visible = false
 				r_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.add_child(r_body)
-				if OS.has_feature("mobile"):
-					add_smoke(node)
+				add_smoke(node)
 				var plasma_orb := MeshInstance3D.new()
 				plasma_orb.name = "PlasmaOrb"
 				plasma_orb.mesh = plasma_orb_mesh
@@ -510,22 +462,6 @@ func sync_nodes(nodes: Array[Node3D], count: int, kind: String) -> void:
 				plasma_orb.visible = false
 				plasma_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				node.add_child(plasma_orb)
-				if not OS.has_feature("mobile"):
-					var p_core := MeshInstance3D.new()
-					p_core.name = "PlasmaCore"
-					p_core.mesh = plasma_core_mesh
-					p_core.material_override = plasma_core_mat
-					p_core.position = Vector3(0, 0.32, 0)
-					p_core.visible = false
-					p_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					node.add_child(p_core)
-					var p_aura := MeshInstance3D.new()
-					p_aura.name = "PlasmaAura"
-					p_aura.mesh = plasma_aura_mesh
-					p_aura.position = Vector3(0, 0.3, 0)
-					p_aura.visible = false
-					p_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					node.add_child(p_aura)
 		nodes.append(node)
 	for i in range(nodes.size()):
 		nodes[i].visible = i < count
@@ -533,7 +469,7 @@ func sync_nodes(nodes: Array[Node3D], count: int, kind: String) -> void:
 			nodes[i].get_node("Smoke").emitting = false
 
 func add_smoke(node: Node3D) -> void:
-	var smoke: Variant = CPUParticles3D.new() if OS.has_feature("mobile") else GPUParticles3D.new()
+	var smoke: Variant = CPUParticles3D.new() if ComicLook.lite() else GPUParticles3D.new()
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	smoke.name = "Smoke"
 	if smoke is GPUParticles3D:
@@ -546,7 +482,7 @@ func add_smoke(node: Node3D) -> void:
 		smoke.initial_velocity_min = 0.3
 		smoke.initial_velocity_max = 0.7
 		smoke.gravity = Vector3(0, 0.4, 0)
-	smoke.amount = 4 if OS.has_feature("mobile") else ROCKET_SMOKE_PARTICLES
+	smoke.amount = 4 if ComicLook.lite() else ROCKET_SMOKE_PARTICLES
 	smoke.lifetime = 0.5
 	smoke.emitting = false
 	node.add_child(smoke)
@@ -669,6 +605,8 @@ func update_view() -> void:
 			menu_state.levels = ChassisCatalog.show_gear(chassis_id)
 		hangar_robot.definitions = game.definitions
 		hangar_robot.state = game.state if game.mode == "end" else menu_state
+		# After a defeat the wreck stands on the platform.
+		hangar_robot.destroyed = game.mode == "end" and game.hp <= 0.0
 		hangar_robot.refresh()
 		hangar_angle += delta * 0.42
 		hangar_robot.rotation.y = hangar_angle
@@ -710,83 +648,31 @@ func update_view() -> void:
 		# The camera trails slightly, so a dash visibly leaps ahead. Large jumps snap.
 		if camera_center.distance_to(center) > 5.0:
 			camera_center = center
+			camera_speed = Vector3.ZERO
 		else:
-			camera_center = camera_center.lerp(center, 1.0 - exp(-CAMERA_FOLLOW * get_process_delta_time()))
+			var lead := Vector3(game.move_vel.x, 0, game.move_vel.y) / 50.0 * CAMERA_LEAD
+			var follow := Springs.damp(camera_center, camera_speed, center + lead, CAMERA_FOLLOW, delta)
+			camera_center = follow[0]
+			camera_speed = follow[1]
 		camera.position = camera_center + Vector3(6, 15.5, 10.3)
 		camera.look_at(camera_center + Vector3(0, 0.7, 0))
 		if game.shake_enabled and game.shake > 0.0:
-			camera.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * game.shake * 0.05
+			camera.position += camera.basis * Vector3(game.shake_offset.x, game.shake_offset.y, 0) * 0.05
+		camera.position += Vector3(game.kick.x, 0, game.kick.y) / 50.0
 	if city_view and city_view.visible:
 		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
 	robot.set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
-	sync_nodes(projectile_nodes, game.bullets.size() if OS.has_feature("mobile") else mini(game.bullets.size(), MAX_PLAYER_PROJECTILES), "bullet")
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
-	sync_nodes(enemy_projectile_nodes, game.enemy_shots.size() if OS.has_feature("mobile") else mini(game.enemy_shots.size(), MAX_ENEMY_PROJECTILES), "enemy_bullet")
 	if prewarm_frames == 0:
 		markers.update(game)
-	# A missile keeps its smoke trail for its whole flight.
-	var trail_taken := {}
-	for bullet in game.bullets:
-		if bullet.has("trail"):
-			trail_taken[bullet.trail] = true
-	for i in range(mini(game.bullets.size(), projectile_nodes.size())):
-		var p: Vector2 = game.bullets[i].pos
-		var py: float = float(game.bullets[i].get("y", 0.5))
-		projectile_nodes[i].position = Vector3(p.x / 50.0, py, p.y / 50.0)
-		var is_plasma: bool = game.bullets[i].get("plasma", false)
-		var is_rocket: bool = game.bullets[i].get("rocket", false) and not is_plasma
-		var is_swarm: bool = not OS.has_feature("mobile") and game.bullets[i].get("visual", "") == "swarm"
-		var is_turret: bool = not OS.has_feature("mobile") and game.bullets[i].get("visual", "") == "turret"
-		var visual: String = game.bullets[i].get("visual", "")
-		var is_shell := visual == "shell"
-		var is_missile := is_rocket or is_swarm or is_shell
-		projectile_nodes[i].get_child(0).visible = not is_plasma and not is_missile
-		projectile_nodes[i].get_child(1).visible = not is_plasma and not is_missile
-		projectile_nodes[i].get_node("PlasmaOrb").visible = is_plasma
-		if projectile_nodes[i].has_node("PlasmaAura"):
-			projectile_nodes[i].get_node("PlasmaCore").visible = is_plasma
-			projectile_nodes[i].get_node("PlasmaAura").visible = is_plasma
-		var body: MeshInstance3D = projectile_nodes[i].get_node("RocketBody")
-		body.visible = is_missile
-		var round_mesh := shell_mesh if is_shell else missile_mesh
-		if body.mesh != round_mesh:
-			body.mesh = round_mesh
-		var velocity: Vector2 = game.bullets[i].vel
-		projectile_nodes[i].rotation.y = atan2(velocity.x, velocity.y) + (0.0 if OS.has_feature("mobile") else PI)
-		# A shell points along its arc.
-		var done: float = 1.0 - game.bullets[i].life / game.bullets[i].flight if is_shell else 0.5
-		projectile_nodes[i].rotation.x = atan2(WeaponLogic.LOB_HEIGHT * 4.0 * (1.0 - 2.0 * done), velocity.length() / 50.0 * game.bullets[i].flight) if is_shell else 0.0
-		if not OS.has_feature("mobile"):
-			var is_cannon := visual == "cannon"
-			projectile_nodes[i].scale = Vector3(0.8, 1.0, 0.8) if is_swarm else (Vector3(0.8, 1.0, 1.3) if is_turret else (Vector3(1.7, 1.0, 1.25) if is_cannon else Vector3.ONE))
-			var want_mat: Material = tracer_hot if is_turret or is_cannon else tracer
-			if projectile_nodes[i].get_child(0).material_override != want_mat:
-				projectile_nodes[i].get_child(0).material_override = want_mat
-				projectile_nodes[i].get_child(1).material_override = want_mat
-		if projectile_nodes[i].has_node("Smoke"):
-			projectile_nodes[i].get_node("Smoke").emitting = is_missile
-		elif is_missile and not rocket_trails.is_empty():
-			if not game.bullets[i].has("trail"):
-				for k in rocket_trails.size():
-					if not trail_taken.has(k):
-						trail_taken[k] = true
-						game.bullets[i]["trail"] = k
-						break
-			if game.bullets[i].has("trail"):
-				var trail: Node3D = rocket_trails[game.bullets[i].trail]
-				trail.position = projectile_nodes[i].position + Vector3(velocity.x, 0, velocity.y).normalized() * -0.3 + Vector3(0, 0.3, 0)
-	for k in rocket_trails.size():
-		var burning := trail_taken.has(k)
-		rocket_trails[k].get_node("Fire").emitting = burning
-		rocket_trails[k].get_node("Smoke").emitting = burning
-	for i in range(mini(game.enemy_shots.size(), enemy_projectile_nodes.size())):
-		var p: Vector2 = game.enemy_shots[i].pos
-		enemy_projectile_nodes[i].position = Vector3(p.x / 50.0, 0.4, p.y / 50.0)
-		var velocity: Vector2 = game.enemy_shots[i].vel
-		enemy_projectile_nodes[i].rotation.y = atan2(velocity.x, velocity.y) + (0.0 if OS.has_feature("mobile") else PI)
+	if ComicLook.lite():
+		update_plain_projectiles()
+	elif prewarm_frames == 0 and not booting():
+		rounds.update(game.bullets, game.enemy_shots)
+		update_rocket_trails()
 	var spin := Time.get_ticks_msec() * 0.0016
 	for i in range(game.crystals.size()):
 		var p: Vector2 = game.crystals[i]
@@ -800,10 +686,59 @@ func update_view() -> void:
 
 # PC: fixed pool of rocket fire + smoke trail emitters, reused by the first
 # MAX_ROCKET_TRAILS rockets/swarm missiles on screen.
+func update_rocket_trails() -> void:
+	# A missile keeps its smoke trail for its whole flight.
+	var taken := {}
+	for bullet in game.bullets:
+		if bullet.has("trail"):
+			taken[bullet.trail] = true
+	for bullet in game.bullets:
+		if Rounds3D.kind_of(bullet) not in SMOKING:
+			continue
+		if not bullet.has("trail"):
+			for k in rocket_trails.size():
+				if not taken.has(k):
+					taken[k] = true
+					bullet["trail"] = k
+					break
+		if bullet.has("trail"):
+			var back: Vector2 = bullet.vel.normalized() * -0.45
+			rocket_trails[bullet.trail].position = Vector3(bullet.pos.x / 50.0 + back.x, float(bullet.get("y", Rounds3D.HEIGHT)), bullet.pos.y / 50.0 + back.y)
+	for k in rocket_trails.size():
+		var burning := taken.has(k)
+		rocket_trails[k].get_node("Fire").emitting = burning
+		rocket_trails[k].get_node("Smoke").emitting = burning
+
+
+## The simple shapes for devices without the full renderer.
+func update_plain_projectiles() -> void:
+	sync_nodes(projectile_nodes, game.bullets.size(), "bullet")
+	sync_nodes(enemy_projectile_nodes, game.enemy_shots.size(), "enemy_bullet")
+	for i in game.bullets.size():
+		var bullet: Dictionary = game.bullets[i]
+		var node := projectile_nodes[i]
+		var kind := Rounds3D.kind_of(bullet)
+		var is_plasma := kind in ["plasma", "orb"]
+		var is_missile := kind in SMOKING
+		node.position = Vector3(bullet.pos.x / 50.0, float(bullet.get("y", 0.5)), bullet.pos.y / 50.0)
+		node.rotation.y = atan2(bullet.vel.x, bullet.vel.y)
+		node.get_node("Core").visible = not is_plasma and not is_missile
+		node.get_node("Tail").visible = not is_plasma and not is_missile
+		node.get_node("PlasmaOrb").visible = is_plasma
+		var body: MeshInstance3D = node.get_node("RocketBody")
+		body.visible = is_missile
+		body.mesh = shell_mesh if kind == "shell" else missile_mesh
+		node.get_node("Smoke").emitting = is_missile
+	for i in game.enemy_shots.size():
+		var shot: Dictionary = game.enemy_shots[i]
+		enemy_projectile_nodes[i].position = Vector3(shot.pos.x / 50.0, 0.4, shot.pos.y / 50.0)
+		enemy_projectile_nodes[i].rotation.y = atan2(shot.vel.x, shot.vel.y)
+
+
 func setup_rocket_trails() -> void:
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE
-	quad.material = CombatEffects3D.soft_material(true)
+	quad.size = Vector2.ONE * 0.8
+	quad.material = ComicLook.shader_material("comic_fire", {"soot": 0.0})
 	var fire_proc := ParticleProcessMaterial.new()
 	fire_proc.direction = Vector3.UP
 	fire_proc.spread = 25.0

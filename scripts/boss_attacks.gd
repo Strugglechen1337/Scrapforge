@@ -76,7 +76,7 @@ static func _step_stages(game, boss: Dictionary, delta: float) -> void:
 
 
 static func _slam(game, at: Vector2, size: int) -> void:
-	if OS.has_feature("mobile"):
+	if ComicLook.lite():
 		game.world_3d.effects_3d.burst(at, "explosion")
 	else:
 		game.world_3d.effects_3d.explode(at, size)

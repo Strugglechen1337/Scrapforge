@@ -1,5 +1,5 @@
 shader_type spatial;
-// Instanced enemies. INSTANCE_CUSTOM: hit flash, charge, walk offset, colour seed (+2 for elites).
+// Instanced enemies. INSTANCE_CUSTOM: hit flash, charge, place in the walk, colour seed (+2 for elites).
 render_mode specular_disabled;
 #include "res://scripts/comic.gdshaderinc"
 
@@ -10,7 +10,6 @@ uniform float rust = 0.30;
 uniform float glow = 3.0;
 // 0 legs swing sideways (2, 4 or 6 of them), 1 biped, 2 wings
 uniform int gait_mode = 0;
-uniform float gait_speed = 1.6;
 uniform vec3 pivots[10];
 
 varying vec3 local;
@@ -26,7 +25,7 @@ void vertex() {
 	local_n = NORMAL;
 	inst = INSTANCE_CUSTOM;
 	int part = int(round(UV.x));
-	float t = (TIME * gait_speed + INSTANCE_CUSTOM.z) * TAU;
+	float t = INSTANCE_CUSTOM.z * TAU;
 	mat3 r = mat3(1.0);
 	vec3 pivot = vec3(0.0);
 	vec3 lift = vec3(0.0);

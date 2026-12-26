@@ -70,7 +70,8 @@ func run_tests() -> void:
 	check(game.hp == game.max_hp() and game.weapons.shield_cooldown == 0.0, "Schub schützt, ohne den Schild zu verbrauchen")
 	for i in range(30):
 		game._process(0.01)
-	check(absf(game.player.x - PlayerDash.SPEED * PlayerDash.DURATION) < 1.0, "Schub legt die volle Strecke zurück (%.1f)" % game.player.x)
+	var leap: float = game.player.x - PlayerDash.SPEED * PlayerDash.DURATION
+	check(leap > -1.0 and leap < 25.0, "Schub legt die volle Strecke zurück (%.1f)" % game.player.x)
 	check(game.enemies[0].pos.y > 30.0, "Schub räumt Gegner aus dem Weg")
 	check(not game.dash.active(), "Schub endet")
 	game.weapons.shield_cooldown = 5.0

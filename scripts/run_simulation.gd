@@ -13,13 +13,21 @@ const MAX_WAVE_ENEMIES := 560
 const BOSS_SWARM := 0.5
 ## A boss flattens houses within this distance.
 const BOSS_REACH := 60.0
+## Damage per second from one enemy that touches the mech. Every further one adds a share,
+## and beyond CROWD_MAX the crowd no longer matters: there is only so much mech to bite.
+const TOUCH_DPS := 8.0
+const CROWD_SHARE := 0.35
+const CROWD_MAX := 2.5
+const TOUCH_RANGE := 47.0
+## Nobody stands inside the mech.
+const BODY_RANGE := 40.0
 ## How close the bosses that shoot want to get.
 const BOSS_STOP := {BossAttacks.REAPER: 290.0, BossAttacks.HELLBRINGER: 110.0, BossAttacks.IRON_SWARM: 210.0}
 
 
 static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
 	var initial_attack := randf_range(2.5, 6.5) if kind == 2 else (1.0 if kind in CameraFeedback.BOSS_KINDS else 2.0)
-	var stop_d: float = BOSS_STOP[kind] if BOSS_STOP.has(kind) else 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else (92.0 if kind == EnemyTraits.BEARER else 30.0))))
+	var stop_d: float = BOSS_STOP[kind] if BOSS_STOP.has(kind) else 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else (92.0 if kind == EnemyTraits.BEARER else 42.0))))
 	var max_hp: int = [24, 70, 34, 1800, 52, 2600, 84, 26, 120, 200, 2100, 2500, 2700][kind]
 	var speed: float = [120.0, 50.0, 75.0, 45.0, 155.0, 52.0, 88.0, 138.0, 58.0, 135.0, 50.0, 60.0, 40.0][kind]
 	if elite:
@@ -153,6 +161,7 @@ static func update_enemies(game, delta: float) -> void:
 	var saw_crit := 1.0 + ModuleStats.crit_chance(game.state) * (ModuleStats.CRIT_DAMAGE - 1.0)
 	var city: bool = game.city.active()
 	game.swarm_physics.separate(game.enemies, game.player, delta)
+	var touching := 0
 	for enemy in game.enemies:
 		var walk: float = SwarmPhysics.step(enemy, delta)
 		var diff: Vector2 = game.player - enemy.pos
@@ -182,6 +191,9 @@ static func update_enemies(game, delta: float) -> void:
 				enemy.pos += to_goal.normalized() * enemy.speed * walk * delta
 		elif diff.length() > stop_dist:
 			enemy.pos += diff.normalized() * enemy.speed * walk * delta
+		var gap: float = enemy.pos.distance_to(game.player)
+		if gap < BODY_RANGE and gap > 0.1 and enemy.kind not in CameraFeedback.BOSS_KINDS and enemy.get("phase", "") != "charge":
+			enemy.pos += (enemy.pos - game.player) / gap * (BODY_RANGE - gap) * minf(12.0 * delta, 1.0)
 		if enemy.kind == 2:
 			enemy.attack = enemy.get("attack", 2.0) - delta
 			if enemy.attack <= 0:
@@ -198,11 +210,18 @@ static func update_enemies(game, delta: float) -> void:
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
-		if diff.length() < 36 and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
-			game.weapons.damage(game, delta * 8.0)
-			game.hit_flash = 0.4
+		if diff.length() < TOUCH_RANGE and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
+			touching += 1
+	if touching > 0:
+		game.weapons.damage(game, delta * TOUCH_DPS * crowd(touching))
+		game.hit_flash = 0.4
 	game.enemies.append_array(game.reinforcements)
 	game.reinforcements.clear()
+
+
+## How many enemies' worth of damage a crowd of this size does.
+static func crowd(touching: int) -> float:
+	return minf(1.0 + CROWD_SHARE * (touching - 1), CROWD_MAX) if touching > 0 else 0.0
 
 
 static func process_deaths(game) -> void:

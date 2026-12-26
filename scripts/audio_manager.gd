@@ -8,7 +8,7 @@ const SFX_ROOT := "res://assets/audio/sfx/"
 const SOUNDS := {
 	&"minigun": [SFX_ROOT + "minigun_0.ogg", SFX_ROOT + "minigun_1.ogg"],
 	&"rocket": [SFX_ROOT + "rocket.ogg"],
-	&"explosion": [SOUND_ROOT + "explosionCrunch_000.ogg", SOUND_ROOT + "explosionCrunch_001.ogg", SOUND_ROOT + "explosionCrunch_002.ogg"],
+	&"explosion": [SFX_ROOT + "blast_0.ogg", SFX_ROOT + "blast_1.ogg", SFX_ROOT + "blast_2.ogg"],
 	&"laser": [SFX_ROOT + "laser.ogg"],
 	&"flame": [SFX_ROOT + "flame_loop.ogg"],
 	&"plasma": [SFX_ROOT + "plasma.ogg"],
@@ -20,7 +20,7 @@ const SOUNDS := {
 	&"nuke": [SFX_ROOT + "nuke.ogg"],
 	&"mech_step": [SFX_ROOT + "mech_step_0.ogg", SFX_ROOT + "mech_step_1.ogg"],
 	&"crumble": [SFX_ROOT + "crumble_0.ogg", SFX_ROOT + "crumble_1.ogg"],
-	&"enemy_hit": [SOUND_ROOT + "impactMetal_000.ogg"],
+	&"enemy_hit": [SFX_ROOT + "hit_0.ogg", SFX_ROOT + "hit_1.ogg", SFX_ROOT + "hit_2.ogg"],
 	&"player_hit": [SOUND_ROOT + "impactMetal_001.ogg"],
 	&"pickup": [SOUND_ROOT + "computerNoise_001.ogg"],
 	&"dash": [SOUND_ROOT + "thrusterFire_000.ogg"],
@@ -179,8 +179,12 @@ func play(id: StringName, position := Vector2.INF, pitch := 0.0) -> bool:
 			else:
 				voice.pitch_scale = randf_range(0.97, 1.03)
 			if pitch > 0.0: voice.pitch_scale = pitch
-			if id in [&"minigun", &"enemy_hit", &"menu_focus", &"mech_step"]:
+			if id in [&"menu_focus", &"mech_step"]:
 				voice.volume_db = -13.5
+			elif id in [&"minigun", &"enemy_hit"]:
+				voice.volume_db = -10.5
+			elif id in [&"rocket", &"autocannon", &"railgun", &"mortar", &"explosion"]:
+				voice.volume_db = -6.5
 			elif id == &"dash":
 				voice.volume_db = -7.0
 			elif id in [&"boss", &"level_up"]:

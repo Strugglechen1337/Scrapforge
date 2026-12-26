@@ -61,6 +61,9 @@ var machine := {}
 var time := 0.0
 var prewarm_boss_frames := 2
 var gait_counter := 0.0
+## How quickly the picture of an enemy catches up with its place and direction (per second).
+const FOLLOW := 20.0
+const TURN := 9.0
 
 
 static func enemy_scale(kind: int) -> float:
@@ -97,7 +100,7 @@ func _ready() -> void:
 			joints.append(joint * Vector3(-1, 1, 1))
 		joints.resize(10)
 		batches[model] = batch(ComicLook.mesh(model), ComicLook.shader_material("comic_swarm", {
-			"paint": look[0], "gait_mode": look[1], "gait_speed": look[2], "pivots": joints, "mixed_paint": model in ["crawler", "hopper"],
+			"paint": look[0], "gait_mode": look[1], "pivots": joints, "mixed_paint": model in ["crawler", "hopper"],
 		}), CAPACITY)
 	bomb_core = batch(ComicLook.mesh("bomb"), ComicLook.shader_material("comic_swarm", {"glow": 2.4, "gait_mode": 3}), CAPACITY)
 	for kind: int in BOSSES:
@@ -357,6 +360,8 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 	for l in elite_lights:
 		l.visible = false
 	var elite_light_used := 0
+	var follow := 1.0 - exp(-FOLLOW * delta)
+	var turn := 1.0 - exp(-TURN * delta)
 	for i in range(count):
 		var e: Dictionary = enemies[i]
 		var kind: int = e.kind
@@ -365,6 +370,16 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 		var yaw := atan2(player.x - e.pos.x, player.y - e.pos.y)
 		if e.has("heading"):
 			yaw = atan2(e.heading.x, e.heading.y)
+		var moved := 0.0
+		if e.has("seen"):
+			# Nudges from the neighbours and turns at corners arrive as one flowing movement.
+			var seen: Vector3 = e.seen
+			if seen.distance_squared_to(pos) < 4.0:
+				pos = seen.lerp(pos, follow)
+				yaw = lerp_angle(e.seen_yaw, yaw, turn)
+				moved = seen.distance_to(pos)
+		e["seen"] = pos
+		e["seen_yaw"] = yaw
 		var facing := Basis(Vector3.UP, yaw)
 		if kind in BOSSES:
 			if contact_shadows:
@@ -392,11 +407,15 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 			# The rammer digs in before it charges.
 			facing = facing * Basis(Vector3.RIGHT, 0.12 + sin(time * 40.0) * 0.02)
 			charge = 1.0
+		# Legs move as far as the machine does, and only fidget where it stands.
+		var pace := clampf(moved * 50.0 / maxf(e.get("speed", 100.0) * delta, 0.001), 0.18, 1.5)
+		var stride := fmod(float(e.get("stride", gait)) + LOOKS[model][2] * pace * delta, 1.0)
+		e["stride"] = stride
 		var mm: MultiMesh = batches[model].multimesh
 		var slot: int = used[model]
 		used[model] = slot + 1
 		mm.set_instance_transform(slot, Transform3D(facing.scaled_local(Vector3.ONE * size), pos))
-		mm.set_instance_custom_data(slot, Color(1.0 if e.get("flash", 0.0) > 0.0 else 0.0, charge, gait, fmod(gait * 3.71, 1.0) * 0.99 + (2.0 if is_elite else 0.0)))
+		mm.set_instance_custom_data(slot, Color(1.0 if e.get("flash", 0.0) > 0.0 else 0.0, charge, stride, fmod(gait * 3.71, 1.0) * 0.99 + (2.0 if is_elite else 0.0)))
 		if is_elite and elite_light_used < elite_lights.size():
 			elite_lights[elite_light_used].position = pos + Vector3(0, 1.3 * size, 0)
 			elite_lights[elite_light_used].visible = true

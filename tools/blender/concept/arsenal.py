@@ -132,16 +132,3 @@ def mortar():
         m.ball((.245, .137, z), .022, "metal", BRASS)
     m.box((.245, .138, -.075), (.13, .008, .03), "hazard", W, .002)
     return _flip(m)
-
-
-def shell():
-    """Mortar round, nose towards -z like the missile."""
-    m = Mesh(107)
-    m.cyl((0, 0, .10), (0, 0, -.06), .065, None, 10, "metal", (.36, .36, .30))
-    m.cyl((0, 0, -.06), (0, 0, -.19), .065, .008, 10, "metal", (.80, .42, .14))
-    m.cyl((0, 0, .02), (0, 0, .045), .068, None, 10, "metal", BRASS)
-    m.cyl((0, 0, .10), (0, 0, .19), .03, .02, 8, "metal", GUN)
-    for i in range(4):
-        q = Matrix.Rotation(i * math.pi / 2, 3, "Z")
-        m.hull([q @ Vector(p) for p in ((.015, .004, .11), (.015, -.004, .11), (.015, .004, .2), (.015, -.004, .2), (.07, .003, .15), (.07, -.003, .15), (.07, .003, .2), (.07, -.003, .2))], "metal", GUN, 0)
-    return m

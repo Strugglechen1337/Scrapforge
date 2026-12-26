@@ -19,6 +19,8 @@ uniform float fixed_class = -1.0;
 uniform vec4 fixed_base : source_color = vec4(1.0);
 instance uniform float flash = 0.0;
 instance uniform float heat = 0.0;
+// 0 new, 1 shot to pieces.
+instance uniform float damage = 0.0;
 
 varying vec3 local;
 varying vec3 local_n;
@@ -27,6 +29,8 @@ varying float gloss;
 void vertex() {
 	local = VERTEX;
 	local_n = NORMAL;
+	float dent = textureLod(grunge, VERTEX.xy * 0.9 + VERTEX.zz * vec2(0.7, 0.4), 2.0).r;
+	VERTEX -= NORMAL * smoothstep(0.62, 0.85, dent) * damage * 0.030;
 }
 
 void fragment() {
@@ -62,6 +66,51 @@ void fragment() {
 		emit = vec3(1.0, 0.17, 0.025) * heat * heat * hot_metal * smoothstep(0.0, 0.5, base.r + 0.35);
 	} else if (cls > 2.5) {
 		emit = base * glow_tint.rgb * glow * (1.0 + heat * 2.0);
+	}
+	if (damage > 0.02) {
+		bool skin = cls < 0.5 || cls > 3.5;
+		// Rust and soot spread first.
+		if (skin) {
+			col = comic_rust(col, uv * 1.3 + 0.61, ao, rust + damage * 0.24);
+		}
+		float worst = smoothstep(0.55, 0.9, damage);
+		col = mix(col, vec3(dot(col, vec3(0.35))) * vec3(1.0, 0.82, 0.70), damage * 0.45);
+		col *= mix(1.0, 0.45, damage * smoothstep(0.42, 0.62, texture(grunge, uv * 0.23 + 0.3).r));
+		// Bullet holes: black core, torn bright rim, scorched ring.
+		for (int k = 0; k < 2; k++) {
+			vec2 grid = uv * (k == 0 ? 6.2 : 2.3) + float(k) * 7.3;
+			vec2 cell = floor(grid);
+			vec3 h = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+			// The big holes only come late.
+			if (h.z > (k == 0 ? damage * 0.55 - 0.06 : worst * 0.34)) {
+				continue;
+			}
+			vec2 d = fract(grid) - 0.32 - h.xy * 0.36;
+			float a = atan(d.y, d.x);
+			float jag = sin(a * 6.0 + h.x * 40.0) * 0.45 + sin(a * 11.0 + h.y * 40.0) * 0.35;
+			float r = length(d) / (k == 0 ? 0.15 : 0.25) - jag * 0.22;
+			col *= mix(0.30, 1.0, smoothstep(0.9, 1.9, r));
+			// Only the side away from the light shows its bent edge.
+			col = mix(col, vec3(0.20, 0.17, 0.14), step(r, 0.98) * step(d.x * 0.4, d.y) * (skin ? 0.9 : 0.3));
+			col = mix(col, vec3(0.012, 0.010, 0.010), step(r, 0.80));
+			// Something burns inside the big ones.
+			if (k == 1) {
+				float glut = texture(grunge, uv * 1.1 + TIME * 0.05).r;
+				float fire = step(r, 0.62) * smoothstep(0.50, 0.62, glut);
+				emit += mix(vec3(1.1, 0.14, 0.015), vec3(1.6, 0.55, 0.08), smoothstep(0.7, 0.8, glut)) * fire * worst;
+			}
+			if (r < 0.78) {
+				gloss = 0.0;
+			}
+		}
+		if (cls > 2.5 && cls < 3.5) {
+			// Lamps and the visor turn from their colour to a weak orange and flicker.
+			float weak = smoothstep(0.55, 0.72, damage);
+			emit = mix(emit, vec3(1.0, 0.36, 0.05) * dot(emit, vec3(0.5)), weak);
+			emit *= mix(1.0, 0.25 + 0.75 * step(0.25, fract(sin(floor(TIME * 11.0)) * 43.7)), weak);
+			emit *= 1.0 - smoothstep(0.95, 1.0, damage);
+			col = mix(col, vec3(0.02), smoothstep(0.95, 1.0, damage));
+		}
 	}
 	col *= comic_strokes(uv * 1.3);
 	col = comic_ao(col, ao);

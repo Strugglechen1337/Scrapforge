@@ -26,6 +26,11 @@ const BLAST_ENEMY_DAMAGE := 55.0
 
 ## Applied to the squared distance.
 const HAULER_PRIORITY := 0.09
+## Another enemy has to be this much closer before the weapons turn away from the one they aim at.
+const FOCUS_STAYS := 0.62
+## Whoever is closer than this is equally close, and turning around for a target has a price.
+const AT_HAND := 80.0
+const TURN_PRICE := 1.4
 
 const SHIELD_FACTOR := 0.25
 ## Cosine of half the covered angle.
@@ -34,18 +39,33 @@ const SHIELD_TURN := 1.0
 
 
 ## What the weapons aim at: the nearest enemy, but the hauler counts as much closer.
-## Otherwise the swarm in between would always shield it.
+## Otherwise the swarm in between would always shield it. The aim stays on one enemy for as long
+## as that makes sense, so the mech does not twitch between two that are equally close.
 static func pick_target(game) -> Dictionary:
 	var best: Dictionary = game.enemies[0]
 	var best_distance := INF
+	var kept_distance := INF
 	for enemy in game.enemies:
-		var distance: float = game.player.distance_squared_to(enemy.pos)
+		if enemy.hp <= 0.0:
+			continue
+		var way: Vector2 = enemy.pos - game.player
+		var length := way.length()
+		var distance := maxf(length, AT_HAND)
+		distance *= distance
+		if length > 1.0:
+			distance *= 1.0 + TURN_PRICE * 0.5 * (1.0 - way.dot(game.aim_dir) / length)
 		if enemy.kind == HAULER:
 			distance *= HAULER_PRIORITY
+		if is_same(enemy, game.focus):
+			kept_distance = distance
 		if distance < best_distance:
 			best_distance = distance
 			best = enemy
-	return best
+	if kept_distance * FOCUS_STAYS > best_distance:
+		game.focus = best
+	if game.focus.pos.distance_squared_to(game.player) > 1.0:
+		game.aim_dir = (game.focus.pos - game.player).normalized()
+	return game.focus
 
 
 ## Which special kind a wave enemy becomes, or -1.
