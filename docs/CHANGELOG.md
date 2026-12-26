@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.1 (26.12.2026)
+
+- **Updates im Spiel:** Neue Versionen lädt das Spiel jetzt selbst von GitHub, unter Windows, Linux und Android. Ein abgebrochener Download geht dort weiter, wo er aufgehört hat. Installiert wird nur, was zur Prüfsumme von GitHub passt, und wenn beim Austauschen etwas schiefgeht, bleibt die bisherige Version stehen.
+- **Android:** Die Zurück-Geste schließt das Update-Fenster, statt das Spiel zu beenden.
+
 ## 0.4.0 (26.12.2026)
 
 Alles aus den Phasen 14 bis 26: Ruinenstadt mit einstürzenden Häusern, fünf eigene Mechs, zwei Piloten, Panzer, 15 Waffen, fünf Bosse, sechs Zwischenaufträge, neue Musik und neue Effekte.
