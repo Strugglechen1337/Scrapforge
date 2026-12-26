@@ -194,6 +194,9 @@ var hangar_buttons: Array[Button] = []
 
 
 func _ready() -> void:
+	if not UpdateInstall.target().is_empty():
+		_apply_update()
+		return
 	randomize()
 	for id in IDS:
 		definitions[id] = load("res://data/" + id + ".tres")
@@ -554,7 +557,20 @@ func secure_run() -> void:
 	progress.save()
 
 
+## Started by an older version to take its place, see update_install.gd. Nothing of the game is loaded.
+func _apply_update() -> void:
+	mode = "update"
+	set_process(false)
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	var install := UpdateInstall.new()
+	add_child(install)
+	install.apply(UpdateInstall.target())
+
+
 func _notification(what: int) -> void:
+	if mode == "update":
+		return
 	match what:
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			secure_run()
@@ -569,6 +585,9 @@ func _notification(what: int) -> void:
 
 ## The back gesture of a phone does what [ESC] does and only leaves the game from the title picture.
 func _go_back() -> void:
+	if is_instance_valid(updater) and is_instance_valid(updater.overlay):
+		updater.go_back()
+		return
 	if mode == "menu":
 		get_tree().quit()
 		return
