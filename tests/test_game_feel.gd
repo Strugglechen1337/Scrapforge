@@ -96,8 +96,15 @@ func run_tests() -> void:
 
 	# Touch: the button triggers the dash and does not move the stick.
 	game.start_game()
-	game.touch_controls.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	game.touch_controls.size = Vector2(1280, 800)
+	check(game.touch_controls.size.is_equal_approx(game.get_viewport_rect().size), "Touch-Bedienung füllt den Bildschirm")
+	var thumb := InputEventScreenTouch.new()
+	thumb.index = 4
+	thumb.pressed = true
+	thumb.position = game.touch_controls.rest_center()
+	game.touch_controls._input(thumb)
+	check(game.touch_controls.active_id == 4, "Berührung links greift den Stick")
+	thumb.pressed = false
+	game.touch_controls._input(thumb)
 	var touch := InputEventScreenTouch.new()
 	touch.index = 1
 	touch.pressed = true

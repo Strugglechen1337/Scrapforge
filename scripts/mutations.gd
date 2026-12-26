@@ -13,7 +13,7 @@ const DEFS := {
 	"mines": {"title": "MINENFELD", "icon": "bomb", "bad": "Viel mehr Sprengläufer", "good": "Sie reißen auch Gegner mit", "scrap": 0.20, "bombers": 0.15},
 	"titan": {"title": "TITANENJAGD", "icon": "skull", "bad": "Der Boss kommt nach 3 Minuten", "good": "Er ist 25 % schwächer", "scrap": 0.30, "boss_at": 0.6, "boss_hp": 0.75},
 	"rust": {"title": "ERSATZTEILMANGEL", "icon": "wrench", "bad": "Keine Reparatur im Einsatz", "good": "", "scrap": 0.20},
-	"reactor": {"title": "HEISSER REAKTOR", "icon": "flame", "bad": "Jede Überhitzung kostet 8 Hülle", "good": "Waffen überhitzen doppelt so schnell", "scrap": 0.10, "heat": 2.0},
+	"reactor": {"title": "HEISSER REAKTOR", "icon": "flame", "bad": "Jede Überhitzung kostet 8 Hülle", "good": "Überhitzt doppelt so schnell", "scrap": 0.10, "heat": 2.0},
 }
 
 

@@ -46,7 +46,7 @@ func _ready() -> void:
 	parts = Node3D.new()
 	add_child(parts)
 	body_material = ComicLook.shader_material("comic", {"rust": 0.16, "glow": 2.4})
-	scale = ChassisCatalog.model_scale(chassis_id) * size
+	scale = Vector3.ONE * size * ChassisCatalog.factor(chassis_id, "size")
 	_build_chassis("colossus")
 	set_skin(load("res://data/skins/standard.tres"))
 	set_robot_layer(self)
@@ -78,7 +78,7 @@ func _build_chassis(id: String) -> void:
 		node.material_override = body_material
 		chassis[part_name] = node
 	for entry: Array in SOCKETS:
-		sockets[entry[0]] = make_marker(chassis[entry[1]], entry[0], entry[2])
+		sockets[entry[0]] = make_marker(chassis[entry[1]], entry[0], ChassisCatalog.socket(id, entry[0], entry[2]))
 	set_robot_layer(model)
 
 func make_marker(parent: Node3D, marker_name: String, offset: Vector3) -> Marker3D:
@@ -108,7 +108,7 @@ func set_chassis(id: String) -> void:
 	if chassis_id == id:
 		return
 	chassis_id = id
-	scale = ChassisCatalog.model_scale(id) * size
+	scale = Vector3.ONE * size * ChassisCatalog.factor(id, "size")
 	_build_chassis(id)
 	signature = ""
 	refresh()

@@ -1,0 +1,88 @@
+extends SceneTree
+## The base in three stages, the mechs that come with it, and the stations of the upgrades.
+
+var failed := 0
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failed += 1
+		print("FEHLER: ", what)
+
+
+func _initialize() -> void:
+	call_deferred("run")
+
+
+func run() -> void:
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var progress := ProgressState.new()
+	game.progress = progress
+	_stages(progress)
+	_strengths(progress)
+	_saving(progress)
+	await _pictures(game)
+	print("test_base: ", "OK" if failed == 0 else "%d FEHLER" % failed)
+	quit(1 if failed > 0 else 0)
+
+
+func _stages(progress: ProgressState) -> void:
+	check(progress.base_stage == 1, "Die Basis beginnt als Feldstützpunkt")
+	for id: String in ["vanguard", "assault", "bastion_mech", "artillery"]:
+		check(not progress.is_chassis_unlocked(id) and ProgressState.unlock_hint(id) != "", "%s ist am Anfang gesperrt und sagt, wie man ihn bekommt" % id)
+	progress.scrap = 399
+	check(not progress.extend_base() and progress.scrap == 399, "Ohne genug Schrott wächst nichts")
+	progress.scrap = 2000
+	var hull := progress.max_hp_bonus()
+	check(progress.extend_base() and progress.scrap == 1600, "Stufe 2 kostet 400")
+	check(progress.is_chassis_unlocked("assault") and not progress.is_chassis_unlocked("artillery"), "Stufe 2 bringt den Assault")
+	check(is_equal_approx(progress.max_hp_bonus(), hull + 15.0), "Stufe 2 bringt Hülle")
+	check(not progress.extend_base(), "Stufe 3 braucht einen besiegten Boss")
+	progress.stats["bosses_defeated"] = 1
+	var power := progress.damage_multiplier()
+	check(progress.extend_base() and progress.scrap == 100, "Stufe 3 kostet 1500")
+	check(progress.is_chassis_unlocked("artillery") and progress.damage_multiplier() > power, "Stufe 3 bringt Artillery und Schaden")
+	progress.scrap = 99999
+	check(not progress.extend_base(), "Nach Stufe 3 ist Schluss")
+
+
+func _strengths(progress: ProgressState) -> void:
+	var plain := progress.damage_multiplier()
+	progress.selected_chassis = "artillery"
+	check(progress.damage_multiplier() > plain, "Artillery trifft härter")
+	progress.selected_chassis = "colossus"
+	check(ChassisCatalog.factor("vanguard", "dash") > 1.0 and ChassisCatalog.factor("assault", "fire") > 1.0, "Scout und Assault haben eigene Stärken")
+
+
+func _saving(progress: ProgressState) -> void:
+	progress.save("user://test_base.cfg")
+	var loaded := ProgressState.new()
+	loaded.load_from("user://test_base.cfg")
+	check(loaded.base_stage == 3, "Die Ausbaustufe bleibt gespeichert")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_base.cfg"))
+
+
+func _pictures(game: Node) -> void:
+	var progress: ProgressState = game.progress
+	progress.unlocked_goals.assign(UnlockCatalog.GOAL_IDS)
+	for stage in [1, 2, 3]:
+		progress.base_stage = stage
+		for id: String in ProgressState.UPGRADE_IDS:
+			progress.levels[id] = stage * 2 - 1
+		game.show_hangar()
+		await process_frame
+		var base: Node3D = game.world_3d.base_set
+		var units := base.find_child("StHullUnit", true, false) as MultiMeshInstance3D
+		check(units != null and units.multimesh.instance_count == stage * 2 - 1, "Stufe %d: für jede Panzerungsstufe steht eine Platte da" % stage)
+		var parked := base.get_children().filter(func(n: Node) -> bool: return n is Robot3D).size()
+		check(parked == stage + 1, "Stufe %d: die anderen Mechs stehen in der Basis" % stage)
+	for id: String in ChassisCatalog.CHASSIS_IDS:
+		progress.selected_chassis = id
+		game.show_hangar()
+		await process_frame
+		var robot: Robot3D = game.world_3d.hangar_robot
+		check(robot.chassis_id == id and robot.chassis.size() == Robot3D.PARTS.size(), "%s hat alle beweglichen Teile" % id)
+		game.start_game()
+		check(game.state.level(ChassisCatalog.start_weapon(id)) == 1, "%s startet mit seiner Waffe" % id)

@@ -401,7 +401,7 @@ Messwerte (GTX 1060, „Hoch“, voller Schwarm):
 
 Bot-Runden ohne Hangar-Käufe: 6 von 16 gewonnen.
 
-Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
+Offen: Abnahme durch den Auftraggeber, Test auf einem echten Android-Gerät (Emulator: siehe Phase 20).
 
 ## Phase 19 – Langzeitmotivation
 
@@ -420,7 +420,41 @@ Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
 
 Bot-Runden ohne Hangar-Käufe: 7 von 16 gewonnen.
 
-Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
+Offen: Abnahme durch den Auftraggeber, Test auf einem echten Android-Gerät (Emulator: siehe Phase 20).
+
+## Phase 20 – Mechs und Basis
+
+Nach zwei Bildern des Auftraggebers.
+
+1. **Vier Mechs** (`tools/blender/concept/squad.py`, `scripts/chassis_catalog.gd`):
+   Scout, Assault, Juggernaut und Artillery mit eigener Statur, Startwaffe und
+   Stärke. Der Colossus bleibt der erste Mech. Die Kennungen `vanguard` (Scout) und
+   `bastion_mech` (Juggernaut) sind älter als die Namen und stehen in Spielständen.
+2. **Nach und nach:** Scout ab 50 Abschüssen, Juggernaut ab der ersten
+   Waffen-Evolution, Assault mit Basis Stufe 2, Artillery mit Basis Stufe 3.
+3. **Basis in drei Stufen** (`scripts/hangar_set.gd`, `tools/blender/concept/base.py`):
+   Feldstützpunkt, Industrie-Hangar (400 Schrott), Festungsbasis (1500 Schrott und
+   ein besiegter Boss). Jede Stufe gibt ein dauerhaftes Upgrade.
+4. **Sichtbare Upgrades:** Jedes der fünf Hangar-Upgrades hat eine Station, die
+   sich mit jeder Stufe füllt. Freigeschaltete Mechs stehen geparkt in der Basis.
+   Auf dem Handy bleibt die schlichte Halle, die Stationen stehen auch dort.
+
+5. **Bildschirm-Tasten** (`scripts/touch_controls.gd`): sichtbarer Stick links,
+   beschrifteter Schub-Knopf rechts, größere Pause. Controller oder Tastatur blenden
+   sie aus, die nächste Berührung holt sie zurück. Die Touch-Fläche war vorher 0×0
+   groß, der Stick griff auf Handys nie.
+
+Android im Emulator (Android 15, Vulkan, 2340×1080): Menü, Hangar, Mutationen, Ziele,
+Kampf mit Stick und Schub, Pause und Ende geprüft. Der Emulator zeigt Vulkan-Bilder
+nicht an, auch nicht die einer leeren Godot-App. Die Bilder stammen deshalb aus dem
+Spiel selbst. Bildrate und Bedienung mit dem Daumen sind auf einem echten Gerät offen.
+Ohne Vulkan (OpenGL-Notbehelf) sind Gebäude und Gegner schwarz.
+
+Bot-Runden ohne Hangar-Käufe: Assault 5 von 8, Artillery 2 von 4 gewonnen.
+Bildrate in der Basis (GTX 1060, „Hoch“, 1600×900): 103, 80 und 87 FPS für Stufe 1 bis 3.
+Im Kampf mit 200 Gegnern 88 bis 100 FPS (1 % Low 39 bis 63), gleichauf mit Phase 19.
+
+Offen: Abnahme durch den Auftraggeber, Test auf einem echten Android-Gerät.
 
 ## Phase 9 – Inhalt und Tiefe
 

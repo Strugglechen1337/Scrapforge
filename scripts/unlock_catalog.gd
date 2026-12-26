@@ -18,7 +18,7 @@ const GOALS := {
 	"chassis_vanguard": {
 		"title": "STURM-FREIGABE",
 		"desc": "Erreiche insgesamt 50 Abschüsse.",
-		"reward": "Schaltet Chassis VANGUARD MK-I frei",
+		"reward": "Schaltet Mech SCOUT MK-I frei",
 		"stat": "total_kills",
 		"target": 50,
 		"perk": {"speed": 0.04},
@@ -36,7 +36,7 @@ const GOALS := {
 	"chassis_bastion": {
 		"title": "BELAGERUNGS-KERN",
 		"desc": "Schalte mindestens 1 Waffen-Evolution frei.",
-		"reward": "Schaltet Chassis BASTION MK-IV frei",
+		"reward": "Schaltet Mech JUGGERNAUT MK-IV frei",
 		"stat": "evolutions_unlocked",
 		"target": 1,
 		"perk": {"damage": 0.04},

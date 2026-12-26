@@ -18,7 +18,7 @@ const SINK := 1.7
 
 static func update_player_fire(game, delta: float) -> void:
 	game.weapons.update(game, delta)
-	game.fire_clock -= delta * game.combo.rate()
+	game.fire_clock -= delta * game.combo.rate() * ChassisCatalog.factor(game.progress.selected_chassis, "fire")
 	if game.fire_clock > 0 or game.enemies.is_empty():
 		return
 	var state: UpgradeState = game.state

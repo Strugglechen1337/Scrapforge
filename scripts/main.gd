@@ -773,7 +773,7 @@ func _process(delta: float) -> void:
 	move_dir = direction.limit_length(1.0)
 	if move_dir.length_squared() > 0.01:
 		facing = move_dir.normalized()
-	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster"))
+	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster")) / ChassisCatalog.factor(progress.selected_chassis, "dash")
 	if dash.active():
 		player += dash.step(delta)
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)

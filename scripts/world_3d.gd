@@ -31,6 +31,9 @@ var hangar_stage: Node3D
 var hangar_robot: Robot3D
 var menu_state := UpgradeState.new()
 var hangar_angle := -0.45
+## The part of the stage that is put together again when the base grows.
+var base_set: Node3D
+var base_key := ""
 var applied_skin_id := ""
 var metal := StandardMaterial3D.new()
 var red := StandardMaterial3D.new()
@@ -262,7 +265,7 @@ func build_hangar_stage() -> void:
 	if OS.has_feature("mobile"):
 		build_mobile_hangar()
 	else:
-		HangarSet.build(hangar_stage)
+		update_base()
 	hangar_robot = Robot3D.new()
 	hangar_stage.add_child(hangar_robot)
 	hangar_robot.animation.pause()
@@ -283,6 +286,19 @@ func build_hangar_stage() -> void:
 	rim_light.omni_range = 5.5
 	rim_light.light_cull_mask = 2
 	hangar_stage.add_child(rim_light)
+
+func update_base() -> void:
+	var key := HangarSet.signature(game.progress) + "|" + applied_skin_id
+	if key == base_key:
+		return
+	base_key = key
+	if is_instance_valid(base_set):
+		hangar_stage.remove_child(base_set)
+		base_set.queue_free()
+	base_set = Node3D.new()
+	base_set.name = "Base"
+	hangar_stage.add_child(base_set)
+	HangarSet.build(base_set, game.progress, robot.skin if is_instance_valid(robot) else null)
 
 func build_mobile_hangar() -> void:
 	var hall_dark := StandardMaterial3D.new()
@@ -571,12 +587,14 @@ func booting() -> bool:
 
 # The hangar has its own spots; the arena's sun would wash them out.
 func set_stage_light(in_hangar: bool) -> void:
-	if OS.has_feature("mobile") or stage_lit == int(in_hangar):
+	var look: int = game.progress.base_stage if in_hangar else 0
+	if OS.has_feature("mobile") or stage_lit == look:
 		return
-	stage_lit = int(in_hangar)
+	stage_lit = look
+	var outside := look == 1
 	var cfg: Dictionary = ArenaCatalog.get_def(applied_arena_id)
 	var env: Environment = lighting["environment"]
-	lighting["sun"].light_energy = 0.12 if in_hangar else cfg["sun"]
+	lighting["sun"].light_energy = (0.55 if outside else 0.12) if in_hangar else cfg["sun"]
 	lighting["sun"].rotation_degrees = Vector3(-55, -35, 0) if in_hangar else Vector3(-48, -38, 0)
 	lighting["rim"].visible = not in_hangar
 	lighting["rim"].light_energy = cfg["rim"]
@@ -584,7 +602,7 @@ func set_stage_light(in_hangar: bool) -> void:
 	env.background_color = cfg["fog_color"]
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if in_hangar else Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_energy = 0.75 if in_hangar else cfg["ambient"]
-	env.background_energy_multiplier = 0.14 if in_hangar else 0.3
+	env.background_energy_multiplier = (0.45 if outside else 0.14) if in_hangar else 0.3
 	# The view from above fits one shadow map; a second split would draw the whole swarm twice.
 	lighting["sun"].directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if in_hangar and game.graphics_quality != "niedrig" else DirectionalLight3D.SHADOW_ORTHOGONAL
 	lighting["sun"].directional_shadow_max_distance = 45.0 if in_hangar else 38.0
@@ -646,6 +664,9 @@ func update_view() -> void:
 		city_view.visible = not in_hangar
 	markers.visible = not in_hangar
 	if in_hangar:
+		update_base()
+		if game.mode != "end":
+			menu_state.levels = ChassisCatalog.show_gear(chassis_id)
 		hangar_robot.definitions = game.definitions
 		hangar_robot.state = game.state if game.mode == "end" else menu_state
 		hangar_robot.refresh()

@@ -78,7 +78,7 @@ func run_tests() -> void:
 	# Cooling and radar help every weapon on their own.
 	for id: String in TIMED:
 		# Slow weapons need more time until the critical hits even out.
-		var seconds := 60.0 if ModuleStats.INTERVALS.get(id, 0.0) > 1.5 else 20.0
+		var seconds := 60.0 if ModuleStats.INTERVALS.get(id, 0.0) > 0.6 else 20.0
 		var plain := dealt(game, {id: 3}, seconds)
 		check(dealt(game, {id: 3, "cooldown": 5}, seconds) > plain * 1.3, "Kühlung beschleunigt %s" % id)
 		check(dealt(game, {id: 3, "radar": 5}, seconds) > plain * 1.08, "Radar verstärkt %s" % id)
