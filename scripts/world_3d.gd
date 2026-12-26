@@ -26,6 +26,10 @@ var applied_arena_id := ""
 var enemy_projectile_nodes: Array[Node3D] = []
 var swarm: EnemySwarm3D
 var effects_3d: CombatEffects3D
+## Fires that last. Null on phones without the full renderer.
+var blaze: Blaze3D
+## 0 to 1 while the camera moves in on a fallen pilot.
+var farewell := 0.0
 var markers: FloorMarkers3D
 var pickups: Pickups3D
 var nuke_view: Nuke3D
@@ -72,6 +76,7 @@ var bolts: Bolts3D:
 	get: return stage.bolts
 var player_light: OmniLight3D
 var hangar_pilot: Pilot3D
+var portraits: Portraits3D
 var outline: MeshInstance3D
 
 func _ready() -> void:
@@ -190,6 +195,10 @@ func _ready() -> void:
 	add_child(impacts)
 	effects_3d = CombatEffects3D.new()
 	add_child(effects_3d)
+	if not ComicLook.lite():
+		blaze = Blaze3D.new()
+		add_child(blaze)
+		effects_3d.blaze = blaze
 	pickups = Pickups3D.new()
 	add_child(pickups)
 	nuke_view = Nuke3D.new()
@@ -227,6 +236,11 @@ func _ready() -> void:
 		add_child(outline)
 
 ## Whatever the player moves right now: mech, pilot or tank.
+## The run is over because the pilot fell: the last look stays on the battlefield.
+func pilot_fell() -> bool:
+	return game != null and game.mode == "end" and game.hp <= 0.0 and game.pilot.on_foot() and not game.endless
+
+
 func actor() -> Node3D:
 	return stage.actor()
 
@@ -261,6 +275,8 @@ func build_hangar_stage() -> void:
 	hangar_pilot.showing = true
 	hangar_pilot.helmeted = false
 	hangar_stage.add_child(hangar_pilot)
+	portraits = Portraits3D.new(hangar_stage)
+	add_child(portraits)
 	if not OS.has_feature("mobile"):
 		return
 	var key_light := OmniLight3D.new()
@@ -302,6 +318,9 @@ func _show_pilot() -> void:
 	var room := clampf((wide.x / maxf(wide.y, 1.0) - 1.6) / 0.178, 0.0, 1.0)
 	hangar_pilot.position = Vector3(-0.04, 0.0, 1.15) if close else (Vector3(1.02, 0.0, 1.05) if game.mode == "hangar" else Vector3(lerpf(0.79, 0.90, room), 0.0, 0.84))
 	hangar_pilot.rotation.y = 0.22 + 0.10 * sin(Time.get_ticks_msec() * 0.0004) if close else -0.30
+	if game.mode == "mutations":
+		hangar_pilot.position = Portraits3D.ASIDE
+		hangar_pilot.rotation.y = -0.45 + 0.14 * sin(Time.get_ticks_msec() * 0.0005)
 
 
 func build_mobile_hangar() -> void:
@@ -538,6 +557,7 @@ func apply_arena(arena_id: String) -> void:
 	city_view = CityRuins3D.new()
 	city_view.name = "CityRuins"
 	city_view.site = ArenaCatalog.site(arena_id)
+	city_view.blaze = blaze
 	add_child(city_view)
 	var cfg: Dictionary = ArenaCatalog.get_def(arena_id)
 	var env: Environment = lighting["environment"]
@@ -629,12 +649,18 @@ func update_view() -> void:
 		# Behind the start cover: draw the arena with one of everything, so all pipelines exist
 		# before the first fight and nothing stutters or flashes up later.
 		in_hangar = false
+	var last_look := pilot_fell()
+	if last_look:
+		in_hangar = false
+	else:
+		farewell = 0.0
 	set_stage_light(in_hangar)
 	if is_instance_valid(hangar_stage):
 		hangar_stage.visible = in_hangar
 		hangar_robot.set_process(in_hangar)
 		if in_hangar:
 			_show_pilot()
+	portraits.run(game.mode == "mutations", chassis_id)
 	stage.visible = not in_hangar
 	player_light.visible = not in_hangar
 	if in_hangar:
@@ -642,13 +668,14 @@ func update_view() -> void:
 		if stage.pilot:
 			stage.pilot.visible = false
 	collection_ring.visible = not in_hangar
-	entities.visible = not in_hangar
-	swarm.visible = not in_hangar
+	entities.visible = not in_hangar and not last_look
+	swarm.visible = not in_hangar and not last_look
 	effects_3d.visible = not in_hangar
 	nuke_view.visible = not in_hangar
 	if city_view:
 		city_view.visible = not in_hangar
-	markers.visible = not in_hangar
+	markers.visible = not in_hangar and not last_look
+	collection_ring.visible = collection_ring.visible and not last_look
 	if in_hangar:
 		update_base()
 		if game.mode != "end":
@@ -683,6 +710,8 @@ func update_view() -> void:
 		else:
 			camera.position = base_pos + Vector3(-0.68, 1.02, 4.30)
 			camera.look_at(base_pos + Vector3(-0.62, 1.06, 0.0))
+		if blaze:
+			blaze.commit(camera.position)
 		return
 	camera.fov = 40
 	robot.state = game.pilot.mech_state(game)
@@ -692,7 +721,7 @@ func update_view() -> void:
 	player_light.position = center + Vector3(-0.8, 2.2, 1.2)
 	collection_ring.position = center + Vector3(0, 0.03, 0)
 	collection_ring.scale = Vector3.ONE * (1.0 + game.state.level("magnet") * 0.2) * (0.7 if game.pilot.on_foot() else 1.0)
-	collection_ring.visible = not game.pilot.falling()
+	collection_ring.visible = not game.pilot.falling() and not last_look
 	var cam_mode: String = game.camera_shot_mode if "camera_shot_mode" in game else ""
 	if cam_mode == "overview":
 		camera.fov = 48
@@ -719,6 +748,15 @@ func update_view() -> void:
 		if game.shake_enabled and game.shake > 0.0:
 			camera.position += camera.basis * Vector3(game.shake_offset.x, game.shake_offset.y, 0) * 0.05
 		camera.position += Vector3(game.kick.x, 0, game.kick.y) / 50.0
+		if last_look:
+			# Closes in on the pilot, who stays in the free part of the picture left of the report.
+			farewell = lerpf(farewell, 1.0, 1.0 - exp(-2.2 * minf(delta, 0.05)))
+			var wide := get_viewport().get_visible_rect().size
+			var far := lerpf(VIEW.length() * stage.zoom, 4.6, farewell)
+			var aside := tan(deg_to_rad(camera.fov * 0.5)) * far * wide.x / maxf(wide.y, 1.0) * 0.56 * farewell
+			camera.position = center + Vector3(0, 0.35, 0) + VIEW.normalized().lerp(Vector3(0.36, 0.62, 0.70), farewell).normalized() * far
+			camera.look_at(center + Vector3(0, 0.35, 0))
+			camera.position += camera.basis.x * aside
 	if city_view and city_view.visible:
 		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
@@ -745,6 +783,8 @@ func update_view() -> void:
 	if prewarm_frames == 0:
 		pickups.update(game, get_process_delta_time())
 		nuke_view.update(game)
+	if blaze:
+		blaze.commit(camera.position)
 
 # PC: fixed pool of rocket fire + smoke trail emitters, reused by the first
 # MAX_ROCKET_TRAILS rockets/swarm missiles on screen.

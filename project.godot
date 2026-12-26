@@ -1,6 +1,7 @@
 [application]
 config/name="Scrapforge"
 config/icon="res://assets/ui/icon.svg"
+config/quit_on_go_back=false
 config/version="0.3.0"
 run/main_scene="res://scenes/main.tscn"
 

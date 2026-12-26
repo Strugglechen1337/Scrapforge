@@ -299,6 +299,15 @@ func rest() -> void:
 	turret_speed = 0.0
 
 
+## Knocked out: the turret hangs askew in its ring, the gun points at the ground.
+func slump() -> void:
+	turret.rotation = Vector3(0.09, 0.95, -0.10)
+	turret.position.y -= 0.03
+	gun.rotation.x = 0.17
+	body.rotation = Vector3(0.02, 0, 0.045)
+	body.position.y = 0.0
+
+
 func show_damage(value: float) -> void:
 	for node in find_children("*", "GeometryInstance3D", true, false):
 		(node as GeometryInstance3D).set_instance_shader_parameter("damage", value)

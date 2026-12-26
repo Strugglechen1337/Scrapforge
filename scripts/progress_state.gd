@@ -64,6 +64,10 @@ var base_stage := 1
 ## Index into Difficulty.LEVELS.
 var difficulty := 0
 var scrap: int = 0
+## Worth of the scrap of a run that is still going on. Only counts if the app never came back to it.
+var unfinished := 0
+## What load_from() found of such a run and paid out.
+var rescued := 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
 var selected_arena: String = "ruins"
@@ -319,9 +323,14 @@ func reset_training() -> int:
 
 
 func add_run_scrap(base_scrap: int) -> int:
-	var gained := int(round(float(maxi(0, base_scrap)) * scrap_multiplier()))
+	var gained := scrap_worth(base_scrap)
 	scrap += gained
 	return gained
+
+
+## What collected scrap brings with all bonuses.
+func scrap_worth(base_scrap: int) -> int:
+	return int(round(float(maxi(0, base_scrap)) * scrap_multiplier()))
 
 
 ## What the body of the moment brings on top of its own hull.
@@ -359,6 +368,7 @@ func magnet_bonus() -> float:
 func save(path: String = PROGRESS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "scrap", scrap)
+	cfg.set_value("progress", "unfinished", unfinished)
 	cfg.set_value("progress", "base", base_stage)
 	cfg.set_value("progress", "difficulty", difficulty)
 	cfg.set_value("progress", "chassis", selected_chassis)
@@ -384,7 +394,9 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
-	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0)))
+	rescued = maxi(0, int(cfg.get_value("progress", "unfinished", 0)))
+	unfinished = 0
+	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0))) + rescued
 	base_stage = clampi(int(cfg.get_value("progress", "base", 1)), 1, BASE_MAX)
 	difficulty = clampi(int(cfg.get_value("progress", "difficulty", 0)), 0, Difficulty.LEVELS.size() - 1)
 	var loaded_chassis := str(cfg.get_value("progress", "chassis", "colossus"))

@@ -261,7 +261,9 @@ static func socket_label(id: String, socket: String) -> String:
 		"legs":
 			return "BEINPANZERUNG"
 		_:
-			return "SYSTEMMODUL"
+			if id in PilotCatalog.GUNS:
+				return "PILOTENWAFFE"
+			return "AUSRÜSTUNG" if id in PilotCatalog.GEAR else "SYSTEMMODUL"
 
 static func module_accent(id: String) -> Color:
 	if UpgradeState.EVOLUTIONS.has(id) or id == "laser":

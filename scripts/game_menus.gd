@@ -113,6 +113,13 @@ static func show_menu(game) -> void:
 		line.set_anchor(SIDE_TOP, 1.0, true)
 		line.set_anchor(SIDE_BOTTOM, 1.0, true)
 
+	if game.progress.rescued > 0:
+		var note := heading("+%d SCHROTT NACHTRÄGLICH GESICHERT" % game.progress.rescued, 16, ScrapUI.CYAN)
+		note.position = Vector2(112, 304)
+		game.panel.add_child(note)
+		game.progress.rescued = 0
+		game.progress.save()
+
 	if not game.menu_buttons.is_empty():
 		game.menu_buttons[0].grab_focus()
 	if is_instance_valid(game.world_3d):
@@ -708,6 +715,20 @@ static func show_settings(game) -> void:
 	fullscreen.visible = not on_phone
 	if on_phone:
 		focus_controls.erase(fullscreen)
+	if on_phone:
+		var rate := CheckButton.new()
+		rate.text = "120 BILDER PRO SEKUNDE (SONST RUHIGE 60)"
+		rate.button_pressed = game.full_rate
+		rate.custom_minimum_size = Vector2(480, 52)
+		rate.set_meta("full_rate", true)
+		rate.toggled.connect(func(v: bool):
+			game.ui_confirmed.emit(rate)
+			game.full_rate = v
+			game.apply_frame_rate()
+			game.save_settings()
+		)
+		box.add_child(rate)
+		focus_controls.append(rate)
 	var quality_button := OptionButton.new()
 	quality_button.custom_minimum_size = Vector2(480, 48)
 	for label in (["GRAFIK: HOCH", "GRAFIK: OHNE LEUCHTEN", "GRAFIK: OHNE LEUCHTEN UND SCHATTEN"] if on_phone else ["GRAFIK: HOCH", "GRAFIK: MITTEL", "GRAFIK: NIEDRIG"]):
@@ -780,6 +801,9 @@ static func show_pause(game) -> void:
 	box.add_child(b_resume)
 	box.add_child(b_settings)
 	box.add_child(b_quit)
+	var kept := heading("DEINEN SCHROTT BEHÄLTST DU  ·  EIN SIEG BRINGT 50 % MEHR", 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(kept)
 	wire_vertical_focus([b_resume, b_settings, b_quit])
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center.add_child(_build_panel(game))
@@ -845,9 +869,14 @@ static func show_end(game, victory: bool) -> void:
 	lb_box.position = Vector2(56, 44)
 	lb_box.add_theme_constant_override("separation", 0)
 	game.panel.add_child(lb_box)
-	lb_box.add_child(heading("DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
-	var skin_res: SkinDefinition = game.get_selected_skin_resource()
-	lb_box.add_child(heading("LACKIERUNG  " + (skin_res.title.to_upper() if skin_res else "STANDARD"), 15, ScrapUI.TEXT_MUTED))
+	if not victory and game.hp <= 0.0 and game.pilot.on_foot():
+		var who: Dictionary = PilotCatalog.PILOTS[game.progress.selected_pilot]
+		lb_box.add_child(heading(who.title, 30, Color.WHITE))
+		lb_box.add_child(heading(who.role, 15, ScrapUI.TEXT_MUTED))
+	else:
+		lb_box.add_child(heading("DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
+		var skin_res: SkinDefinition = game.get_selected_skin_resource()
+		lb_box.add_child(heading("LACKIERUNG  " + (skin_res.title.to_upper() if skin_res else "STANDARD"), 15, ScrapUI.TEXT_MUTED))
 
 	# Right side: Victory/Game-Over Banner, Statistics, Equipped Modules List, and Action Buttons
 	var right_frame := PanelContainer.new()
@@ -907,7 +936,9 @@ static func show_end(game, victory: bool) -> void:
 	if game.last_banked_scrap > 0:
 		var bonus: float = Mutations.scrap_bonus(game.progress.mutations)
 		var gained := "+%d SCHROTT AUFS KONTO" % game.last_banked_scrap
-		if bonus > 0.0:
+		if game.victory_bonus > 0:
+			gained += "  ·  DAVON %d SIEGPRÄMIE" % game.victory_bonus
+		elif bonus > 0.0:
 			gained += "  ·  DAVON +%d %% DURCH MUTATIONEN" % roundi(bonus * 100.0)
 		box.add_child(heading(gained, 15, ScrapUI.CYAN))
 	if game.new_ranks > 0:

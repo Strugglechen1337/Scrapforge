@@ -143,7 +143,7 @@ func eject(game) -> bool:
 	SwarmPhysics.knock_area(game.enemies, game.player, BLAST_RADIUS * 1.15, 620.0)
 	game.enemy_shots.clear()
 	game.city.blast(game, game.player, BLAST_RADIUS * 0.6, blast)
-	game.world_3d.effects_3d.shell_impact(game.player, BLAST_RADIUS * 0.75)
+	game.world_3d.effects_3d.shell_impact(game.player, BLAST_RADIUS * 0.75, "inferno")
 	game.world_3d.impacts.crater(game.player, 110.0)
 	game.play_sfx(&"explosion", game.player)
 	game.play_sfx(&"dash", game.player)
@@ -325,6 +325,8 @@ func board(game, hull: Dictionary) -> void:
 	safe = SAFE
 	SwarmPhysics.knock_area(game.enemies, game.player, 190.0, 420.0)
 	game.world_3d.effects_3d.shock_ring(game.player, 190.0, true)
+	if not ComicLook.lite():
+		game.world_3d.effects_3d.blow(game.player, "shock", 2.6, 0.9)
 	game.world_3d.effects_3d.burst(game.player, "level_up")
 	game.play_sfx(&"level_up", game.player, 0.85)
 	game.feedback("stomp")

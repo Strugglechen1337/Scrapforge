@@ -12,6 +12,12 @@ const HIPS := 0.935
 ## Metres a foot covers on the ground at a full run, and the share of a cycle it stands.
 const STRIDE := 1.02
 const LEAP_HEIGHT := 2.6
+## Below this share of health the pilot bends and drags a leg.
+const HURTS_BELOW := 0.62
+## The way the feet point when it is over: to the front left, so the camera sees the whole figure.
+const FALLEN_YAW := -0.95
+## Dressings: bone, place along it, radius, width, health from which the pilot wears them.
+const DRESSINGS := [["upper_arm_r", 0.52, 0.072, 0.115, 0.52], ["thigh_l", 0.42, 0.102, 0.135, 0.40], ["forearm_l", 0.45, 0.054, 0.090, 0.28]]
 
 ## Grip in front of the chest in metres (x to the left), foregrip and muzzle seen from the grip.
 const GUNS := {
@@ -66,6 +72,17 @@ var swap := 0.0
 var dive := 0.0
 var step_side := 0
 var gun_at := Transform3D.IDENTITY
+## 1 unhurt, 0 out of strength.
+var health := 1.0
+var hurt := 0.0
+var shown_damage := -1.0
+var dressings: Array[MeshInstance3D] = []
+## 0 stands, 1 leans against the rubble, helmet off.
+var down := 0.0
+var down_vel := 0.0
+var rubble: Node3D
+static var gauze: StandardMaterial3D
+var blaze: Blaze3D
 
 
 func dress(who: String, outfit: String) -> void:
@@ -78,7 +95,8 @@ func dress(who: String, outfit: String) -> void:
 		remove_child(model)
 		model.queue_free()
 	guns.clear()
-	material = ComicLook.sculpt("pilot_" + next)
+	shown_damage = -1.0
+	material = ComicLook.sculpt("pilot_" + next, {"stuff": 1})
 	model = ComicLook.sculpt_scene("pilot_" + next, material)
 	add_child(model)
 	skeleton = model.find_children("*", "Skeleton3D", true, false)[0]
@@ -90,8 +108,12 @@ func dress(who: String, outfit: String) -> void:
 		rest_at[title] = skeleton.get_bone_global_rest(i).origin
 	body_mesh = model.find_child("body", true, false)
 	face = model.find_child("head", true, false)
+	face.material_override = ComicLook.sculpt("pilot_" + next, {"stuff": 0})
+	dressings.clear()
+	for entry: Array in DRESSINGS:
+		dressings.append(_dressing(entry[2], entry[3]))
 	var hat := "helmet_" + next
-	helmet = _hang(hat, ComicLook.sculpt(hat, {"lights": PilotCatalog.VISORS.get(outfit, Color(0, 0, 0, 0))}))
+	helmet = _hang(hat, ComicLook.sculpt(hat, {"stuff": 2, "lights": PilotCatalog.VISORS.get(outfit, Color(0, 0, 0, 0))}))
 	for id: String in PilotCatalog.GUNS + ["knife", "grenade"]:
 		guns[id] = _hang("gun_" + id, ComicLook.sculpt("gun_" + id))
 		guns[id].visible = false
@@ -169,8 +191,46 @@ func set_heat(_value: float) -> void:
 
 
 func show_damage(value: float) -> void:
-	for node: MeshInstance3D in [body_mesh, helmet, face]:
-		node.set_instance_shader_parameter("damage", snappedf(value * 0.8, 0.05))
+	value = snappedf(value, 0.05)
+	if value == shown_damage:
+		return
+	shown_damage = value
+	for node: MeshInstance3D in [body_mesh, face]:
+		node.set_instance_shader_parameter("damage", value)
+	helmet.set_instance_shader_parameter("damage", value * 0.8)
+	for i in dressings.size():
+		dressings[i].visible = 1.0 - value < float(DRESSINGS[i][4])
+
+
+## A strip of gauze around an arm or a leg.
+func _dressing(radius: float, width: float) -> MeshInstance3D:
+	if gauze == null:
+		var image := Image.create_empty(32, 32, false, Image.FORMAT_RGB8)
+		for y in 32:
+			for x in 32:
+				var turn := fposmod(y + x * 0.25, 8.0)
+				var tone := 0.62 if turn < 1.0 else 0.86 + 0.08 * sin(x * 1.7 + y * 0.9)
+				var stain := smoothstep(6.5, 3.5, Vector2(x - 13, (y - 17) * 1.3).length() + sin(x * 1.3) * 0.8)
+				image.set_pixel(x, y, Color(tone, tone * 0.93, tone * 0.80).lerp(Color(0.44, 0.17, 0.12), stain * 0.85))
+		gauze = StandardMaterial3D.new()
+		gauze.albedo_texture = ImageTexture.create_from_image(image)
+		gauze.uv1_scale = Vector3(2, 1, 1)
+		gauze.roughness = 1.0
+		gauze.metallic_specular = 0.1
+	var tube := CylinderMesh.new()
+	tube.top_radius = radius
+	tube.bottom_radius = radius * 0.93
+	tube.height = width
+	tube.radial_segments = 14
+	tube.rings = 1
+	tube.cap_top = false
+	tube.cap_bottom = false
+	tube.material = gauze
+	var node := MeshInstance3D.new()
+	node.mesh = tube
+	node.visible = false
+	model.add_child(node)
+	return node
 
 
 func rest() -> void:
@@ -186,6 +246,13 @@ func rest() -> void:
 	cut = 0.0
 	throw = 0.0
 	dive = 0.0
+	health = 1.0
+	hurt = 0.0
+	down = 0.0
+	down_vel = 0.0
+	if is_instance_valid(rubble):
+		rubble.visible = false
+	set_helmet(helmeted)
 	last_position = global_position
 
 
@@ -200,8 +267,22 @@ func _process(delta: float) -> void:
 	throw = move_toward(throw, 0.0, delta * 2.3)
 	swap = move_toward(swap, 0.0, delta * 5.0)
 	var game = get_parent().game if get_parent() is ScrapWorld3D else null
+	var dying: bool = game != null and game.world_3d.pilot_fell()
 	if game and (game.mode != "playing" or not game.pilot.on_foot()):
 		game = null
+	if game:
+		health = clampf(game.hp / maxf(game.max_hp(), 1.0), 0.0, 1.0)
+	elif dying:
+		health = 0.0
+	if not showing:
+		hurt = lerpf(hurt, clampf((HURTS_BELOW - health) / (HURTS_BELOW - 0.15), 0.0, 1.0), 1.0 - exp(-4.0 * delta))
+		show_damage(1.0 - health)
+	if dying:
+		var sinking := Springs.damp(down, down_vel, 1.0, 5.0, delta)
+		down = sinking[0]
+		down_vel = sinking[1]
+		rotation.y = lerp_angle(rotation.y, FALLEN_YAW, 1.0 - exp(-5.0 * delta))
+		aim_yaw = lerpf(aim_yaw, 0.0, 1.0 - exp(-6.0 * delta))
 	var step := global_position - last_position
 	last_position = global_position
 	if step.length() < 3.0 and delta > 0.0:
@@ -327,7 +408,9 @@ func _pose(delta: float) -> void:
 	var crouch := sin(squat * PI * 0.75)
 	var breath := sin(clock * 1.9)
 	var ready := 0.0 if showing else 1.0
-	var low := 0.045 * ready + stride * 0.045 + beat * 0.032 * run + crouch * 0.30 + dive * 0.16 + breath * 0.004 + maxf(recoil, 0.0) * 0.02
+	var low := 0.045 * ready + stride * 0.045 + beat * 0.032 * run + crouch * 0.30 + dive * 0.16 + breath * (0.004 + hurt * 0.010) + maxf(recoil, 0.0) * 0.02
+	# Hurt: bent over, one leg gives way at every step.
+	low += hurt * (0.045 + 0.055 * maxf(sin(gait * TAU + 0.6), 0.0) * stride)
 	var swing := sin(gait * TAU)
 	var local := tilt * global_basis.orthonormalized()
 	var sway := Vector3(cos(gait * TAU) * 0.022 * stride, 0, 0)
@@ -338,7 +421,7 @@ func _pose(delta: float) -> void:
 	var turn := Basis(Vector3.UP, aim_yaw * 0.35 + swing * 0.16 * stride)
 	var lean := Basis.from_euler(Vector3(local.z * 0.7 + dive * 0.55 + crouch * 0.25, 0, -local.x * 0.8))
 	var pelvis := _put("pelvis", lean * turn * Basis(Vector3.BACK, 0.05 if showing else 0.0), hips)
-	var waist := lean * Basis.from_euler(Vector3(local.z * 0.5 + 0.05 * ready + crouch * 0.25 + dive * 0.2 - recoil * 0.10 + tuck * 0.5, 0, 0)) * Basis(Vector3.UP, aim_yaw - swing * 0.06 * stride)
+	var waist := lean * Basis.from_euler(Vector3(local.z * 0.5 + 0.05 * ready + crouch * 0.25 + dive * 0.2 - recoil * 0.10 + tuck * 0.5 + hurt * 0.24, 0, hurt * (0.07 + 0.06 * sin(gait * TAU) * stride))) * Basis(Vector3.UP, aim_yaw - swing * 0.06 * stride)
 	if throw > 0.0:
 		waist *= Basis(Vector3.UP, sin(throw * PI) * 0.35)
 	var chest := _put("chest", waist * Basis(Vector3.RIGHT, breath * 0.008), pelvis * _off("chest", "pelvis"))
@@ -346,7 +429,8 @@ func _pose(delta: float) -> void:
 	if showing:
 		gaze = Basis(Vector3.UP, 0.12 * sin(clock * 0.37)) * gaze
 	var head := _put("head", gaze, chest * _off("head", "chest"))
-	helmet.transform = head * Transform3D(Basis.IDENTITY, _head_middle())
+	if down < 0.5:
+		helmet.transform = head * Transform3D(Basis.IDENTITY, _head_middle())
 
 	for i in 2:
 		var s: String = ["l", "r"][i]
@@ -364,7 +448,7 @@ func _pose(delta: float) -> void:
 			var t := (at - stands) / (1.0 - stands)
 			spot += way * reach * (t * t * (3.0 - 2.0 * t) - 0.5)
 			# The heel comes up behind, then the knee drives the foot forward.
-			spot.y += (0.10 * (1.0 - t) + sin(t * PI) * lerpf(0.10, 0.34, run)) * stride
+			spot.y += (0.10 * (1.0 - t) + sin(t * PI) * lerpf(0.10, 0.34, run)) * stride * (1.0 - (hurt * 0.75 if i == 0 else 0.0))
 			spot -= way * sin(t * PI) * 0.12 * run
 			roll = lerpf(1.15, -0.20, smoothstep(0.1, 0.85, t)) * lerpf(0.4, 1.0, run)
 		roll *= clampf(way.z, -0.5, 1.0) * stride
@@ -385,6 +469,11 @@ func _pose(delta: float) -> void:
 		_idle_arms(chest)
 	else:
 		_armed(chest, delta)
+	if down > 0.001:
+		_lie(minf(down, 1.0))
+	for i in dressings.size():
+		if dressings[i].visible:
+			_wrap(dressings[i], DRESSINGS[i])
 	# The somersault turns the whole figure about its middle.
 	if leap > 0.0:
 		var spin := Basis(Vector3.RIGHT, smoothstep(0.05, 0.92, air) * TAU)
@@ -392,6 +481,71 @@ func _pose(delta: float) -> void:
 		model.transform = Transform3D(spin, mid - spin * mid + Vector3(0, LEAP_HEIGHT / size * 4.0 * air * (1.0 - air) + 1.1 / size * (1.0 - air), 0))
 	else:
 		model.transform = Transform3D.IDENTITY
+
+
+## Puts a dressing around the middle of its bone.
+func _wrap(node: MeshInstance3D, entry: Array) -> void:
+	var bone: String = entry[0]
+	var pose: Transform3D = posed[bone]
+	var along := _off({"upper_arm_r": "forearm_r", "thigh_l": "shin_l", "forearm_l": "hand_l"}[bone], bone)
+	var up := -along.normalized()
+	var side := up.cross(Vector3.BACK).normalized()
+	node.transform = pose * Transform3D(Basis(side, up, side.cross(up)), along * float(entry[1]))
+
+
+## Out of strength: the figure sinks back against a heap of rubble. One knee stays up, one hand lies on
+## the belly, the helmet rolls away.
+func _lie(t: float) -> void:
+	var slow := smoothstep(0.0, 1.0, t)
+	var from_hips: Transform3D = posed["pelvis"]
+	var from_chest: Transform3D = posed["chest"]
+	var from_head: Transform3D = posed["head"]
+	var breath := sin(clock * 1.3) * 0.010
+	var hips := Transform3D(from_hips.basis.slerp(Basis(Vector3.RIGHT, -0.95), slow), from_hips.origin.lerp(Vector3(0, 0.155, 0), slow))
+	var pelvis := _put("pelvis", hips.basis, hips.origin)
+	var chest := _put("chest", from_chest.basis.slerp(Basis(Vector3.UP, 0.10) * Basis(Vector3.RIGHT, -0.74 + breath), slow), pelvis * _off("chest", "pelvis"))
+	var head := _put("head", from_head.basis.slerp(Basis(Vector3.UP, 0.42) * Basis(Vector3.RIGHT, -0.36 + breath) * Basis(Vector3.BACK, -0.16), slow), chest * _off("head", "chest"))
+	for i in 2:
+		var s: String = ["l", "r"][i]
+		var foot: Transform3D = posed["foot_" + s]
+		var hip := pelvis * _off("thigh_" + s, "pelvis")
+		var goal := Vector3(0.24, 0.085, 0.84) if i == 0 else Vector3(-0.15, 0.095, 0.56)
+		var pole := Vector3(0.35, 1.0, 0.0) if i == 0 else Vector3(-0.12, 1.0, 0.35)
+		var end := _limb("thigh_" + s, "shin_" + s, "foot_" + s, hip, foot.origin.lerp(goal, slow), Vector3(0, 0, 1).lerp(pole, slow), Vector3.BACK)
+		var toes := Basis(Vector3.UP, 0.45) * Basis(Vector3.RIGHT, -1.05) if i == 0 else Basis(Vector3.UP, -0.15) * Basis(Vector3.RIGHT, -0.10)
+		_put("foot_" + s, foot.basis.slerp(toes, slow), end)
+		var hand: Transform3D = posed["hand_" + s]
+		var root_at := chest * _off("upper_arm_" + s, "chest")
+		var rest := chest * Vector3(-0.02, -0.03, 0.21) if i == 1 else Vector3(0.52, 0.055, -0.04)
+		var elbow := Vector3(-1.0, -0.1, 0.1) if i == 1 else Vector3(0.6, 0.5, -0.7)
+		var wrist := _limb("upper_arm_" + s, "forearm_" + s, "hand_" + s, root_at, hand.origin.lerp(rest, slow), elbow, Vector3(0, 0, -1))
+		_put("hand_" + s, hand.basis.slerp((posed["forearm_" + s] as Transform3D).basis, slow), wrist)
+	if t > 0.5:
+		set_helmet(false)
+		helmet.visible = true
+		var roll := smoothstep(0.5, 1.0, t)
+		helmet.transform = head.interpolate_with(Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.RIGHT, 0.10), Vector3(0.66, 0.135, 0.24)), roll)
+	for id: String in guns:
+		var gun: MeshInstance3D = guns[id]
+		if gun.visible and id == held:
+			gun.transform = gun.transform.interpolate_with(Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 1.5), Vector3(-0.55, 0.045, 0.20)), slow)
+		elif gun.visible:
+			gun.visible = t < 0.35
+	_heap(slow)
+	if blaze:
+		blaze.fume(global_transform * (chest * Vector3(0.12, 0.10, 0.12)), 0.62 * size * slow, 3.0, 0.0, 3.4)
+
+
+func _heap(grown: float) -> void:
+	if rubble == null:
+		rubble = ComicLook.scene("wreckage")
+		add_child(rubble)
+		var stone := ComicLook.shader_material("ruin", {"dust": Color(0.30, 0.28, 0.25), "dust_amount": 0.35})
+		for piece: MeshInstance3D in rubble.find_children("*", "MeshInstance3D", true, false):
+			piece.material_override = stone
+	rubble.visible = grown > 0.02
+	# It rises out of the ground while the pilot sinks down.
+	rubble.position.y = -1.1 * (1.0 - grown)
 
 
 func _head_middle() -> Vector3:

@@ -23,7 +23,7 @@ void fragment() {
 	float left = mix(-0.25, 0.74, smoothstep(0.0, 0.7, COLOR.a));
 	float body = 1.0 - smoothstep(left, left + 0.035, r);
 	float light = smoothstep(-0.02, 0.03, dot(p, vec2(-0.55, -0.83)) + (lump - 0.5) * 0.9 + 0.12);
-	vec3 tint = pow(COLOR.rgb, vec3(2.2));
+	vec3 tint = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec3 col = mix(tint * vec3(0.50, 0.47, 0.50), tint, light);
 	float rim = smoothstep(left - 0.10, left - 0.07, r);
 	ALBEDO = mix(col, vec3(0.05, 0.04, 0.035), rim * ink);

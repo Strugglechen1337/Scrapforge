@@ -31,9 +31,23 @@ vec3 comic_ao(vec3 col, float ao) {
 	return col * mix(vec3(0.20, 0.19, 0.24), vec3(1.0), smoothstep(0.05, 0.95, ao));
 }
 
+// Colours and normals between the corners of a triangle can end up a hair below zero or without a
+// length. Some phones turn that into a black or white spot for one picture.
+vec3 comic_colour(vec3 c) {
+	return pow(max(c, vec3(0.0)), vec3(2.2));
+}
+
+vec3 comic_way(vec3 v) {
+	return v / max(length(v), 0.0001);
+}
+
+// Right next to a lamp the light would grow without end and burn everything white.
+const float NEAREST = 1.1;
+
 // Two hard light bands and a small highlight on metal.
 vec3 comic_diffuse(vec3 n, vec3 l, float atten, vec3 color) {
 	float d = dot(n, l);
+	atten = min(atten, NEAREST);
 	float band = smoothstep(0.0, 0.07, d) * 0.52 + smoothstep(0.42, 0.50, d) * 0.48;
 	return color * band * smoothstep(0.02, 0.35, atten) * atten * 0.318;
 }

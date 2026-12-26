@@ -79,6 +79,27 @@ static func draw_weight(state: UpgradeState, id: String) -> float:
 	return 1.0
 
 
+## Draws one card and the title behind the start cover. Letters are painted when they are first needed,
+## and with the first level-up that would be all of them at once.
+static func rehearse(game) -> Control:
+	var stage := Control.new()
+	stage.theme = ScrapUI.get_theme()
+	game.add_child(stage)
+	for look in ["AUFSTIEG!", "EVOLUTION!"]:
+		stage.add_child(ForgeTitle.new(look, 92, "gold"))
+	for i in 3:
+		var card := _card(game, ["minigun", "rocket", "armor"][i], CARD_SIZE)
+		card.position.x = i * 380.0
+		card.focus_mode = Control.FOCUS_NONE
+		stage.add_child(card)
+	for px in [13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 27, 30]:
+		var letters := GameMenus.heading("ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789+-%.,:·/", px, Color.WHITE)
+		letters.position.y = px * 20.0
+		letters.add_theme_font_override("font", ScrapUI.font(700, 0))
+		stage.add_child(letters)
+	return stage
+
+
 static func open_crate(game) -> void:
 	var avail: Array[String] = game.state.available_evolutions()
 	if avail.is_empty():

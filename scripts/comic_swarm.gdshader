@@ -78,9 +78,9 @@ void vertex() {
 
 void fragment() {
 	float cls = round(UV.y);
-	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	vec3 base = comic_colour(COLOR.rgb);
 	float ao = COLOR.a;
-	vec2 uv = comic_uv(local, normalize(local_n));
+	vec2 uv = comic_uv(local, comic_way(local_n));
 	bool elite = inst.w >= 2.0;
 	float seed = fract(inst.w);
 	vec3 col = base;
@@ -106,10 +106,10 @@ void fragment() {
 	float cold = step(1.5, inst.x);
 	float struck = inst.x - 2.0 * cold;
 	col = mix(col, vec3(0.16, 0.42, 0.66) * (0.35 + dot(col, vec3(0.55))), cold * 0.85);
-	ALBEDO = mix(col, vec3(1.0, 0.85, 0.7), struck * 0.55);
-	EMISSION = emit * (1.0 - 0.6 * cold) + vec3(0.0, 0.025, 0.05) * cold + vec3(0.62, 0.27, 0.11) * struck;
+	ALBEDO = mix(col, vec3(1.0, 0.85, 0.7), struck * 0.34);
+	EMISSION = emit * (1.0 - 0.6 * cold) + vec3(0.0, 0.025, 0.05) * cold + vec3(0.34, 0.15, 0.06) * struck;
 	// A warm edge lifts them off the ground.
-	float edge = smoothstep(0.50, 0.85, 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0));
+	float edge = smoothstep(0.50, 0.85, 1.0 - clamp(dot(comic_way(NORMAL), VIEW), 0.0, 1.0));
 	EMISSION += (elite ? vec3(0.20, 0.07, 0.30) : vec3(0.30, 0.12, 0.05)) * edge * ao * (1.0 - cold);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;

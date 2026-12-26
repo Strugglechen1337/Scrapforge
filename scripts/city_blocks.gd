@@ -16,6 +16,8 @@ const TYPES := {
 	"house_e": Vector2(1.8, 2.7),
 	"car_a": Vector2(1.15, 0.54),
 	"car_b": Vector2(1.15, 0.54),
+	"jeep": Vector2(1.4, 0.66),
+	"bus": Vector2(3.0, 0.78),
 	"cont_a": Vector2(2.5, 2.2),
 	"cont_b": Vector2(2.5, 1.06),
 	"cont_c": Vector2(2.5, 1.06),
@@ -35,7 +37,8 @@ const TYPES := {
 	"desk": Vector2(2.0, 0.6),
 }
 ## These burst without slowing the mech down.
-const SMALL := ["car_a", "car_b", "crates", "forklift", "lamp", "cases_b", "desk"]
+const VEHICLES := ["car_a", "car_b", "jeep", "bus", "forklift"]
+const SMALL := ["car_a", "car_b", "jeep", "crates", "forklift", "lamp", "cases_b", "desk"]
 const HOUSES := ["house_a", "house_b", "house_c", "house_d", "house_e"]
 const CARS := 24
 const GAP := 0.8
@@ -52,11 +55,13 @@ const CRUSH_RADIUS := 70.0
 ## What walls stand: per square metre of ground plus a base. Weapons wear them down in stages.
 const TOUGHNESS := Vector2(150.0, 55.0)
 const TOUGHNESS_SMALL := 45.0
+## Sheet metal bends and burns for a while before it falls apart.
+const TOUGHNESS_CAR := {"car_a": 110.0, "car_b": 120.0, "jeep": 170.0, "bus": 300.0}
 ## Stage 1 shows holes and burns, from stage 2 on pieces fall off. Must match ruin.gdshader.
 const STAGES := 6
 const BLAST_WEAR := 1.6
 ## Heights in metres where a shot flies past above.
-const LOW := {"car_a": 0.62, "car_b": 0.7, "house_e": 1.1, "crates": 0.9, "forklift": 1.2, "cases_a": 0.9, "cases_b": 0.7, "desk": 0.8, "cont_b": 1.15, "cont_c": 1.15, "wagon": 0.7, "stand": 1.4}
+const LOW := {"car_a": 0.62, "car_b": 0.7, "jeep": 0.75, "bus": 0.95, "house_e": 1.1, "crates": 0.9, "forklift": 1.2, "cases_a": 0.9, "cases_b": 0.7, "desk": 0.8, "cont_b": 1.15, "cont_c": 1.15, "wagon": 0.7, "stand": 1.4}
 const HEIGHT := 2.4
 const SLOW_TIME := 0.28
 const SLOW := 0.55
@@ -109,7 +114,8 @@ func build(seed_value: int, site := "ruins") -> void:
 		var lane := (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(0.7, 1.35)
 		var at := Vector2(rng.randf_range(-34, 34), rng.randi_range(-2, 2) * BLOCK.y + lane) if on_x else Vector2(rng.randi_range(-2, 2) * BLOCK.x + lane, rng.randf_range(-22, 22))
 		var turned := (0 if on_x else 1) + (2 if lane > 0.0 else 0)
-		var type := "car_a" if rng.randf() < 0.6 else "car_b"
+		var dice := rng.randf()
+		var type := "car_a" if dice < 0.40 else ("car_b" if dice < 0.62 else ("jeep" if dice < 0.82 else "bus"))
 		place(type, turned, at)
 
 
@@ -134,7 +140,7 @@ func place(type: String, quarter: int, metres: Vector2) -> bool:
 		if mine.intersects(other.rect_m):
 			return false
 	var id := houses.size()
-	houses.append({"type": type, "quarter": quarter, "pos": metres * 50.0, "half": half * 50.0, "rect_m": Rect2(metres - half, half * 2.0), "standing": true, "hit": Vector2.ZERO, "wear": 0.0, "stage": 0, "hp": TOUGHNESS_SMALL if type in SMALL else TOUGHNESS.x + TOUGHNESS.y * half.x * half.y * 4.0})
+	houses.append({"type": type, "quarter": quarter, "pos": metres * 50.0, "half": half * 50.0, "rect_m": Rect2(metres - half, half * 2.0), "standing": true, "hit": Vector2.ZERO, "wear": 0.0, "stage": 0, "hp": TOUGHNESS_CAR[type] if TOUGHNESS_CAR.has(type) else TOUGHNESS_SMALL if type in SMALL else TOUGHNESS.x + TOUGHNESS.y * half.x * half.y * 4.0})
 	_mark(id, id)
 	return true
 

@@ -76,6 +76,7 @@ func _pilot() -> Pilot3D:
 	if pilot == null:
 		pilot = Pilot3D.new()
 		pilot.size = PILOT_SIZE
+		pilot.blaze = world.blaze
 		# A child of the world, like the mech.
 		world.add_child(pilot)
 	var progress: ProgressState = _game().progress
@@ -104,6 +105,7 @@ func change_body() -> void:
 			tank_wreck = tank
 			tank = null
 			tank_wreck.show_damage(0.95)
+			tank_wreck.slump()
 		_pilot().position = at
 		pilot.rest()
 	elif run.driving():
@@ -207,7 +209,7 @@ func _burn(node: Tank3D, damage: float, delta: float) -> void:
 	if node.get_meta("damage", -1.0) != shown:
 		node.set_meta("damage", shown)
 		node.show_damage(shown)
-	if damage < 0.4 or ComicLook.lite():
+	if damage < MechDamage.SPARKS_FROM or ComicLook.lite():
 		if smoke:
 			smoke.visible = false
 		return
@@ -215,7 +217,7 @@ func _burn(node: Tank3D, damage: float, delta: float) -> void:
 		smoke = MechDamage.new()
 		add_child(smoke)
 	smoke.visible = true
-	smoke.burn_at(node.global_transform * Vector3(0.25, 0.85, -0.5), damage)
+	smoke.update_tank(node, damage, delta)
 
 
 func _hulls(game, run: PilotRun, delta: float) -> void:

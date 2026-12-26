@@ -8,50 +8,57 @@ const MUSIC_ROOT := "res://assets/audio/music/"
 ## Every sound: how many versions there are, how loud it plays, how far the pitch wanders and
 ## how many may ring at once. All of them come from tools/audio/effects.py.
 const SOUNDS := {
-	&"minigun": {"file": "minigun", "versions": 4, "db": -8.5, "spread": 0.07, "most": 5},
-	&"rifle": {"file": "rifle", "versions": 3, "db": -6.5, "spread": 0.06, "most": 4},
-	&"smg": {"file": "smg", "versions": 3, "db": -6.0, "spread": 0.07, "most": 5},
-	&"shotgun": {"file": "shotgun", "versions": 2, "db": -5.5, "spread": 0.05, "most": 2},
-	&"sniper": {"file": "sniper", "versions": 2, "db": -5.5, "spread": 0.04, "most": 2},
-	&"rocket": {"file": "rocket", "versions": 3, "db": -6.0, "spread": 0.08, "most": 4},
-	&"explosion": {"file": "blast", "versions": 5, "db": -5.5, "spread": 0.10, "most": 4, "gap": 90},
-	&"laser": {"file": "laser", "versions": 3, "db": -5.5, "spread": 0.06, "most": 3},
-	&"flame": {"file": "flame_loop", "versions": 1, "db": -12.5, "spread": 0.0, "most": 1},
-	&"plasma": {"file": "plasma", "versions": 2, "db": -5.5, "spread": 0.07, "most": 3},
-	&"turret": {"file": "turret", "versions": 3, "db": -7.5, "spread": 0.07, "most": 4},
-	&"drone": {"file": "drone", "versions": 3, "db": -5.5, "spread": 0.08, "most": 3},
-	&"autocannon": {"file": "autocannon", "versions": 3, "db": -6.5, "spread": 0.06, "most": 3},
-	&"tank_gun": {"file": "tank_gun", "versions": 2, "db": -5.0, "spread": 0.05, "most": 2},
-	&"railgun": {"file": "railgun", "versions": 2, "db": -6.0, "spread": 0.05, "most": 2},
-	&"mortar": {"file": "mortar", "versions": 2, "db": -5.5, "spread": 0.07, "most": 3},
-	&"zap": {"file": "zap", "versions": 3, "db": -5.5, "spread": 0.08, "most": 3},
-	&"frost": {"file": "frost", "versions": 3, "db": -11.0, "spread": 0.06, "most": 3},
-	&"mine": {"file": "mine", "versions": 1, "db": -6.0, "spread": 0.06, "most": 2},
-	&"disc": {"file": "disc", "versions": 2, "db": -6.0, "spread": 0.07, "most": 2},
-	&"saw": {"file": "saw", "versions": 3, "db": -7.5, "spread": 0.08, "most": 2, "gap": 130},
-	&"nuke": {"file": "nuke", "versions": 1, "db": -3.5, "spread": 0.02, "most": 1},
-	&"mech_step": {"file": "mech_step", "versions": 4, "db": -10.0, "spread": 0.06, "most": 3},
-	&"crumble": {"file": "crumble", "versions": 3, "db": -6.5, "spread": 0.08, "most": 3},
-	&"enemy_hit": {"file": "hit", "versions": 5, "db": -7.0, "spread": 0.10, "most": 4, "gap": 70},
-	&"player_hit": {"file": "player_hit", "versions": 3, "db": -7.0, "spread": 0.06, "most": 2, "gap": 300},
-	&"pickup": {"file": "pickup", "versions": 1, "db": -4.0, "spread": 0.03, "most": 5},
-	&"dash": {"file": "dash", "versions": 2, "db": -7.0, "spread": 0.05, "most": 2},
-	&"level_up": {"file": "level_up", "versions": 1, "db": -5.0, "spread": 0.0, "most": 2},
-	&"upgrade": {"file": "upgrade", "versions": 1, "db": -6.0, "spread": 0.03, "most": 2},
-	&"evolution": {"file": "evolution", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
-	&"boss": {"file": "boss_spawn", "versions": 1, "db": -4.5, "spread": 0.0, "most": 2},
-	&"alarm": {"file": "alarm", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
-	&"victory": {"file": "victory", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
-	&"game_over": {"file": "game_over", "versions": 1, "db": -5.0, "spread": 0.0, "most": 1},
-	&"menu_focus": {"file": "menu_focus", "versions": 1, "db": -4.0, "spread": 0.04, "most": 3},
-	&"menu_confirm": {"file": "menu_confirm", "versions": 1, "db": -5.0, "spread": 0.02, "most": 3},
+	&"minigun": {"file": "minigun", "versions": 4, "db": -12.5, "spread": 0.07, "most": 3},
+	&"rifle": {"file": "rifle", "versions": 3, "db": -9.5, "spread": 0.06, "most": 4},
+	&"smg": {"file": "smg", "versions": 3, "db": -10.0, "spread": 0.07, "most": 3},
+	&"shotgun": {"file": "shotgun", "versions": 2, "db": -8.0, "spread": 0.05, "most": 2},
+	&"sniper": {"file": "sniper", "versions": 2, "db": -8.0, "spread": 0.04, "most": 2},
+	&"rocket": {"file": "rocket", "versions": 3, "db": -9.0, "spread": 0.08, "most": 3},
+	&"explosion": {"file": "blast", "versions": 5, "db": -8.0, "spread": 0.10, "most": 3, "gap": 120},
+	&"laser": {"file": "laser", "versions": 3, "db": -9.5, "spread": 0.06, "most": 2},
+	&"flame": {"file": "flame_loop", "versions": 1, "db": -15.5, "spread": 0.0, "most": 1},
+	&"plasma": {"file": "plasma", "versions": 2, "db": -8.5, "spread": 0.07, "most": 3},
+	&"turret": {"file": "turret", "versions": 3, "db": -11.5, "spread": 0.07, "most": 2, "gap": 80},
+	&"drone": {"file": "drone", "versions": 3, "db": -9.5, "spread": 0.08, "most": 2},
+	&"autocannon": {"file": "autocannon", "versions": 3, "db": -9.5, "spread": 0.06, "most": 3},
+	&"tank_gun": {"file": "tank_gun", "versions": 2, "db": -7.0, "spread": 0.05, "most": 2},
+	&"railgun": {"file": "railgun", "versions": 2, "db": -8.5, "spread": 0.05, "most": 2},
+	&"mortar": {"file": "mortar", "versions": 2, "db": -8.0, "spread": 0.07, "most": 3},
+	&"zap": {"file": "zap", "versions": 3, "db": -9.5, "spread": 0.08, "most": 2, "gap": 110},
+	&"frost": {"file": "frost", "versions": 3, "db": -14.0, "spread": 0.06, "most": 3},
+	&"mine": {"file": "mine", "versions": 1, "db": -8.5, "spread": 0.06, "most": 2},
+	&"disc": {"file": "disc", "versions": 2, "db": -9.0, "spread": 0.07, "most": 2},
+	&"saw": {"file": "saw", "versions": 3, "db": -11.5, "spread": 0.08, "most": 2, "gap": 130},
+	&"nuke": {"file": "nuke", "versions": 1, "db": -5.0, "spread": 0.02, "most": 1},
+	&"mech_step": {"file": "mech_step", "versions": 4, "db": -13.0, "spread": 0.06, "most": 2, "gap": 120},
+	&"crumble": {"file": "crumble", "versions": 3, "db": -9.5, "spread": 0.08, "most": 2, "gap": 160},
+	&"enemy_hit": {"file": "hit", "versions": 5, "db": -12.0, "spread": 0.10, "most": 2, "gap": 120},
+	&"player_hit": {"file": "player_hit", "versions": 3, "db": -8.5, "spread": 0.06, "most": 2, "gap": 300},
+	&"pickup": {"file": "pickup", "versions": 1, "db": -10.0, "spread": 0.03, "most": 2, "gap": 70},
+	&"dash": {"file": "dash", "versions": 2, "db": -10.0, "spread": 0.05, "most": 2},
+	&"level_up": {"file": "level_up", "versions": 1, "db": -8.0, "spread": 0.0, "most": 2},
+	&"upgrade": {"file": "upgrade", "versions": 1, "db": -9.0, "spread": 0.03, "most": 2},
+	&"evolution": {"file": "evolution", "versions": 1, "db": -7.0, "spread": 0.0, "most": 1},
+	&"boss": {"file": "boss_spawn", "versions": 1, "db": -6.5, "spread": 0.0, "most": 2},
+	&"alarm": {"file": "alarm", "versions": 1, "db": -8.0, "spread": 0.0, "most": 1},
+	&"victory": {"file": "victory", "versions": 1, "db": -7.0, "spread": 0.0, "most": 1},
+	&"game_over": {"file": "game_over", "versions": 1, "db": -7.0, "spread": 0.0, "most": 1},
+	&"menu_focus": {"file": "menu_focus", "versions": 1, "db": -8.0, "spread": 0.04, "most": 3},
+	&"menu_confirm": {"file": "menu_confirm", "versions": 1, "db": -7.0, "spread": 0.02, "most": 3},
 }
 ## After this many milliseconds only the echo of a sound is left, and a new one may take its voice.
 const TAIL := 110
 const MUSIC_DB := -5.0
+## The ear gets used to what never stops: the same sound again and again steps back by up to this many
+## decibels and is fully there again after a few seconds of silence.
+const WEARY_DB := 4.0
+const WEARY_STEP := 0.10
+const WEARY_REST := 2200.0
 const OPEN_HZ := 18000.0
 const MUFFLED_HZ := 650.0
 const BUS_NAMES := ["Master", "Musik", "Effekte"]
+## Its own dice: how often a sound plays depends on the clock, and that must not change the fight.
+var dice := RandomNumberGenerator.new()
 var streams := {}
 var voices: Array[AudioStreamPlayer] = []
 var music: Array[AudioStreamPlayer] = []
@@ -63,6 +70,7 @@ var flame_player: AudioStreamPlayer
 var flame_until := 0.0
 var sound_cooldowns := {}
 var last_version := {}
+var weary := {}
 ## 0 = quiet, 1 = the fight is on. Brings in the second layer of the combat music.
 var tension := 0.0
 var tension_shown := 0.0
@@ -128,6 +136,21 @@ func _set_up_mix() -> void:
 	duck.attack_us = 4000.0
 	duck.release_ms = 320.0
 	AudioServer.add_bus_effect(bus, duck)
+	# The guns sit behind the music: less of the band where the ear hurts first, and many at once do not
+	# pile up.
+	var effects := AudioServer.get_bus_index("Effekte")
+	var tone := AudioEffectEQ6.new()
+	tone.set_band_gain_db(3, -1.0)
+	tone.set_band_gain_db(4, -3.5)
+	tone.set_band_gain_db(5, -4.5)
+	AudioServer.add_bus_effect(effects, tone)
+	var glue := AudioEffectCompressor.new()
+	glue.threshold = -22.0
+	glue.ratio = 2.6
+	glue.attack_us = 12000.0
+	glue.release_ms = 180.0
+	glue.gain = 5.0
+	AudioServer.add_bus_effect(effects, glue)
 	var limiter := AudioEffectHardLimiter.new()
 	limiter.ceiling_db = -0.5
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Master"), limiter)
@@ -206,12 +229,20 @@ func play(id: StringName, position := Vector2.INF, pitch := 0.0) -> bool:
 	voice.stream = _next_version(id)
 	voice.set_meta("sound_id", id)
 	voice.set_meta("since", now)
-	voice.pitch_scale = pitch * randf_range(0.98, 1.02) if pitch > 0.0 else 1.0 + randf_range(-1.0, 1.0) * float(sound.spread)
-	voice.volume_db = sound.db
+	voice.pitch_scale = pitch * dice.randf_range(0.98, 1.02) if pitch > 0.0 else 1.0 + dice.randf_range(-1.0, 1.0) * float(sound.spread)
+	voice.volume_db = sound.db - _tire(id, now) * WEARY_DB
 	if position.is_finite() and listener_set:
 		voice.volume_db -= clampf(position.distance_to(listener) / 120.0, 0.0, 18.0)
 	voice.play()
 	return true
+
+## 0 for a sound that was not heard for a while, up to 1 for one that keeps coming.
+func _tire(id: StringName, now: int) -> float:
+	var last: Array = weary.get(id, [0.0, now])
+	var left: float = float(last[0]) * exp(-(now - int(last[1])) / WEARY_REST)
+	weary[id] = [minf(left + WEARY_STEP, 1.0), now]
+	return left
+
 
 ## A silent voice, or the oldest one of the same sound once only its echo is left.
 func _free_voice(id: StringName, now: int) -> AudioStreamPlayer:
@@ -230,7 +261,7 @@ func _free_voice(id: StringName, now: int) -> AudioStreamPlayer:
 ## Never the same recording twice in a row.
 func _next_version(id: StringName) -> AudioStream:
 	var options: Array = streams[id]
-	var pick := randi() % options.size()
+	var pick := dice.randi() % options.size()
 	if options.size() > 1 and pick == int(last_version.get(id, -1)): pick = (pick + 1) % options.size()
 	last_version[id] = pick
 	return options[pick]

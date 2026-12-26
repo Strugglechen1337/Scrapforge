@@ -3,6 +3,7 @@ shader_type spatial;
 // tools/blender/sculpt reads out of the sculpture.
 render_mode specular_disabled;
 #include "res://scripts/comic.gdshaderinc"
+#include "res://scripts/battle.gdshaderinc"
 
 uniform sampler2D colour : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
@@ -14,11 +15,20 @@ uniform vec4 lights : source_color = vec4(0.36, 0.90, 0.97, 0.0);
 uniform float glow = 1.25;
 // Light edge that lifts the figure of the player off the ground.
 uniform float rim = 0.22;
+// What battle does to it: 0 a face, 1 cloth and gear, 2 armour plates.
+uniform int stuff = 2;
 instance uniform float flash = 0.0;
 instance uniform float heat = 0.0;
 instance uniform float damage = 0.0;
 
 varying float gloss;
+varying vec3 local;
+varying vec3 local_n;
+
+void vertex() {
+	local = VERTEX;
+	local_n = NORMAL;
+}
 
 void fragment() {
 	vec3 col = texture(colour, UV).rgb * tint.rgb;
@@ -30,15 +40,23 @@ void fragment() {
 	col *= mix(0.42, 1.0, smoothstep(0.15, 0.95, m.r));
 	col = mix(col, lights.rgb * max(col.r, max(col.g, col.b)), m.b * lights.a);
 	vec3 emit = col * glow * m.b * (1.0 + heat);
-	// Soot and burns.
 	if (damage > 0.02) {
-		float soot = texture(grunge, UV * 2.3).r;
-		col *= mix(1.0, 0.25, damage * smoothstep(0.75 - damage * 0.4, 0.9 - damage * 0.3, soot));
-		emit *= 1.0 - smoothstep(0.7, 1.0, damage);
+		if (stuff == 2) {
+			float shine = gloss;
+			battle_plate(col, emit, shine, comic_uv(local, comic_way(local_n)), 1.0 - m.b, m.r, damage);
+			gloss = shine;
+			if (m.b > 0.5) {
+				battle_lamp(col, emit, damage);
+			}
+		} else if (stuff == 1) {
+			battle_cloth(col, UV, m.g + m.b, damage);
+		} else {
+			battle_face(col, UV, damage);
+		}
 	}
 	ALBEDO = mix(col, vec3(0.9, 0.75, 0.6), flash * 0.7);
 	EMISSION = emit + vec3(0.55, 0.30, 0.18) * flash;
-	float edge = smoothstep(0.45, 0.90, 1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0));
+	float edge = smoothstep(0.45, 0.90, 1.0 - clamp(dot(comic_way(NORMAL), VIEW), 0.0, 1.0));
 	EMISSION += vec3(0.75, 0.95, 1.0) * edge * m.r * rim * (1.0 - damage * 0.7);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
@@ -49,7 +67,7 @@ void light() {
 	float d = dot(NORMAL, LIGHT);
 	float soft = smoothstep(-0.12, 0.95, d);
 	float step_ = smoothstep(0.02, 0.22, d);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * mix(soft, step_, 0.12) * 0.318;
-	float h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * (pow(h, 48.0) * 1.3 + pow(h, 10.0) * 0.35) * gloss * max(d, 0.0) * 0.318;
+	DIFFUSE_LIGHT += LIGHT_COLOR * min(ATTENUATION, NEAREST) * mix(soft, step_, 0.12) * 0.318;
+	float h = max(dot(NORMAL, comic_way(LIGHT + VIEW)), 0.001);
+	DIFFUSE_LIGHT += LIGHT_COLOR * min(ATTENUATION, NEAREST) * (pow(h, 48.0) * 1.3 + pow(h, 10.0) * 0.35) * gloss * max(d, 0.0) * 0.318;
 }

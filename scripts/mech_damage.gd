@@ -1,52 +1,57 @@
 class_name MechDamage
 extends Node3D
-## What pours out of a damaged mech: smoke first, then sparks, at the end open flames.
+## What a damaged machine shows on top of dents and soot. Light damage: a spark now and then. Medium:
+## thin smoke. Heavy: flames on shoulder and arm, dark smoke. Destroyed: the wreck burns.
 
-const SMOKES_FROM := 0.40
-const SPARKS_FROM := 0.55
-const BURNS_FROM := 0.70
+const SMOKES := Vector2(0.32, 0.50)
+const BURNS := Vector2(0.58, 0.76)
+const SPARKS_FROM := 0.10
+const WRECK := 0.97
+const CABLES_FROM := 0.60
 ## Places on the torso.
 const TORN := Vector3(-0.30, 0.12, 0.30)
-const CABLES_FROM := 0.60
 
-var smoke: GPUParticles3D
-var fire: GPUParticles3D
+## Fires of the world this machine stands in.
+var blaze: Blaze3D
 var sparks: GPUParticles3D
-var ember: GPUParticles3D
 var cables: Array[Node3D] = []
-var next_spark := 0.0
+var next_spark := 1.0
 var clock := 0.0
+var seed_ := randf() * 40.0
 
 
 func _ready() -> void:
-	var up := Vector3.UP
-	smoke = _system(16, 1.25, ComicLook.shader_material("comic_puff", {"opacity": 0.85}), 0.62)
-	smoke.process_material = _process_material(up, 14.0, Vector2(0.9, 1.7), Vector3(0, 0.9, 0), Vector2(0.55, 1.0), Color(0.30, 0.27, 0.25, 0.9), Color(0.15, 0.14, 0.14, 0.6))
-	fire = _system(14, 0.5, ComicLook.shader_material("comic_fire", {"soot": 1.0}), 0.62)
-	fire.process_material = _process_material(up, 16.0, Vector2(0.7, 1.4), Vector3(0, 1.4, 0), Vector2(0.5, 0.9), Color(1, 1, 1, 1), Color(1, 1, 1, 0.65))
-	ember = _system(9, 0.45, ComicLook.shader_material("comic_fire", {"soot": 1.0}), 0.40)
-	ember.process_material = fire.process_material
-	# Flames stay on the mech, only the smoke is left behind.
-	fire.local_coords = true
-	ember.local_coords = true
-	sparks = _system(10, 0.45, CombatEffects3D.soft_material(true), 0.11)
+	sparks = GPUParticles3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 0.11
+	quad.material = CombatEffects3D.soft_material(true)
+	sparks.draw_pass_1 = quad
+	sparks.amount = 12
+	sparks.lifetime = 0.5
 	sparks.one_shot = true
 	sparks.explosiveness = 0.95
+	sparks.emitting = false
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sparks.visibility_aabb = AABB(Vector3(-5, -3, -5), Vector3(10, 9, 10))
 	sparks.process_material = _process_material(Vector3(-0.6, 1, 0.2), 55.0, Vector2(2.0, 4.6), Vector3(0, -9, 0), Vector2(0.6, 1.2), Color(1, 0.92, 0.6), Color(1, 0.5, 0.12))
+	add_child(sparks)
+	var above := get_parent()
+	while above and not above is ScrapWorld3D:
+		above = above.get_parent()
+	if above:
+		blaze = above.blaze
 
 
 func update(damage: float, chassis: Dictionary, hand: Node3D, delta: float) -> void:
 	clock += delta
-	var home := global_transform.affine_inverse()
+	var grown := global_basis.get_scale().x
 	# The left shoulder is the one that was hit worst.
-	var shoulder: MeshInstance3D = chassis["shoulder_l"]
-	var top := shoulder.get_aabb()
-	var burning := home * shoulder.global_transform * (top.get_center() + Vector3(0, top.size.y * 0.42, 0))
-	smoke.position = burning
-	fire.position = burning
-	ember.position = home * hand.global_transform * Vector3(0, 0.14, -0.22)
-	ember.emitting = damage > BURNS_FROM + 0.06
-	sparks.position = home * (chassis["torso"] as Node3D).global_transform * TORN
+	var worst := _top_of(chassis["shoulder_l"])
+	var other := _top_of(chassis["shoulder_r"])
+	var fist: Vector3 = hand.global_transform * Vector3(0, 0.14, -0.22)
+	var torso := chassis["torso"] as Node3D
+	var chest: Vector3 = torso.global_transform * TORN
+	var feet: Vector3 = (chassis["foot_r"] as Node3D).global_position
 	# Another chassis took the old ones along.
 	for i in range(cables.size() - 1, -1, -1):
 		if not is_instance_valid(cables[i]):
@@ -54,28 +59,67 @@ func update(damage: float, chassis: Dictionary, hand: Node3D, delta: float) -> v
 	if damage > CABLES_FROM and cables.is_empty():
 		_hang_cables(chassis, hand)
 	for i in cables.size():
-		if is_instance_valid(cables[i]):
-			cables[i].visible = damage > CABLES_FROM
-			cables[i].rotation = Vector3(sin(clock * 5.1 + i) * 0.12, 0.0, sin(clock * 3.7 + i * 2.0) * 0.16)
-	smoke.emitting = damage > SMOKES_FROM
-	smoke.amount_ratio = clampf((damage - SMOKES_FROM) * 2.2 + 0.3, 0.0, 1.0)
-	fire.emitting = damage > BURNS_FROM
+		cables[i].visible = damage > CABLES_FROM
+		cables[i].rotation = Vector3(sin(clock * 2.6 + i) * 0.12, 0.0, sin(clock * 1.9 + i * 2.0) * 0.16)
+	_spark(damage, [worst, fist, feet, chest], delta)
+	if blaze == null or not is_visible_in_tree():
+		return
+	var smoky := smoothstep(SMOKES.x, SMOKES.y, damage)
+	var burning := smoothstep(BURNS.x, BURNS.y, damage)
+	var light := lerpf(2.1, 1.0, burning)
+	if damage >= WRECK:
+		var back: Vector3 = torso.global_transform * Vector3(0.05, 0.34, -0.12)
+		blaze.burn(back, 1.05 * grown, seed_, 0.0)
+		blaze.burn(worst, 0.60 * grown, seed_ + 1.0, 0.0)
+		blaze.burn(global_transform * Vector3(-0.62, 0.02, -0.35), 0.75 * grown, seed_ + 2.0, 0.0)
+		blaze.fume(back + Vector3(0, 0.25, 0), 1.9 * grown, seed_, 0.0)
+		blaze.fume(fist, 0.75 * grown, seed_ + 1.0, 0.0, 1.8)
+		return
+	blaze.fume(worst, (0.62 * smoky + 0.62 * burning) * grown, seed_, 0.0, light)
+	blaze.fume(fist, 0.50 * smoky * grown, seed_ + 1.0, 0.0, light)
+	blaze.burn(worst, 0.66 * burning * grown, seed_, 0.0)
+	blaze.burn(fist, 0.34 * burning * grown, seed_ + 1.0, 0.0)
+	blaze.burn(other, 0.42 * smoothstep(0.70, 0.86, damage) * grown, seed_ + 2.0, 0.0)
+
+
+## The same for a tank: first the luggage at the back smoulders, then the engine burns.
+func update_tank(tank: Tank3D, damage: float, delta: float) -> void:
+	var place := tank.global_transform
+	var grown := place.basis.get_scale().x
+	var rear: Vector3 = place * Vector3(0.28, 0.72, -0.72)
+	var side: Vector3 = place * Vector3(0.52, 0.55, -0.35)
+	var bow: Vector3 = place * Vector3(-0.42, 0.52, 0.85)
+	_spark(damage, [tank.turret.global_transform * Vector3(0.2, 0.25, -0.2), rear, place * Vector3(0.62, 0.2, 0.1)], delta)
+	if blaze == null:
+		return
+	if damage >= 0.94:
+		blaze.burn(bow, 0.55 * grown, seed_, 0.0)
+		blaze.burn(rear, 0.75 * grown, seed_ + 1.0, 0.0)
+		blaze.fume(bow, 0.8 * grown, seed_, 0.0, 1.9)
+		blaze.fume(rear + Vector3(0, 0.2, 0), 1.7 * grown, seed_ + 1.0, 0.0)
+		blaze.fume(tank.turret.global_transform * Vector3(-0.1, 0.25, 0), 0.7 * grown, seed_ + 2.0, 0.0, 1.9)
+		return
+	var smoky := smoothstep(SMOKES.x, SMOKES.y, damage)
+	var burning := smoothstep(BURNS.x, BURNS.y, damage)
+	blaze.burn(rear, (0.34 * smoky + 0.62 * burning) * grown, seed_, 0.0)
+	blaze.burn(side, 0.62 * burning * grown, seed_ + 1.0, 0.0)
+	blaze.fume(rear + Vector3(0, 0.12, 0), (0.72 * smoky + 0.95 * burning) * grown, seed_, 0.0, lerpf(1.7, 1.0, burning))
+
+
+static func _top_of(part: MeshInstance3D) -> Vector3:
+	var box := part.get_aabb()
+	return part.global_transform * (box.get_center() + Vector3(0, box.size.y * 0.42, 0))
+
+
+## Sparks jump from another place each time, more often the worse it gets.
+func _spark(damage: float, places: Array, delta: float) -> void:
 	next_spark -= delta
-	if damage > SPARKS_FROM and next_spark <= 0.0:
-		next_spark = randf_range(0.35, 1.5) * (1.4 - damage)
-		sparks.restart()
-		sparks.emitting = true
-
-
-## The same for something without arms and shoulders: a tank. `at` is a place in the world.
-func burn_at(at: Vector3, damage: float) -> void:
-	position = at
-	for system: GPUParticles3D in [smoke, fire, ember, sparks]:
-		system.position = Vector3.ZERO
-	smoke.emitting = damage > SMOKES_FROM
-	smoke.amount_ratio = clampf((damage - SMOKES_FROM) * 2.2 + 0.3, 0.0, 1.0)
-	fire.emitting = damage > BURNS_FROM
-	ember.emitting = false
+	if damage < SPARKS_FROM or next_spark > 0.0 or not is_visible_in_tree():
+		return
+	next_spark = randf_range(0.6, 1.4) * lerpf(3.4, 0.7, clampf(damage, 0.0, 1.0))
+	sparks.global_position = places[0] if damage < SMOKES.x else places.pick_random()
+	sparks.restart()
+	sparks.emitting = true
 
 
 ## Torn cables below the left arm, the breast plate and one knee.
@@ -95,21 +139,6 @@ func _hang_cables(chassis: Dictionary, hand: Node3D) -> void:
 			mesh.material_override = ComicLook.shader_material("comic", {"rust": 0.25})
 			mesh.layers = part.layers
 		cables.append(node)
-
-
-func _system(amount: int, life: float, material: Material, size: float) -> GPUParticles3D:
-	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * size
-	quad.material = material
-	var node := GPUParticles3D.new()
-	node.draw_pass_1 = quad
-	node.amount = amount
-	node.lifetime = life
-	node.emitting = false
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_aabb = AABB(Vector3(-5, -3, -5), Vector3(10, 9, 10))
-	add_child(node)
-	return node
 
 
 func _process_material(way: Vector3, spread: float, speed: Vector2, pull: Vector3, size: Vector2, start: Color, middle: Color) -> ParticleProcessMaterial:

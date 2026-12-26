@@ -73,9 +73,9 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	vec3 base = comic_colour(COLOR.rgb);
 	float ao = COLOR.a;
-	vec3 n = normalize(local_n);
+	vec3 n = comic_way(local_n);
 	vec2 uv = comic_uv(local, n);
 	vec4 g = texture(grunge, uv * 0.33);
 	vec4 fine = texture(grunge, uv * 1.1);

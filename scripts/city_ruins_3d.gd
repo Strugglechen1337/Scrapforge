@@ -12,8 +12,25 @@ const DUST := 6
 const CRUMBLE_TIME := 0.9
 ## Render layer of buildings, for bullet holes.
 const WALL_LAYER := 8
-const PLUMES := 3
-const PLUME_STAGE := 4
+## Seconds the remains of something that was shot down keep burning.
+const EMBERS := 15.0
+const FIRE_REACH := 17.0
+const COLD := ["lamp", "crane", "stand"]
+## Place as a share of the footprint (height in metres), width of the flames, stage of damage from
+## which they burn, width of the smoke above.
+const HOUSE_FIRES := [
+	[Vector3.ZERO, 0.85, 1, 1.3],
+	[Vector3(0.18, 0.1, -0.12), 1.7, 2, 2.5],
+	[Vector3(-0.60, 0.1, 0.45), 1.15, 3, 0.0],
+	[Vector3(0.62, 0.5, -0.62), 1.05, 4, 1.7],
+	[Vector3(-0.35, 0.1, -0.55), 1.35, 5, 0.0]]
+## Closed boxes burn on their lid, not inside. Heights in metres.
+const LIDS := {"cont_a": 2.15, "cont_b": 1.1, "cont_c": 1.1, "cont_d": 2.15, "wagon": 0.5, "wagon_load": 1.35, "crates": 0.75, "cases_a": 0.75, "cases_b": 0.55, "generator": 1.1, "robot_arm": 0.5, "gripper": 0.5, "desk": 0.6}
+const CAR_FIRES := {
+	"forklift": [[Vector3(-0.3, 0.75, 0.0), 0.7, 1, 1.1], [Vector3(0.2, 0.4, 0.2), 0.5, 3, 0.0]],
+	"car_a": [[Vector3(0.62, 0.36, 0.0), 0.62, 1, 0.9], [Vector3(-0.08, 0.50, 0.0), 0.85, 3, 1.5]],
+	"jeep": [[Vector3(-0.15, 0.66, 0.0), 0.75, 1, 1.2], [Vector3(0.66, 0.42, 0.2), 0.55, 3, 0.0], [Vector3(-0.6, 0.45, 0.5), 0.6, 4, 1.4]],
+	"bus": [[Vector3(-0.25, 0.80, 0.0), 1.0, 1, 1.6], [Vector3(0.45, 0.45, 0.5), 0.75, 2, 0.0], [Vector3(-0.72, 0.45, 0.4), 0.8, 3, 1.4], [Vector3(0.75, 0.80, -0.1), 0.8, 4, 0.0]]}
 const EDGE_SEED := 515
 ## Colour of what settles on roofs and boxes, and how thick it lies.
 const DUST_LOOK := {"ruins": [Color(0.255, 0.215, 0.165), 0.45], "yard": [Color(0.205, 0.192, 0.170), 0.24], "hall": [Color(0.120, 0.118, 0.112), 0.20]}
@@ -34,17 +51,19 @@ var sparks: Array[GPUParticles3D] = []
 var ambience_clock := 0.0
 ## Progress of the newest damage stage per building.
 var crumbling := {}
-var plumes: Array[GPUParticles3D] = []
-var plume_clock := 0.0
+var blaze: Blaze3D
+## How far the fire in a building has spread, and how long ago a burning one fell.
+var heat := {}
+var embers := {}
 
 
 func _ready() -> void:
 	ruin = ComicLook.shader_material("ruin", {"dust": DUST_LOOK[site][0], "dust_amount": DUST_LOOK[site][1]})
 	_build_ground()
 	_build_edge()
-	if not OS.has_feature("mobile"):
+	if not ComicLook.lite():
 		_build_dust()
-		_build_plumes()
+	if not OS.has_feature("mobile"):
 		_build_ambience()
 
 
@@ -177,32 +196,62 @@ func _build_dust() -> void:
 		dust.append(system)
 
 
-## Smoke over buildings that are close to falling.
-func _build_plumes() -> void:
-	for _i in PLUMES:
-		var proc := ParticleProcessMaterial.new()
-		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		proc.emission_sphere_radius = 0.35
-		proc.direction = Vector3(0.3, 1, -0.1)
-		proc.spread = 12.0
-		proc.initial_velocity_min = 0.7
-		proc.initial_velocity_max = 1.3
-		proc.gravity = Vector3(0.3, 0.15, 0)
-		proc.scale_min = 0.6
-		proc.scale_max = 1.3
-		proc.scale_curve = CombatEffects3D.grow_curve()
-		proc.color_ramp = CombatEffects3D.fade_ramp(Color(0.20, 0.17, 0.15, 0.6), Color(0.13, 0.12, 0.12, 0.3))
-		var quad := QuadMesh.new()
-		quad.material = ComicLook.shader_material("comic_puff", {"ink": 0.4, "opacity": 0.7})
-		plumes.append(_emitter(proc, quad, 12, 2.6))
-
-
-func _place_plumes(centre: Vector2) -> void:
-	var spots: Array[Vector3] = []
-	for house in city.houses:
-		if house.standing and house.stage >= PLUME_STAGE and house.type not in CityBlocks.SMALL and (house.pos / 50.0).distance_to(centre) < VIEW_RADIUS:
-			spots.append(Vector3(house.pos.x / 50.0, 1.1, house.pos.y / 50.0))
-	_send(plumes, spots, centre)
+## Fire in what was shot at. Every stage of damage lights another one; what fell burns out on the ground.
+func _burn(centre: Vector2, delta: float) -> void:
+	if blaze == null:
+		return
+	for id: int in embers.keys():
+		embers[id] += delta
+		if embers[id] > EMBERS:
+			embers.erase(id)
+	for id in city.houses.size():
+		var house := city.houses[id]
+		if house.type in COLD:
+			continue
+		var fallen: bool = embers.has(id)
+		var wanted: float = house.stage if house.standing else 0.0
+		if wanted <= 0.0 and not fallen and not heat.has(id):
+			continue
+		# Flames grow, they do not pop up.
+		var now: float = move_toward(heat.get(id, 0.0), wanted, delta * 1.8)
+		heat[id] = now
+		if now <= 0.0 and not fallen:
+			heat.erase(id)
+			continue
+		var at: Vector2 = house.pos / 50.0
+		if at.distance_to(centre) > FIRE_REACH:
+			continue
+		var car: bool = house.type in CityBlocks.VEHICLES
+		var turn := Basis(Vector3.UP, house.quarter * PI * 0.5)
+		var half := CityBlocks.TYPES[house.type] as Vector2 * 0.5
+		var hit := turn.inverse() * Vector3(house.hit.x / 50.0, 0.0, house.hit.y / 50.0)
+		var origin := Vector3(at.x, 0.0, at.y)
+		if fallen:
+			var left: float = 1.0 - embers[id] / EMBERS
+			var strength := smoothstep(0.0, 0.05, 1.0 - left) * smoothstep(0.0, 0.55, left)
+			var wide := clampf(half.length(), 0.6, 1.9)
+			for spot: Array in [[Vector3(0.1, 0.05, 0.0), 1.15], [Vector3(-0.55, 0.05, 0.35), 0.8], [Vector3(0.6, 0.05, -0.3), 0.7]]:
+				blaze.burn(origin + turn * (spot[0] * Vector3(half.x, 1.0, half.y)), wide * spot[1] * strength, id + spot[1])
+			blaze.fume(origin + Vector3(0.0, 0.35, 0.0), wide * 2.1 * smoothstep(0.0, 0.3, left) * smoothstep(0.0, 0.1, 1.0 - left), id)
+			continue
+		var spots: Array = CAR_FIRES.get(house.type, CAR_FIRES.car_a) if car else HOUSE_FIRES
+		for i in spots.size():
+			var spot: Array = spots[i]
+			var strength := clampf(now - spot[2] + 1.0, 0.0, 1.0)
+			if strength <= 0.0:
+				continue
+			var place: Vector3 = spot[0]
+			if i == 0 and not car:
+				# The first fire breaks out where it was struck.
+				place = Vector3(clampf(hit.x, -half.x, half.x) * 0.92, 0.35, clampf(hit.z, -half.y, half.y) * 0.92)
+			else:
+				place *= Vector3(half.x, 1.0, half.y)
+			if LIDS.has(house.type):
+				place = Vector3(place.x * 0.7, LIDS[house.type], place.z * 0.7)
+			var spread := 1.0 if car else clampf(half.length() / 1.9, 0.75, 1.25)
+			blaze.burn(origin + turn * place, spot[1] * spread * strength, id * 3.1 + i)
+			if spot[3] > 0.0:
+				blaze.fume(origin + turn * place + Vector3(0.0, spot[1] * spread * 0.45, 0.0), spot[3] * spread * strength, id * 1.7 + i)
 
 
 ## Steam from vents and craters, sparks from welding arms, lamps. Only near the view.
@@ -300,6 +349,8 @@ func show_city(value: CityBlocks) -> void:
 	ambience_clock = 0.0
 	falling.clear()
 	crumbling.clear()
+	heat.clear()
+	embers.clear()
 	clocks.resize(city.houses.size())
 	for id in clocks.size():
 		clocks[id] = 0.0 if city.houses[id].standing else SETTLED
@@ -322,6 +373,9 @@ func update(value: CityBlocks, centre: Vector2, delta: float) -> void:
 		clocks[id] = 0.001
 		_puff(city.houses[id])
 		crumbling.erase(id)
+		# What was only trampled down falls without a fire, except for some.
+		if city.houses[id].stage > 0 or city.houses[id].type in CityBlocks.VEHICLES or id % 4 == 0:
+			embers[id] = 0.0
 	city.fallen.clear()
 	for id in city.crumbled:
 		if city.houses[id].standing:
@@ -332,10 +386,7 @@ func update(value: CityBlocks, centre: Vector2, delta: float) -> void:
 		crumbling[id] += delta / CRUMBLE_TIME
 		if crumbling[id] >= 1.0:
 			crumbling.erase(id)
-	plume_clock -= delta
-	if plume_clock <= 0.0:
-		plume_clock = 0.5
-		_place_plumes(centre)
+	_burn(centre, delta)
 	for i in range(falling.size() - 1, -1, -1):
 		clocks[falling[i]] += delta
 		if clocks[falling[i]] > FALL_TIME:

@@ -74,6 +74,7 @@ func run_tests() -> void:
 	_mutation_screen(game)
 	_wreck(game)
 	_endless(game)
+	_kept(game)
 	_growth(game)
 
 	game.queue_free()
@@ -242,6 +243,23 @@ func _wreck(game: Node) -> void:
 	check(not game.ride.offered() and not game.ride.riding(), "Ein liegengelassenes Wrack verschwindet")
 
 
+## Scrap survives giving up, dying and closing the app, and is never paid twice.
+func _kept(game: Node) -> void:
+	setup(game)
+	game.total_scrap = 30
+	var before: int = game.progress.scrap
+	game.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var later := ProgressState.new()
+	later.load_from()
+	check(later.scrap == before + 30 and later.rescued == 30, "Beim Schließen mitten im Einsatz bleibt der Schrott erhalten")
+	check(game.progress.scrap == before, "Der laufende Einsatz ist noch nicht gebucht")
+	game.show_end(false)
+	check(game.progress.scrap == before + 30 and game.victory_bonus == 0, "Aufgeben behält allen Schrott, ohne Siegprämie")
+	later = ProgressState.new()
+	later.load_from()
+	check(later.scrap == before + 30 and later.rescued == 0, "Nichts wird doppelt gutgeschrieben")
+
+
 func _endless(game: Node) -> void:
 	setup(game)
 	game.total_scrap = 40
@@ -251,7 +269,7 @@ func _endless(game: Node) -> void:
 	# The first victory also pays its goal, so only compare from here on.
 	var banked: int = progress.scrap
 	check(progress.stats["bosses_defeated"] == 1 and progress.stats["runs_completed"] == 1, "Sieg wird sofort gebucht")
-	check(game.last_banked_scrap == 40, "Schrott wird sofort gutgeschrieben")
+	check(game.last_banked_scrap == 60 and game.victory_bonus == 20, "Schrott wird sofort gutgeschrieben, der Sieg bringt die Hälfte obendrauf")
 	game.go_endless()
 	check(RunSimulation.threat(game) == 1.0, "Der Endloskampf beginnt ohne Sprung")
 	game.elapsed = game.endless_from + 180.0
