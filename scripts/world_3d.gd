@@ -627,7 +627,7 @@ func update_view() -> void:
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
 	apply_arena(game.progress.selected_arena)
-	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks"]
+	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations"]
 	if booting():
 		# Behind the start cover: draw the arena with one of everything, so all pipelines exist
 		# before the first fight and nothing stutters or flashes up later.
@@ -636,7 +636,7 @@ func update_view() -> void:
 	if is_instance_valid(hangar_stage):
 		hangar_stage.visible = in_hangar
 		hangar_robot.set_process(in_hangar)
-	robot.visible = not in_hangar
+	robot.visible = not in_hangar and not game.ride.riding()
 	collection_ring.visible = not in_hangar
 	entities.visible = not in_hangar
 	swarm.visible = not in_hangar
@@ -651,7 +651,7 @@ func update_view() -> void:
 		hangar_robot.refresh()
 		hangar_angle += delta * 0.42
 		hangar_robot.rotation.y = hangar_angle
-		if game.mode in ["menu", "settings", "credits", "unlocks"]:
+		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations"]:
 			# On the title picture the mech stands turned towards the plate and only sways a little.
 			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)
 		hangar_robot.update_parts()
@@ -698,6 +698,8 @@ func update_view() -> void:
 	if city_view and city_view.visible:
 		impacts.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
 		city_view.update(game.city, Vector2(camera_center.x, camera_center.z), delta)
+	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
+	robot.set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
 	sync_nodes(projectile_nodes, game.bullets.size() if OS.has_feature("mobile") else mini(game.bullets.size(), MAX_PLAYER_PROJECTILES), "bullet")
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")

@@ -50,7 +50,26 @@ var stats: Dictionary = {
 	"runs_completed": 0,
 	"bosses_defeated": 0,
 	"evolutions_unlocked": 0,
+	"best_combo": 0,
+	"best_endless": 0,
+	"mutation_wins": 0,
+	"wrecks": 0,
 }
+## Every real run and every boss raises the rank of the mech that fought by one, for good.
+const MAX_RANK := 40
+const RANK_HULL := 2.0
+const RANK_DAMAGE := 0.01
+## Runs shorter than this many seconds bring no rank.
+const RANK_TIME := 60.0
+## Rank per chassis; `rank` is the one of the selected mech.
+var ranks := {}
+var rank: int:
+	get:
+		return rank_of(selected_chassis)
+	set(value):
+		ranks[selected_chassis] = clampi(value, 0, MAX_RANK)
+## Handicaps of the next run, see Mutations.
+var mutations: Array[String] = []
 var unlocked_goals: Array[String] = []
 
 
@@ -70,12 +89,51 @@ func is_arena_unlocked(id: String) -> bool:
 	return true
 
 
+## What a run brought after its victory was already recorded.
+func record_more(run_kills: int, bosses: int, evo_count: int) -> Array[String]:
+	stats["total_kills"] = int(stats.get("total_kills", 0)) + maxi(0, run_kills)
+	stats["bosses_defeated"] = int(stats.get("bosses_defeated", 0)) + maxi(0, bosses)
+	stats["evolutions_unlocked"] = int(stats.get("evolutions_unlocked", 0)) + maxi(0, evo_count)
+	return _reward_goals()
+
+
+## Permanent bonus from reached goals.
+func perk(key: String) -> float:
+	return UnlockCatalog.perk(key, unlocked_goals)
+
+
+func rank_of(chassis: String) -> int:
+	return int(ranks.get(chassis, 0))
+
+
+## Returns how many ranks the mech really gained.
+func raise_rank(steps: int) -> int:
+	var before := rank
+	rank = mini(MAX_RANK, rank + maxi(0, steps))
+	return rank - before
+
+
+func record_best(id: String, value: int) -> void:
+	stats[id] = maxi(int(stats.get(id, 0)), value)
+
+
+func toggle_mutation(id: String) -> void:
+	if id in mutations:
+		mutations.erase(id)
+	elif id in Mutations.IDS and mutations.size() < Mutations.MAX_ACTIVE:
+		mutations.append(id)
+
+
 func record_run(run_kills: int, won: bool, evo_count: int) -> Array[String]:
 	stats["total_kills"] = int(stats.get("total_kills", 0)) + maxi(0, run_kills)
 	stats["runs_completed"] = int(stats.get("runs_completed", 0)) + 1
 	if won:
 		stats["bosses_defeated"] = int(stats.get("bosses_defeated", 0)) + 1
 	stats["evolutions_unlocked"] = int(stats.get("evolutions_unlocked", 0)) + maxi(0, evo_count)
+	return _reward_goals()
+
+
+func _reward_goals() -> Array[String]:
 	var newly := UnlockCatalog.evaluate(stats, unlocked_goals)
 	if "evo_master" in newly:
 		scrap += 25
@@ -131,19 +189,19 @@ func add_run_scrap(base_scrap: int) -> int:
 
 
 func max_hp_bonus() -> float:
-	return float(level("hull")) * 15.0
+	return float(level("hull")) * 15.0 + rank * RANK_HULL + perk("hull")
 
 
 func damage_multiplier() -> float:
-	return 1.0 + float(level("damage")) * 0.08
+	return (1.0 + float(level("damage")) * 0.08 + rank * RANK_DAMAGE + perk("damage")) * Mutations.factor(mutations, "damage")
 
 
 func speed_multiplier() -> float:
-	return 1.0 + float(level("speed")) * 0.06
+	return 1.0 + float(level("speed")) * 0.06 + perk("speed")
 
 
 func scrap_multiplier() -> float:
-	return 1.0 + float(level("scrap")) * 0.20
+	return 1.0 + float(level("scrap")) * 0.20 + perk("scrap") + Mutations.scrap_bonus(mutations)
 
 
 func magnet_bonus() -> float:
@@ -157,6 +215,9 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "arena", selected_arena)
 	cfg.set_value("progress", "city_known", true)
 	cfg.set_value("progress", "unlocked", unlocked_goals)
+	cfg.set_value("progress", "mutations", mutations)
+	for id: String in ChassisCatalog.CHASSIS_IDS:
+		cfg.set_value("ranks", id, rank_of(id))
 	for k: String in stats:
 		cfg.set_value("stats", k, int(stats[k]))
 	for id: String in UPGRADE_IDS:
@@ -181,8 +242,19 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	if loaded_unlocks is Array:
 		for g in loaded_unlocks:
 			unlocked_goals.append(str(g))
+	var loaded_mutations = cfg.get_value("progress", "mutations", [])
+	mutations.clear()
+	if loaded_mutations is Array:
+		for id in loaded_mutations:
+			if str(id) not in mutations:
+				toggle_mutation(str(id))
 	for k: String in stats.keys():
 		stats[k] = maxi(0, int(cfg.get_value("stats", k, 0)))
+	# Saves from before the ranks start with credit for the runs already played.
+	ranks.clear()
+	for id: String in ChassisCatalog.CHASSIS_IDS:
+		var credit := mini(10, stats["runs_completed"]) if id == selected_chassis and not cfg.has_section("ranks") else 0
+		ranks[id] = clampi(int(cfg.get_value("ranks", id, credit)), 0, MAX_RANK)
 	for id: String in UPGRADE_IDS:
 		var max_lv := int(UPGRADES[id]["max_level"])
 		levels[id] = clampi(int(cfg.get_value("upgrades", id, 0)), 0, max_lv)

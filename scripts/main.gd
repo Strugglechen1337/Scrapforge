@@ -43,6 +43,19 @@ var nuke := Nuke.new()
 var white_flash := 0.0
 var next_elite_at := 28.0
 var events := RunEvents.new()
+var combo := ComboMeter.new()
+var ride := WreckRide.new()
+## When the next boss arrives.
+var boss_at := RunSimulation.BOSS_AT
+var bosses_down := 0
+## Set when the player fights on after the victory.
+var endless := false
+var endless_from := 0.0
+## What of this run already went into the saved progress.
+var booked := {}
+## Goals and ranks this run brought, for the end screen.
+var new_goals: Array[String] = []
+var new_ranks := 0
 var elapsed := 0.0
 var spawn_clock := 0.0
 var fire_clock := 0.0
@@ -67,6 +80,8 @@ var kills_label: Label
 var boss_panel: Control
 var boss_bar: ForgeBar
 var boss_label: Label
+var combo_panel: HudParts.ComboGauge
+var endless_label: Label
 var event_panel: Control
 var event_title: Label
 var event_hint: Label
@@ -119,6 +134,7 @@ var screenshot_stats: Array[String] = []
 var screenshot_tasks: Array[int] = []
 var menu_buttons: Array[Button] = []
 var unlocks_back := "hangar"
+var mutation_buttons: Array[Button] = []
 var upgrade_cards: Array[Button] = []
 var rerolls := UpgradeScreen.REROLLS
 var hangar_buttons: Array[Button] = []
@@ -352,7 +368,11 @@ func show_pause() -> void:
 
 
 func max_hp() -> float:
-	return ChassisCatalog.base_hp(progress.selected_chassis) + progress.max_hp_bonus()
+	return (ChassisCatalog.base_hp(progress.selected_chassis) + progress.max_hp_bonus()) * Mutations.factor(progress.mutations, "hull")
+
+
+func show_mutations() -> void:
+	MutationScreen.show(self)
 
 
 func has_any_evolution() -> bool:
@@ -374,16 +394,53 @@ func leave_unlocks() -> void:
 
 
 func show_end(victory: bool) -> void:
+	# Whoever fights on after the victory cannot lose it any more.
+	victory = victory or endless
 	if not run_scrap_banked and not autoplay:
 		run_scrap_banked = true
-		var evo_count := 0
-		for evo_id: String in EVO_IDS:
-			if state.level(evo_id) > 0:
-				evo_count += 1
-		last_banked_scrap = progress.add_run_scrap(total_scrap)
-		progress.record_run(kills, victory, evo_count)
-		progress.save()
+		_bank_run(victory)
 	GameMenus.show_end(self, victory)
+
+
+## Saves scrap and records. After an endless run only what came on top of the victory.
+func _bank_run(victory: bool) -> void:
+	var evo_count := 0
+	for evo_id: String in EVO_IDS:
+		if state.level(evo_id) > 0:
+			evo_count += 1
+	last_banked_scrap += progress.add_run_scrap(total_scrap - int(booked.get("scrap", 0)))
+	progress.record_best("best_combo", combo.best)
+	if endless:
+		progress.record_best("best_endless", int(elapsed - endless_from))
+	elif victory and not progress.mutations.is_empty():
+		progress.stats["mutation_wins"] += 1
+	var ranks: int = bosses_down - int(booked.get("bosses", 0))
+	if booked.is_empty():
+		ranks += 1 if elapsed >= ProgressState.RANK_TIME else 0
+		new_goals.append_array(progress.record_run(kills, victory, evo_count))
+	else:
+		new_goals.append_array(progress.record_more(kills - booked.kills, bosses_down - booked.bosses, evo_count - booked.evos))
+	new_ranks += progress.raise_rank(ranks)
+	booked = {"scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
+	progress.save()
+
+
+## The victory is banked; the same run goes on until the mech falls.
+func go_endless() -> void:
+	won = false
+	endless = true
+	endless_from = elapsed
+	boss_spawned = false
+	boss_at = elapsed + RunSimulation.ENDLESS_GAP
+	events.next_at = elapsed + 50.0
+	next_elite_at = elapsed + 15.0
+	run_scrap_banked = false
+	hp = maxf(hp, max_hp() * 0.5)
+	enemy_shots.clear()
+	fires.clear()
+	bullets = bullets.filter(func(b): return not b.get("hostile", false))
+	play_music("combat")
+	resume_game()
 
 
 func build_hud() -> void:
@@ -453,7 +510,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == "unlocks":
 			leave_unlocks()
 			get_viewport().set_input_as_handled()
-		elif mode == "hangar" or mode == "credits":
+		elif mode in ["hangar", "credits", "mutations"]:
 			show_menu()
 			get_viewport().set_input_as_handled()
 
@@ -516,9 +573,18 @@ func start_game() -> void:
 	motes.clear()
 	nuke = Nuke.new()
 	white_flash = 0.0
-	rerolls = UpgradeScreen.REROLLS
+	rerolls = UpgradeScreen.rerolls(progress)
 	next_elite_at = 28.0
 	events = RunEvents.new()
+	combo = ComboMeter.new()
+	ride = WreckRide.new()
+	boss_at = RunSimulation.BOSS_AT * Mutations.factor(progress.mutations, "boss_at")
+	bosses_down = 0
+	endless = false
+	endless_from = 0.0
+	booked = {}
+	new_goals.clear()
+	new_ranks = 0
 	elapsed = 0.0
 	spawn_clock = 0.85
 	fire_clock = 0.0
@@ -694,7 +760,7 @@ func _process(delta: float) -> void:
 		label.pos.y -= delta * 35
 		label.life -= delta
 	damage_texts = damage_texts.filter(func(d): return d.life > 0)
-	if elapsed >= 300 and not boss_spawned:
+	if elapsed >= boss_at and not boss_spawned:
 		spawn_boss()
 	var direction := Vector2(Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"), Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up"))
 	direction += Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)).limit_length(1.0)
@@ -711,27 +777,33 @@ func _process(delta: float) -> void:
 	if dash.active():
 		player += dash.step(delta)
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
+		if not dash.active():
+			Stomp.land(self, 1.5 if ride.riding() else 1.0)
 	else:
 		dash.step(delta)
-		player += move_dir * (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * city.drag(delta) * delta
+		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + state.level("thruster") * ModuleStats.SPEED_STEP) * progress.speed_multiplier() * city.drag(delta)
+		player += move_dir * speed * delta
 	player = player.clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
-	city.trample(self, player, CityBlocks.MECH_REACH, true)
+	city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
 	RunSimulation.spawn_waves(self, delta)
 	if not autoplay:
 		events.update(self, delta)
 	AudioManager.set_listener(player)
-	WeaponLogic.update_player_fire(self, delta)
+	combo.update(delta)
+	ride.update(self, delta)
+	if not ride.riding():
+		WeaponLogic.update_player_fire(self, delta)
 	RunSimulation.update_enemies(self, delta)
 	WeaponLogic.update_bullets(self, delta)
 	WeaponLogic.update_enemy_shots(self, delta)
 	BossAttacks.update_fires(self, delta)
 	nuke.update(self, delta)
+	if ride.riding():
+		hit_flash = 0.0
 	RunSimulation.process_deaths(self)
 	WeaponLogic.update_pickups(self, delta)
 	if autoplay:
 		hp = max_hp()
-	run_scrap_banked = false
-	last_banked_scrap = 0
 	update_hud()
 	RunSimulation.update_boss_bar_and_end(self)
 	queue_redraw()

@@ -7,6 +7,11 @@ const GOAL_IDS := [
 	"chassis_bastion",
 	"evo_master",
 	"boss_slayer",
+	"combo",
+	"stomper",
+	"mutant",
+	"wreck_rider",
+	"survivor",
 ]
 
 const GOALS := {
@@ -16,6 +21,8 @@ const GOALS := {
 		"reward": "Schaltet Chassis VANGUARD MK-I frei",
 		"stat": "total_kills",
 		"target": 50,
+		"perk": {"speed": 0.04},
+		"perk_text": "+4 % Tempo",
 	},
 	"arena_rainyard": {
 		"title": "AUSSENEINSATZ",
@@ -23,6 +30,8 @@ const GOALS := {
 		"reward": "Schaltet Arena VERLADEHOF (Regen) frei",
 		"stat": "runs_completed",
 		"target": 1,
+		"perk": {"hull": 10.0},
+		"perk_text": "+10 Hülle",
 	},
 	"chassis_bastion": {
 		"title": "BELAGERUNGS-KERN",
@@ -30,6 +39,8 @@ const GOALS := {
 		"reward": "Schaltet Chassis BASTION MK-IV frei",
 		"stat": "evolutions_unlocked",
 		"target": 1,
+		"perk": {"damage": 0.04},
+		"perk_text": "+4 % Schaden",
 	},
 	"evo_master": {
 		"title": "WAFFENSCHMIED",
@@ -37,6 +48,8 @@ const GOALS := {
 		"reward": "+25 Bonus-Schrott",
 		"stat": "evolutions_unlocked",
 		"target": 3,
+		"perk": {"rerolls": 1},
+		"perk_text": "+1 Neuwurf pro Einsatz",
 	},
 	"boss_slayer": {
 		"title": "KOLOSS-BEZWINGER",
@@ -44,6 +57,53 @@ const GOALS := {
 		"reward": "+50 Bonus-Schrott",
 		"stat": "bosses_defeated",
 		"target": 1,
+		"perk": {"damage": 0.05},
+		"perk_text": "+5 % Schaden",
+	},
+	"combo": {
+		"title": "KETTENREAKTION",
+		"desc": "Erreiche eine Kombo von 250.",
+		"reward": "",
+		"stat": "best_combo",
+		"target": 250,
+		"perk": {"overheat": 1.5},
+		"perk_text": "Überhitzung hält 1,5 s länger",
+	},
+	"stomper": {
+		"title": "SCHROTTPRESSE",
+		"desc": "Erreiche insgesamt 5.000 Abschüsse.",
+		"reward": "",
+		"stat": "total_kills",
+		"target": 5000,
+		"perk": {"stomp": 0.25},
+		"perk_text": "+25 % Stampf-Schaden",
+	},
+	"mutant": {
+		"title": "MUTANT",
+		"desc": "Gewinne einen Einsatz mit mindestens einer Mutation.",
+		"reward": "",
+		"stat": "mutation_wins",
+		"target": 1,
+		"perk": {"scrap": 0.10},
+		"perk_text": "+10 % Schrott",
+	},
+	"wreck_rider": {
+		"title": "KOLOSS-PILOT",
+		"desc": "Übernimm 3 Boss-Wracks.",
+		"reward": "",
+		"stat": "wrecks",
+		"target": 3,
+		"perk": {"ride": 5.0},
+		"perk_text": "Boss-Wracks halten 5 s länger",
+	},
+	"survivor": {
+		"title": "DAUERLÄUFER",
+		"desc": "Halte 3 Minuten im Endloskampf durch.",
+		"reward": "",
+		"stat": "best_endless",
+		"target": 180,
+		"perk": {"hull": 15.0},
+		"perk_text": "+15 Hülle",
 	},
 }
 
@@ -62,3 +122,11 @@ static func evaluate(stats: Dictionary, unlocked: Array[String]) -> Array[String
 			unlocked.append(gid)
 			newly_unlocked.append(gid)
 	return newly_unlocked
+
+
+## Sum of one permanent bonus over all reached goals.
+static func perk(key: String, unlocked: Array[String]) -> float:
+	var out := 0.0
+	for gid: String in unlocked:
+		out += float(GOALS.get(gid, {}).get("perk", {}).get(key, 0.0))
+	return out

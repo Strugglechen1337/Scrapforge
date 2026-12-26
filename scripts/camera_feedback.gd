@@ -12,6 +12,7 @@ const SHAKE := {
 	"player_shot": 1.6,
 	"brute_death": 1.5,
 	"boss_slam": 3.0,
+	"stomp": 1.8,
 	"house": 2.0,
 	"boss_death": 4.5,
 	"nuke_launch": 2.0,

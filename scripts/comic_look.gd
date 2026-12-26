@@ -57,7 +57,7 @@ static func gear(skin: Resource, evolved := false) -> Dictionary:
 		"mat_glow": [3, Color("ff7a26")], "mat_cyan": [3, Color("3fe8ee")], "mat_red": [3, Color("ff2a1c")], "steel": [1, Color("8d8a83")],
 	}
 	for key: String in classes:
-		var mat := shader_material("comic", {"detail": 1.6, "rust": 0.2, "fixed_class": float(classes[key][0]), "fixed_base": classes[key][1]})
+		var mat := shader_material("comic", {"detail": 1.6, "rust": 0.2, "hot_metal": 1.5, "fixed_class": float(classes[key][0]), "fixed_base": classes[key][1]})
 		apply_skin(mat, skin)
 		if evolved:
 			mat.set_shader_parameter("accent", Color("8d3fd0"))

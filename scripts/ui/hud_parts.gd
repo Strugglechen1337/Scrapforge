@@ -110,3 +110,50 @@ class BossFrame extends Control:
 		ForgeDraw.plate(ci, box, 4.5, red, Color(0.22, 0.045, 0.040, 0.97), Color(0.10, 0.018, 0.020, 0.97), Color(1.0, 0.45, 0.32, 0.55))
 		for at: Vector2 in [Vector2(12, 40), Vector2(12, 66), Vector2(w - 12, 40), Vector2(w - 12, 66)]:
 			ForgeDraw.rivet(ci, at, 1.8, red)
+
+
+## Combo counter over a heat strip. Glows and drains while the weapons run hot.
+class ComboGauge extends Control:
+	const AREA := Vector2(176, 78)
+	const PARTS := 14
+	var combo: ComboMeter
+	var clock := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = AREA
+		visible = false
+
+	func show_combo(value: ComboMeter) -> void:
+		combo = value
+		visible = combo.visible()
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		clock += delta
+
+	func _draw() -> void:
+		if not combo:
+			return
+		var ci := get_canvas_item()
+		var hot := combo.hot()
+		var beat := 0.75 + 0.25 * sin(clock * 14.0) if hot else 1.0
+		var frame := HudParts.points([14, 0, 162, 0, 174, 12, 174, 66, 162, 78, 14, 78, 2, 66, 2, 12])
+		ForgeDraw.halo(ci, frame, Color(1.0, 0.35, 0.08, 0.5 * beat) if hot else Color(0, 0, 0, 0.4), 16.0 if hot else 9.0)
+		ForgeDraw.plate(ci, frame, 4.0, Color("e8743a") if hot else ForgeDraw.STEEL, Color(0.24, 0.075, 0.03, 0.97) if hot else ForgeDraw.FILL_TOP, Color(0.12, 0.03, 0.015, 0.97) if hot else ForgeDraw.FILL_LOW)
+		var face := ScrapUI.font(700, 0)
+		var ink := Color(0.02, 0.025, 0.035, 0.9)
+		var px := 30 + roundi(combo.pulse * 6.0)
+		var number := "×%d" % combo.count
+		draw_string_outline(face, Vector2(14, 37), number, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, ink)
+		draw_string(face, Vector2(14, 37), number, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("ffd9a0"))
+		var word := "ÜBERHITZT!" if hot else "KOMBO"
+		draw_string_outline(face, Vector2(84, 32), word, HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, 4, ink)
+		draw_string(face, Vector2(84, 32), word, HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, Color("ffb45c") if hot else Color("f2c79a"))
+		# How long the combo still holds.
+		draw_rect(Rect2(14, 44, 148.0 * combo.time_left / combo.window(), 3), Color("f2c79a", 0.8))
+		for i in PARTS:
+			var x := 14.0 + i * 10.7
+			var on := clampf(combo.heat * PARTS - i, 0.0, 1.0)
+			var tint := Color("e8571c").lerp(Color("ffc24a"), float(i) / (PARTS - 1))
+			draw_colored_polygon(HudParts.points([x + 3, 53, x + 10, 53, x + 7, 67, x, 67]), Color(0.10, 0.075, 0.06).lerp(tint, on))

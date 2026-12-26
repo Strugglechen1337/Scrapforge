@@ -3,6 +3,10 @@ extends RefCounted
 
 ## A run ends after this many seconds. Only a boss kill counts as victory.
 const TIME_LIMIT := 600.0
+const BOSS_AT := 300.0
+## Endless: seconds between the death of a boss and the next one.
+const ENDLESS_GAP := 90.0
+const ELITE_GAP := 28.0
 ## Waves pause here. The renderer draws EnemySwarm3D.CAPACITY enemies; the gap keeps room
 ## for elites and the boss, so nothing invisible can ever deal damage.
 const MAX_WAVE_ENEMIES := 560
@@ -40,6 +44,26 @@ static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictiona
 	}
 
 
+## How much tougher the swarm is than before the first boss. Rises without end once the player fights on.
+static func threat(game) -> float:
+	if not game.endless:
+		return 1.0
+	return 1.0 + 0.45 * pow((game.elapsed - game.endless_from) / 60.0, 1.25)
+
+
+## Applies the endless curve and the mutations of the run to a new enemy.
+static func toughen(game, enemy: Dictionary) -> Dictionary:
+	var danger := threat(game)
+	var scale := danger
+	if enemy.kind in CameraFeedback.BOSS_KINDS:
+		scale *= Mutations.factor(game.progress.mutations, "boss_hp")
+	if scale != 1.0:
+		enemy.max_hp = maxi(1, roundi(enemy.max_hp * scale))
+		enemy.hp = enemy.max_hp
+	enemy.speed *= Mutations.factor(game.progress.mutations, "speed") * minf(1.35, 1.0 + (danger - 1.0) * 0.06)
+	return enemy
+
+
 static func spawn_boss(game) -> void:
 	if game.boss_spawned:
 		return
@@ -47,7 +71,10 @@ static func spawn_boss(game) -> void:
 	game.play_sfx(&"boss")
 	game.play_music("boss")
 	var b_kind: int = game.next_boss if game.next_boss >= 0 else ArenaCatalog.bosses(game.progress.selected_arena).pick_random()
-	var boss := make_enemy(b_kind, game.player + Vector2(215, 25))
+	if game.endless and game.next_boss < 0:
+		# Every machine turns up now, never the same one twice in a row.
+		b_kind = CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind).pick_random()
+	var boss := toughen(game, make_enemy(b_kind, game.player + Vector2(215, 25)))
 	boss["intro"] = 1.35
 	game.enemies.append(boss)
 
@@ -83,12 +110,12 @@ static func spawn_waves(game, delta: float) -> void:
 		game.spawn_clock = 0.3
 		return
 	if game.elapsed >= game.next_elite_at:
-		game.next_elite_at += 28.0
+		game.next_elite_at += ELITE_GAP * Mutations.factor(game.progress.mutations, "elite_gap")
 		var elite_angle := randf() * TAU
 		var elite_kind := 1 if randi() % 2 == 0 else 2
-		game.enemies.append(make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true))
+		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true)))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
-	game.spawn_clock = wave_count / spawn_rate(game.elapsed, game.boss_spawned)
+	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * Mutations.factor(game.progress.mutations, "spawns"))
 	for w in range(wave_count):
 		var roll := randi() % 100
 		var kind := 0
@@ -101,13 +128,17 @@ static func spawn_waves(game, delta: float) -> void:
 		var special := EnemyTraits.roll(game.elapsed)
 		if special >= 0:
 			kind = special
+		if Mutations.has(game, "mines") and game.elapsed >= 15.0 and randf() < Mutations.DEFS.mines.bombers:
+			kind = EnemyTraits.BOMBER
 		var angle := randf() * TAU
 		var spawn_dist := 280.0 if game.elapsed < 5.0 else 580.0
-		game.enemies.append(make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist))
+		game.enemies.append(toughen(game, make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist)))
 
 
 ## The circling blades: how many, how far out, how fast, and how wide each one cuts.
 static func saw_orbit(game) -> Dictionary:
+	if game.ride.riding():
+		return {"count": 0, "radius": 0.0, "speed": 0.0, "reach": 0.0}
 	var level: int = game.state.level("shredder")
 	if level > 0:
 		return {"count": ModuleStats.salvo("shredder", level), "radius": 108.0, "speed": 2.6, "reach": 30.0}
@@ -184,12 +215,22 @@ static func process_deaths(game) -> void:
 				game.nuke.elite_died(enemy.pos)
 				game.spark(enemy.pos, Color("c65cff"), 24)
 			game.kills += 1
+			game.combo.kill(game, not enemy.get("nuked", false))
 			game.spark(enemy.pos, game.PINK, 16)
 			game.world_3d.effects_3d.enemy_death(enemy.pos, enemy.kind)
 			game.play_sfx(&"explosion", enemy.pos)
 			if enemy.kind in CameraFeedback.BOSS_KINDS:
-				game.won = true
+				game.bosses_down += 1
+				game.ride.leave_wreck(enemy)
 				game.feedback("boss_death")
+				if game.endless:
+					game.boss_spawned = false
+					game.boss_at = game.elapsed + ENDLESS_GAP
+					game.crates.append(enemy.pos + Vector2(110, 60))
+					game.motes.reward(enemy.pos, 50)
+					game.play_music("combat")
+				else:
+					game.won = true
 			elif enemy.kind == CameraFeedback.KIND_BRUTE:
 				game.feedback("brute_death")
 				WeaponLogic.drop_kit(game, enemy.pos, 0.05)
@@ -207,5 +248,5 @@ static func update_boss_bar_and_end(game) -> void:
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
 			game.boss_label.text = BossAttacks.NAMES[bosses[0].kind]
-	if game.hp <= 0 or game.won or game.elapsed >= TIME_LIMIT:
+	if game.hp <= 0 or game.won or (game.elapsed >= TIME_LIMIT and not game.endless):
 		game.show_end(game.won)

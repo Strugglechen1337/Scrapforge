@@ -403,6 +403,25 @@ Bot-Runden ohne Hangar-Käufe: 6 von 16 gewonnen.
 
 Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
 
+## Phase 19 – Langzeitmotivation
+
+1. **Kombo** (`scripts/combo_meter.gd`): Abschüsse in Folge heizen die Waffen auf.
+   Bei voller Anzeige überhitzen sie und feuern kurz schneller. Das Zeitfenster
+   schrumpft mit der Kombo.
+2. **Stampfen** (`scripts/stomp.gd`): Der Schub endet mit einem Aufprall.
+3. **Mutationen** (`scripts/mutations.gd`): bis zu drei Erschwernisse vor dem
+   Einsatz, dafür mehr Schrott.
+4. **Boss-Wrack und Endloskampf** (`scripts/wreck_ride.gd`): Nach dem Sieg lässt sich
+   weiterkämpfen und das Wrack des Bosses für kurze Zeit steuern.
+5. **Mech-Rang** (`scripts/progress_state.gd`): Jeder Einsatz hebt den Rang des
+   gespielten Mechs dauerhaft (+2 Hülle, +1 % Schaden je Rang, höchstens 40).
+6. **Ziele** (`scripts/unlock_catalog.gd`): Jedes der zehn Ziele gibt ein
+   dauerhaftes Upgrade.
+
+Bot-Runden ohne Hangar-Käufe: 7 von 16 gewonnen.
+
+Offen: Abnahme durch den Auftraggeber, Test auf einem Android-Gerät.
+
 ## Phase 9 – Inhalt und Tiefe
 
 Erst angehen, wenn Phase 1 bis 5 abgenommen sind. Hier entscheidet sich der

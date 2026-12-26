@@ -7,6 +7,8 @@ const FIRST_AT := 45.0
 const GAP := 46.0
 ## No new event this close to the boss.
 const LAST_AT := 262.0
+## None starts within this many seconds before a boss.
+const BOSS_REST := RunSimulation.BOSS_AT - LAST_AT
 const RESULT_TIME := 2.0
 const TYPES := ["hauler", "ring", "zone"]
 const INFO := {
@@ -55,7 +57,7 @@ func update(game, delta: float) -> void:
 			_clear(game)
 		return
 	if not active():
-		if game.elapsed >= next_at and game.elapsed <= LAST_AT:
+		if game.elapsed >= next_at and game.elapsed <= game.boss_at - BOSS_REST:
 			if bag.is_empty():
 				bag = TYPES.duplicate()
 				bag.shuffle()
@@ -102,6 +104,7 @@ func start(game, which: String) -> void:
 				var enemy := RunSimulation.make_enemy(EnemyTraits.BOMBER if i % 9 == 4 else 0, spot)
 				enemy.speed = 78.0
 				enemy["ring"] = true
+				RunSimulation.toughen(game, enemy)
 				game.enemies.append(enemy)
 		"zone":
 			target = _spot(game, 430.0)

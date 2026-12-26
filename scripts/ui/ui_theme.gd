@@ -302,6 +302,29 @@ class Glyph extends Control:
 				draw_rect(Rect2(c + Vector2(-r * 0.62, -r * 0.1), Vector2(r * 1.24, r * 0.9)), tint)
 			"check":
 				draw_polyline(PackedVector2Array([c + Vector2(-r * 0.65, 0), c + Vector2(-r * 0.15, r * 0.5), c + Vector2(r * 0.7, -r * 0.5)]), tint, r * 0.26, true)
+			"swarm":
+				for spot: Vector2 in [Vector2(0, -0.55), Vector2(-0.6, 0.05), Vector2(0.6, 0.05), Vector2(-0.3, 0.7), Vector2(0.3, 0.7)]:
+					draw_circle(c + spot * r, r * 0.25, tint, true, -1.0, true)
+					for x: float in [-1.0, 1.0]:
+						draw_line(c + (spot + Vector2(x * 0.18, 0.1)) * r, c + (spot + Vector2(x * 0.36, 0.3)) * r, tint, r * 0.08, true)
+			"burst":
+				var star := PackedVector2Array()
+				for i in 16:
+					star.append(c + Vector2.from_angle(TAU * i / 16.0 - PI * 0.5) * r * (0.98 if i % 2 == 0 else 0.46))
+				draw_colored_polygon(star, tint)
+				draw_circle(c, r * 0.2, ForgeDraw.INK, true, -1.0, true)
+			"bomb":
+				draw_circle(c + Vector2(-r * 0.12, r * 0.22), r * 0.66, tint, true, -1.0, true)
+				draw_line(c + Vector2(r * 0.28, -r * 0.22), c + Vector2(r * 0.5, -r * 0.46), tint, r * 0.3, true)
+				draw_arc(c + Vector2(r * 0.72, -r * 0.42), r * 0.26, PI, TAU * 0.86, 12, tint, r * 0.11, true)
+				draw_arc(c + Vector2(-r * 0.12, r * 0.22), r * 0.42, PI * 1.05, PI * 1.4, 10, ForgeDraw.INK, r * 0.1, true)
+			"wrench":
+				draw_line(c + Vector2(-r * 0.62, r * 0.66), c + Vector2(r * 0.28, -r * 0.24), tint, r * 0.34, true)
+				draw_circle(c + Vector2(-r * 0.62, r * 0.66), r * 0.17, tint, true, -1.0, true)
+				draw_arc(c + Vector2(r * 0.48, -r * 0.46), r * 0.36, -PI * 0.02, PI * 1.52, 20, tint, r * 0.26, true)
+			"flame":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.08, -r), c + Vector2(r * 0.42, -r * 0.42), c + Vector2(r * 0.52, -r * 0.62), c + Vector2(r * 0.74, r * 0.1), c + Vector2(r * 0.62, r * 0.62), c + Vector2(r * 0.24, r * 0.95), c + Vector2(-r * 0.24, r * 0.95), c + Vector2(-r * 0.62, r * 0.6), c + Vector2(-r * 0.7, r * 0.12), c + Vector2(-r * 0.42, -r * 0.3), c + Vector2(-r * 0.28, -r * 0.02), c + Vector2(-r * 0.06, -r * 0.5)]), tint)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(r * 0.04, r * 0.02), c + Vector2(r * 0.32, r * 0.46), c + Vector2(r * 0.16, r * 0.84), c + Vector2(-r * 0.18, r * 0.84), c + Vector2(-r * 0.3, r * 0.46)]), ForgeDraw.INK)
 			"pause":
 				for x: float in [-0.38, 0.38]:
 					draw_rect(Rect2(c + Vector2(x - 0.16, -0.55) * r, Vector2(0.32, 1.1) * r), tint)

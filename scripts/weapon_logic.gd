@@ -18,7 +18,7 @@ const SINK := 1.7
 
 static func update_player_fire(game, delta: float) -> void:
 	game.weapons.update(game, delta)
-	game.fire_clock -= delta
+	game.fire_clock -= delta * game.combo.rate()
 	if game.fire_clock > 0 or game.enemies.is_empty():
 		return
 	var state: UpgradeState = game.state
@@ -282,6 +282,8 @@ static func next_pickup_pitch(game) -> float:
 
 ## Leaves a repair kit behind with the given chance, if the mech has use for it.
 static func drop_kit(game, at: Vector2, chance: float) -> void:
+	if Mutations.has(game, "rust"):
+		return
 	if game.kits.size() < MAX_KITS and game.hp < game.max_hp() and randf() < chance:
 		game.kits.append(at)
 

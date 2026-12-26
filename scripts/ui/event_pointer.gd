@@ -13,7 +13,7 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
-	var wanted: bool = game != null and game.mode == "playing" and game.events.active() and game.events.target != Vector2.INF
+	var wanted: bool = game != null and game.mode == "playing" and (game.ride.offered() or (game.events.active() and game.events.target != Vector2.INF))
 	if wanted or shown:
 		shown = wanted
 		queue_redraw()
@@ -22,7 +22,7 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if not shown:
 		return
-	var target: Vector2 = game.events.target
+	var target: Vector2 = game.ride.at if game.ride.offered() else game.events.target
 	var camera: Camera3D = game.world_3d.camera
 	var world := Vector3(target.x / 50.0, 0.4, target.y / 50.0)
 	if camera.is_position_behind(world):

@@ -80,7 +80,7 @@ static func show_menu(game) -> void:
 		game.show_unlocks()
 		game.unlocks_back = "menu"
 	var focus_controls: Array[Control] = []
-	for entry in [["SPIELEN", game.start_game], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], ["BEENDEN", func(): game.get_tree().quit()]]:
+	for entry in [["SPIELEN", game.show_mutations], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], ["BEENDEN", func(): game.get_tree().quit()]]:
 		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 58))
 		b.add_theme_font_size_override("font_size", 27)
 		b.add_theme_font_override("font", ScrapUI.font(700, 1))
@@ -198,6 +198,7 @@ static func show_hangar(game) -> void:
 		_mark_selected(cb, is_sel)
 		cb.clip_text = true
 		cb.disabled = not unlocked
+		cb.tooltip_text = "Rang %d" % game.progress.rank_of(cid)
 		cb.set_meta("chassis_id", cid)
 		chassis_row.add_child(cb)
 		focus_controls.append(cb)
@@ -286,6 +287,8 @@ static func show_hangar(game) -> void:
 	upg_frame.add_child(ubox)
 	ubox.add_child(heading("DAUERHAFTE UPGRADES", 26, Color.WHITE))
 	ubox.add_child(heading("SCHROTT-KONTO: %d" % game.progress.scrap, 15, ScrapUI.CYAN))
+	var rank: int = game.progress.rank
+	ubox.add_child(heading("%s  ·  RANG %d  ·  +%d HÜLLE  ·  +%d %% SCHADEN" % [ChassisCatalog.get_def(game.progress.selected_chassis).title.get_slice(" ", 0), rank, roundi(rank * ProgressState.RANK_HULL), roundi(rank * ProgressState.RANK_DAMAGE * 100.0)], 15, Color("ffc873")))
 
 	var usep := ColorRect.new()
 	usep.custom_minimum_size = Vector2(0, 2)
@@ -376,8 +379,8 @@ static func show_unlocks(game) -> void:
 	style.content_margin_top = 22
 	style.content_margin_bottom = 22
 	frame.add_theme_stylebox_override("panel", style)
-	frame.position = Vector2(180, 48)
-	frame.custom_minimum_size = Vector2(920, 0)
+	frame.position = Vector2(50, 40)
+	frame.custom_minimum_size = Vector2(1180, 0)
 	game.panel.add_child(frame)
 	ScrapUI.anchor_horizontal(frame, 0.5)
 
@@ -385,7 +388,12 @@ static func show_unlocks(game) -> void:
 	box.add_theme_constant_override("separation", 12)
 	frame.add_child(box)
 	box.add_child(heading("FREISCHALT-ZIELE", 38, Color.WHITE))
-	box.add_child(heading("MEILENSTEINE FÜR CHASSIS, ARENEN & BONUS-SCHROTT", 15, ScrapUI.CYAN))
+	box.add_child(heading("JEDES ZIEL GIBT DEINEM MECH EIN DAUERHAFTES UPGRADE", 15, ScrapUI.CYAN))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 10)
+	box.add_child(grid)
 
 	for gid: String in UnlockCatalog.GOAL_IDS:
 		var cfg: Dictionary = UnlockCatalog.GOALS[gid]
@@ -395,15 +403,18 @@ static func show_unlocks(game) -> void:
 		var row := PanelContainer.new()
 		row.add_theme_stylebox_override("panel", ScrapUI.make_chamfer_style(Color(0.03, 0.048, 0.08, 0.92), ScrapUI.CYAN if done else ScrapUI.BORDER_STEEL, 2 if done else 1, 8))
 		row.set_meta("unlock_goal_id", gid)
-		box.add_child(row)
+		row.custom_minimum_size = Vector2(555, 0)
+		grid.add_child(row)
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 14)
 		row.add_child(hbox)
 		var left := VBoxContainer.new()
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		left.add_theme_constant_override("separation", 2)
-		left.add_child(heading(cfg["title"] + "  —  " + cfg["desc"], 17, Color.WHITE))
-		left.add_child(heading(cfg["reward"], 14, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
+		left.add_child(heading(cfg["title"], 18, Color.WHITE))
+		left.add_child(heading(cfg["desc"], 15, Color("c9d3dc")))
+		left.add_child(heading("DAUERHAFT: " + cfg["perk_text"], 15, UpgradeScreen.GAIN if done else Color("ffc873")))
+		left.add_child(heading(cfg["reward"], 13, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
 		hbox.add_child(left)
 		var status_txt := "FREIGESCHALTET" if done else ("%d / %d" % [mini(cur, target), target])
 		hbox.add_child(heading(status_txt, 17, ScrapUI.CYAN if done else ScrapUI.ORANGE, HORIZONTAL_ALIGNMENT_RIGHT))
@@ -593,7 +604,7 @@ static func show_end(game, victory: bool) -> void:
 	lb_box.position = Vector2(56, 44)
 	lb_box.add_theme_constant_override("separation", 0)
 	game.panel.add_child(lb_box)
-	lb_box.add_child(heading("DEIN MECH", 30, Color.WHITE))
+	lb_box.add_child(heading("DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
 	var skin_res: SkinDefinition = game.get_selected_skin_resource()
 	lb_box.add_child(heading("LACKIERUNG  " + (skin_res.title.to_upper() if skin_res else "STANDARD"), 15, ScrapUI.TEXT_MUTED))
 
@@ -615,8 +626,12 @@ static func show_end(game, victory: bool) -> void:
 	right_frame.add_child(box)
 
 	var timed_out: bool = not victory and game.hp > 0 and game.elapsed >= RunSimulation.TIME_LIMIT
-	var title := "ARENA GESICHERT" if victory else ("ZEIT ABGELAUFEN" if timed_out else "SYSTEM AUSGEFALLEN")
-	box.add_child(heading("SIEG" if victory else "EINSATZ BEENDET", 17, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
+	var title := "ENDLOSKAMPF BEENDET" if game.endless else "ARENA GESICHERT" if victory else ("ZEIT ABGELAUFEN" if timed_out else "SYSTEM AUSGEFALLEN")
+	var kicker := "SIEG" if victory else "EINSATZ BEENDET"
+	if game.endless:
+		var lasted := int(game.elapsed - game.endless_from)
+		kicker = "%d BOSSE BESIEGT  ·  %02d:%02d NACH DEM SIEG" % [game.bosses_down, lasted / 60, lasted % 60]
+	box.add_child(heading(kicker, 17, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
 	var banner := heading(title, 46, Color.WHITE)
 	banner.add_theme_font_override("font", ScrapUI.font(700, 2))
 	box.add_child(banner)
@@ -627,7 +642,7 @@ static func show_end(game, victory: bool) -> void:
 	box.add_child(stats_panel)
 
 	var stats_grid := GridContainer.new()
-	stats_grid.columns = 4
+	stats_grid.columns = 5
 	stats_grid.add_theme_constant_override("h_separation", 24)
 	stats_grid.add_theme_constant_override("v_separation", 6)
 	stats_panel.add_child(stats_grid)
@@ -638,6 +653,7 @@ static func show_end(game, victory: bool) -> void:
 		["ABSCHÜSSE", str(game.kills), ScrapUI.ORANGE],
 		["SCHROTT", str(game.total_scrap), ScrapUI.CYAN],
 		["STUFE", str(game.level), ScrapUI.TEXT_LIGHT],
+		["BESTE KOMBO", "×%d" % game.combo.best, ScrapUI.ORANGE],
 	]:
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -645,10 +661,26 @@ static func show_end(game, victory: bool) -> void:
 		cell.add_child(heading(pair[1], 30, pair[2]))
 		stats_grid.add_child(cell)
 
+	if game.last_banked_scrap > 0:
+		var bonus: float = Mutations.scrap_bonus(game.progress.mutations)
+		var gained := "+%d SCHROTT AUFS KONTO" % game.last_banked_scrap
+		if bonus > 0.0:
+			gained += "  ·  DAVON +%d %% DURCH MUTATIONEN" % roundi(bonus * 100.0)
+		box.add_child(heading(gained, 15, ScrapUI.CYAN))
+	if game.new_ranks > 0:
+		box.add_child(heading("MECH-RANG %d ERREICHT  ·  DAUERHAFT +%d HÜLLE, +%d %% SCHADEN" % [game.progress.rank, roundi(game.new_ranks * ProgressState.RANK_HULL), roundi(game.new_ranks * ProgressState.RANK_DAMAGE * 100.0)], 17, Color("ffc873")))
+	for gid: String in game.new_goals.slice(0, 2):
+		var goal: Dictionary = UnlockCatalog.GOALS[gid]
+		box.add_child(heading("FREIGESCHALTET: %s  ·  DAUERHAFT %s" % [goal.title, goal.perk_text], 16, UpgradeScreen.GAIN))
+	if game.new_goals.size() > 2:
+		box.add_child(heading("und %d weitere Ziele, siehe Freischaltungen" % (game.new_goals.size() - 2), 15, UpgradeScreen.GAIN))
+
 	box.add_child(heading("INSTALLIERTE BAUTEILE (%d)" % equipped_ids.size(), 16, ScrapUI.CYAN))
 
 	var module_scroll := ScrollContainer.new()
-	module_scroll.custom_minimum_size = Vector2(0, 240)
+	var may_go_on: bool = victory and not game.endless
+	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0)
+	module_scroll.custom_minimum_size = Vector2(0, maxf(56.0, (206 if may_go_on else 262) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(module_scroll)
 	var mod_grid := GridContainer.new()
@@ -690,9 +722,13 @@ static func show_end(game, victory: bool) -> void:
 	, ScrapUI.CYAN, Vector2(600, 52))
 	var btn_retry := button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(600, 52))
 	var btn_menu := button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(600, 52))
-	box.add_child(btn_retry)
-	box.add_child(btn_menu)
-	box.add_child(btn_save)
+	var choices: Array[Control] = [btn_retry, btn_menu, btn_save]
+	if may_go_on:
+		var btn_on := button(game, "WEITERKÄMPFEN  ·  ÜBERNIMM DAS WRACK", game.go_endless, ScrapUI.ORANGE, Vector2(600, 52))
+		btn_on.set_meta("go_endless", true)
+		choices.push_front(btn_on)
+	for choice in choices:
+		box.add_child(choice)
 	box.add_child(saved)
-	wire_vertical_focus([btn_retry, btn_menu, btn_save])
-	btn_retry.grab_focus()
+	wire_vertical_focus(choices)
+	choices[0].grab_focus()
