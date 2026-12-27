@@ -1,6 +1,10 @@
 # Änderungen
 
-## 0.5.0
+## 0.5.1
+
+- **Spiel beenden:** Der Knopf steht jetzt im Hauptmenü, in der Pause und nach jeder Runde, unter Windows, Linux und Android. In der Pause fragt er einmal nach. Eine laufende Runde wird vorher abgerechnet wie beim Aufgeben: Schrott, Rekorde und Rang bleiben erhalten.
+
+## 0.5.0 (27.12.2026)
 
 - **Tageseinsatz:** Jeden Tag eine Runde mit fester Arena, festem Mech, zwei Startwaffen, zwei Sonderregeln und festem Boss. Alle spielen dasselbe, Hangar-Upgrades zählen nicht. Das Ergebnis lässt sich kopieren und an Freunde schicken; beim ersten Versuch über eine Minute gibt es 150 Schrott.
 - **Waffen-Kombos:** Sieben Paare können mehr als ihre Teile, etwa Kälte und Feuer für eine Dampfexplosion oder Blitzspule und Minen für ein Blitzgitter. Beim Aufstieg zeigt ein violettes Schild, was zusammenpasst, und die Pause listet die aktiven Kombos.
