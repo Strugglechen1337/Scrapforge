@@ -31,7 +31,7 @@ def material(cls, col, second):
         r, g, b = col
         if r > b * 1.4:
             return "red" if g < r * .4 else "amber" if b < .3 and r > .9 else "lamp"
-        return "visor" if r + g + b < 1.6 else "cyan"
+        return "visor" if r + g + b < 1.4 else "cyan"
     if cls == "dark":
         return "seam" if max(col) < .08 else "rubber"
     for ref, name in (((.74, .74, .72), "chrome"), ((.62, .6, .57), "metal"), (kit.GUN, "gun"), (kit.STEEL, "steel"), ((.30, .24, .20), "hose"), ((.80, .58, .24), "brass"), ((.16, .30, .35), "lens")):

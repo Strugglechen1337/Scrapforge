@@ -5,6 +5,10 @@ extends RefCounted
 const DIR := "res://assets/comic/"
 const OLIVE := Color("7d7f58")
 
+## Enemies are real steel, not drawings. On the PC they are painted right after the ink lines, which
+## never see them that way; the phone has no ink.
+const REAL := ["sculpt_swarm", "swarm_wreck", "sculpt_boss"]
+
 static var _meshes := {}
 static var _grunge: Texture2D
 static var _shaders := {}
@@ -19,9 +23,16 @@ static func shader_material(shader: String, params := {}) -> ShaderMaterial:
 	if _grunge == null:
 		_grunge = load(DIR + "grunge.png")
 	if not _shaders.has(shader):
-		_shaders[shader] = load("res://scripts/" + shader + ".gdshader")
+		var made: Shader = load("res://scripts/" + shader + ".gdshader")
+		if shader in REAL and not OS.has_feature("mobile"):
+			var code := made.code
+			made = Shader.new()
+			made.code = code.replace("shader_type spatial;", "shader_type spatial;\n#define AFTER_INK")
+		_shaders[shader] = made
 	var mat := ShaderMaterial.new()
 	mat.shader = _shaders[shader]
+	if shader in REAL and not OS.has_feature("mobile"):
+		mat.render_priority = -110
 	if shader in ["puff", "lick"]:
 		mat.set_shader_parameter("book", load("res://assets/effects/%s.png" % shader))
 	elif shader != "ink_outline":
@@ -32,6 +43,29 @@ static func shader_material(shader: String, params := {}) -> ShaderMaterial:
 
 
 const SCULPTS := "res://assets/sculpt/"
+
+
+## What is painted after the ink casts no shadow of its own (the engine takes it for glass). A twin that
+## is nothing but a shadow does it. Null where the machine can do it itself.
+static func shadow_twin(node: GeometryInstance3D, shader: String) -> GeometryInstance3D:
+	if OS.has_feature("mobile") or lite():
+		return null
+	var twin: GeometryInstance3D
+	if node is MultiMeshInstance3D:
+		twin = MultiMeshInstance3D.new()
+		twin.multimesh = node.multimesh
+	else:
+		twin = MeshInstance3D.new()
+		twin.mesh = node.mesh
+	var mat := (node.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+	mat.shader = load("res://scripts/" + shader + ".gdshader")
+	mat.render_priority = 0
+	twin.name = "Shadow"
+	twin.material_override = mat
+	twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(twin)
+	return twin
 
 
 ## Material of a sculpted model. Every model has its own three textures.

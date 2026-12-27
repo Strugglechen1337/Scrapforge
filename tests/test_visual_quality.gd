@@ -34,7 +34,14 @@ func run() -> void:
 	check(game.world_3d.swarm.contact_shadows.multimesh.visible_instance_count == game.enemies.size(), "every enemy has a contact shadow")
 
 	for node in game.world_3d.swarm.boss_rig.find_children("*", "MeshInstance3D", true, false):
-		check(node.material_override is ShaderMaterial and node.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR].size() > 0, "boss carries its painted vertex data")
+		var paint := node.material_override as ShaderMaterial
+		var skin: Variant = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		check(paint != null and skin != null and skin.size() > 0, "boss is unwrapped for its textures")
+		for layer: String in ["colour", "relief", "mask", "zones"]:
+			check(paint != null and paint.get_shader_parameter(layer) is Texture2D, "boss carries its texture " + layer)
+	for part: MeshInstance3D in game.world_3d.swarm.rigs[3].parts.values():
+		var twin: Node = game.world_3d.swarm.twins.get(part)
+		check(twin != null and twin.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "boss casts a shadow although it is painted after the ink")
 
 	# Muzzle light must not burn out the mech (render layer 2).
 	for lamp in game.world_3d.effects_3d.light_pool:
