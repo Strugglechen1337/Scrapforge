@@ -56,3 +56,5 @@ Alle Soundeffekte (`assets/audio/sfx/`) und die Musik (`assets/audio/music/`) si
 - **Old Tyre** von MP, [Poly Haven](https://polyhaven.com/a/old_tyre) – CC0 1.0; skaliert und verschmutzt (Schrotthaufen).
 - **Rusted Wheel Rim 01** von John Hutcheson, [Poly Haven](https://polyhaven.com/a/rusted_wheel_rim_01) – CC0 1.0; auf 4.500 Dreiecke reduziert, skaliert und verschmutzt (Schrotthaufen).
 - **Old Military Compressor** von Brian Speight, [Poly Haven](https://polyhaven.com/a/old_military_compressor) – CC0 1.0; auf 4.500 Dreiecke reduziert, Texturen auf 1K verkleinert, entsättigt und verschmutzt (Schrotthaufen).
+
+- **Noto Sans** (variable Schrift aus Noto Sans Khmer), Copyright The Noto Project Authors (https://github.com/notofonts/khmer), [SIL Open Font License 1.1](ui/fonts/OFL.txt); unverändert, Schrift der Oberfläche unter Linux, wenn dort keine schmale Systemschrift installiert ist.
