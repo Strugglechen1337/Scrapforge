@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.2 (27.12.2026)
+
+- **Gegner:** Alle Gegner sind größer und besser zu erkennen, die kleinen um rund ein Drittel, die großen um rund ein Viertel, die Bosse um ein Siebtel. Trefferflächen und Abstände sind mitgewachsen.
+
 ## 0.5.1 (27.12.2026)
 
 - **Spiel beenden:** Der Knopf steht jetzt im Hauptmenü, in der Pause und nach jeder Runde, unter Windows, Linux und Android. In der Pause fragt er einmal nach. Eine laufende Runde wird vorher abgerechnet wie beim Aufgeben: Schrott, Rekorde und Rang bleiben erhalten.

@@ -809,7 +809,8 @@ func start_game() -> void:
 	daily_result = {}
 	dice = RandomNumberGenerator.new()
 	if daily.is_empty():
-		dice.randomize()
+		# From the global generator, so that seed() in a test fixes the whole run.
+		dice.seed = randi()
 	else:
 		dice.seed = daily.seed
 	AudioManager.play_music("combat")
