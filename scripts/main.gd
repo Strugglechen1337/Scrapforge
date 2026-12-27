@@ -158,6 +158,7 @@ var shake_offset := Vector2.ZERO
 var camera_feedback := CameraFeedback.new()
 var hitstop_until_msec := 0
 var hit_flash := 0.0
+var _flash_drawn := false
 var move_dir := Vector2.ZERO
 ## Speed of the mech in units per second. It takes a moment to get going and to stop.
 var move_vel := Vector2.ZERO
@@ -175,8 +176,6 @@ var swarm_physics := SwarmPhysics.new()
 var city := CityBlocks.new()
 var pickup_combo := 0
 var pickup_combo_until := 0.0
-var particles: Array[Dictionary] = []
-var damage_texts: Array[Dictionary] = []
 var shot_dir := ""
 var shot_suffix := ""
 var shot_frame := Vector2i.ZERO
@@ -216,6 +215,7 @@ func _ready() -> void:
 	for skin_id in SKIN_IDS:
 		skins[skin_id] = load("res://data/skins/" + skin_id + ".tres")
 	load_settings()
+	TranslationServer.set_locale(language)
 	apply_frame_rate()
 	if DisplayServer.get_name() != "headless":
 		progress.load_from()
@@ -380,6 +380,9 @@ func load_settings(path: String = SETTINGS_PATH) -> void:
 		manual_aim = bool(cfg.get_value("controls", "manual_aim", false))
 		full_rate = bool(cfg.get_value("display", "full_rate", false))
 		language = str(cfg.get_value("display", "language", "de"))
+		if language not in ["de", "en"]:
+			language = "de"
+		TranslationServer.set_locale(language)
 		fullscreen_enabled = bool(cfg.get_value("display", "fullscreen", false))
 		var quality := str(cfg.get_value("display", "graphics_quality", "hoch"))
 		if quality in ["hoch", "mittel", "niedrig"]:
@@ -752,44 +755,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func save_image(path: String) -> void:
-	await RenderingServer.frame_post_draw
-	var before := Time.get_ticks_usec()
-	var image := get_viewport().get_texture().get_image()
-	if shot_frame.x > 0 and shot_frame.y > 0:
-		# Viewport readback excludes the keep-aspect letterbox. Reconstruct it
-		# at the requested window dimensions, preserving the rendered aspect.
-		var source_size := image.get_size()
-		var factor := minf(float(shot_frame.x) / source_size.x, float(shot_frame.y) / source_size.y)
-		var content_size := Vector2i(roundi(source_size.x * factor), roundi(source_size.y * factor))
-		image.resize(content_size.x, content_size.y, Image.INTERPOLATE_LANCZOS)
-		var framed := Image.create(shot_frame.x, shot_frame.y, false, Image.FORMAT_RGBA8)
-		framed.fill(Color.BLACK)
-		if image.get_format() != Image.FORMAT_RGBA8:
-			image.convert(Image.FORMAT_RGBA8)
-		framed.blit_rect(image, Rect2i(Vector2i.ZERO, content_size), (shot_frame - content_size) / 2)
-		print("Screenshot viewport ", source_size, " framed to ", shot_frame)
-		image = framed
-	var readback := Time.get_ticks_usec()
-	previous_frame_usec = readback
-	screenshot_stats.append("%s at %.3fs: main-thread readback %.1fms; PNG encoded asynchronously" % [path.get_file(), demo_time, (readback - before) / 1000.0])
-	var task := WorkerThreadPool.add_task(func():
-		var result := image.save_png(path)
-		print("Screenshot: ", path, " (", result, ")")
-	)
-	screenshot_tasks.append(task)
+	DemoHarness.save_image(self, path)
 
 
 func capture_demo(name: String) -> void:
-	if not shot_dir.is_empty():
-		DirAccess.make_dir_recursive_absolute(shot_dir)
-		save_image(shot_dir.path_join(name + shot_suffix + ".png"))
-
-
-func spark(at: Vector2, color: Color, count: int) -> void:
-	if particles.size() > 64:
-		return
-	for i in range(count):
-		particles.append({"pos": at, "vel": Vector2.from_angle(randf() * TAU) * randf_range(40, 180), "life": randf_range(0.2, 0.6), "color": color})
+	DemoHarness.capture_demo(self, name)
 
 
 func start_game() -> void:
@@ -875,8 +845,6 @@ func start_game() -> void:
 	city.build(4711 if autoplay else dice.randi(), ArenaCatalog.site(progress.selected_arena))
 	pickup_combo = 0
 	pickup_combo_until = 0.0
-	particles.clear()
-	damage_texts.clear()
 	hud_module_sig = ""
 	robot.state = state
 	robot.visible = false
@@ -948,94 +916,11 @@ func _exit_tree() -> void:
 
 
 func write_fps_report() -> void:
-	if fps_samples == 0 or shot_dir.is_empty():
-		return
-	DirAccess.make_dir_recursive_absolute(shot_dir)
-	var file := FileAccess.open(shot_dir.path_join("fps.txt"), FileAccess.WRITE)
-	if file:
-		var result := "FPS min %.1f average %.1f samples %d peak_enemies %d (only frames with >=150 enemies)" % [fps_min, fps_samples / fps_seconds, fps_samples, fps_peak_enemies]
-		file.store_line(result)
-		file.store_line("worst_frame_at %.3fs" % fps_worst_at)
-		# The single worst frame is a hitch metric; the 1 % low shows sustained smoothness.
-		var sorted_frames := fps_frames.duplicate()
-		sorted_frames.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y > b.y)
-		var low_count := maxi(1, sorted_frames.size() / 100)
-		var low_seconds := 0.0
-		for i in range(low_count):
-			low_seconds += sorted_frames[i].y
-		file.store_line("FPS 1%% low %.1f (slowest %d frames averaged)" % [low_count / low_seconds, low_count])
-		var worst: PackedStringArray = []
-		for i in range(mini(8, sorted_frames.size())):
-			worst.append("%.1fms@%.2fs" % [sorted_frames[i].y * 1000.0, sorted_frames[i].x])
-		file.store_line("worst_frames " + ", ".join(worst))
-		for stat in screenshot_stats:
-			file.store_line(stat)
-		print(result)
+	DemoHarness.write_fps_report(self)
 
 
 func _step_autoplay(delta: float) -> bool:
-	var now := Time.get_ticks_usec()
-	if previous_frame_usec > 0 and mode == "playing" and enemies.size() >= 150:
-		var frame_time := float(now - previous_frame_usec) / 1000000.0
-		if frame_time > 0:
-			fps_samples += 1
-			fps_seconds += frame_time
-			fps_frames.append(Vector2(demo_time, frame_time))
-			if 1.0 / frame_time < fps_min:
-				fps_min = 1.0 / frame_time
-				fps_worst_at = demo_time
-			fps_peak_enemies = maxi(fps_peak_enemies, enemies.size())
-	previous_frame_usec = now
-	demo_time += delta
-	if demo_stage == 0 and demo_time >= 2:
-		capture_demo("spiel-start")
-		demo_stage = 1
-	elif demo_stage == 1 and demo_time >= 5.5 and level == 1:
-		for id in ["minigun", "rocket", "turret", "shield", "saw", "thruster", "radar", "armor"]:
-			for n in range(3):
-				state.upgrade(id)
-		level = 9
-		update_hud()
-	elif demo_stage == 1 and demo_time >= 6:
-		for i in range(175):
-			var angle := PI * 0.32 + TAU * 0.78 * (float(i) / 175.0) + float(i % 5) * 0.03
-			var ring := i % 12
-			var distance := 230.0 + ring * 32.0
-			var kind := 2 if i % 14 == 0 else (1 if i % 5 == 0 else (6 + (i / 9) % 3 if i % 9 == 0 else 0))
-			var e := make_enemy(kind, player + Vector2.from_angle(angle) * distance)
-			if kind != 2:
-				var hold_r := 65.0 + float(ring) * 24.0 + float(i % 4) * 8.0
-				e["slot"] = Vector2.from_angle(angle) * hold_r
-			enemies.append(e)
-		world_3d.swarm.update_swarm(enemies, player, 0.0)
-		previous_frame_usec = Time.get_ticks_usec()
-		demo_stage = 2
-	elif demo_stage == 2 and demo_time >= 8:
-		var has_explosion := world_3d.effects_3d.effects.any(func(e): return e.get("kind", "") == "explosion") or world_3d.effects_3d.active_blasts() > 0
-		var has_damage := world_3d.effects_3d.effects.any(func(e): return e.get("label", false))
-		if (has_explosion and has_damage) or demo_time >= 11:
-			capture_demo("spiel-spaet")
-			capture_demo("spiel-hud")
-			demo_stage = 3
-	elif demo_stage == 3 and demo_time >= 18:
-		spawn_boss()
-		demo_stage = 4
-	elif demo_stage == 4 and demo_time >= 19.4:
-		capture_demo("boss")
-		demo_stage = 5
-	elif demo_stage == 5 and demo_time >= 57:
-		show_end(false)
-		demo_stage = 6
-	elif demo_stage == 6 and demo_time >= 58:
-		capture_demo("ende")
-		demo_stage = 7
-	elif demo_stage == 7 and demo_time >= 60:
-		for task in screenshot_tasks:
-			WorkerThreadPool.wait_for_task_completion(task)
-		write_fps_report()
-		get_tree().quit()
-		return true
-	return false
+	return DemoHarness.step_autoplay(self, delta)
 
 
 func _process(delta: float) -> void:
@@ -1046,7 +931,7 @@ func _process(delta: float) -> void:
 	world_3d.update_view()
 	AudioManager.muffled = AudioManager.current_music != "menu" and (mode != "playing" or pilot.falling())
 	if mode != "playing":
-		queue_redraw()
+		_refresh_flash()
 		return
 	tips.update(self, delta)
 	if pilot.falling():
@@ -1067,14 +952,6 @@ func _process(delta: float) -> void:
 		shake_offset = Vector2(sin(beat * 71.0) + 0.6 * sin(beat * 43.0 + 1.3), sin(beat * 63.0 + 2.1) + 0.6 * sin(beat * 37.0)) * shake * 0.65
 	kick_vel += (-kick * 260.0 - kick_vel * 24.0) * minf(delta, 0.03)
 	kick += kick_vel * minf(delta, 0.03)
-	for particle in particles:
-		particle.pos += particle.vel * delta
-		particle.life -= delta
-	particles = particles.filter(func(p): return p.life > 0)
-	for label in damage_texts:
-		label.pos.y -= delta * 35
-		label.life -= delta
-	damage_texts = damage_texts.filter(func(d): return d.life > 0)
 	if elapsed >= boss_at and not boss_spawned:
 		spawn_boss()
 		secured_at = -INF
@@ -1155,109 +1032,26 @@ func _process(delta: float) -> void:
 		hp = max_hp()
 	update_hud()
 	RunSimulation.update_boss_bar_and_end(self)
-	queue_redraw()
+	_refresh_flash()
+
+
+func _refresh_flash() -> void:
+	var flash_on := white_flash > 0.0 or (hit_flash > 0.0 and mode == "playing")
+	if flash_on or _flash_drawn:
+		queue_redraw()
+		_flash_drawn = flash_on
 
 
 func run_edge_shot() -> void:
-	start_game()
-	player = Vector2(-750, -1000)
-	world_3d.update_view()
-	await get_tree().create_timer(2.0).timeout
-	capture_demo("rand-spielkamera")
-	await get_tree().create_timer(0.5).timeout
-	for task in screenshot_tasks:
-		WorkerThreadPool.wait_for_task_completion(task)
-	get_tree().quit()
+	DemoHarness.run_edge_shot(self)
 
 
 func run_arena_overview_shots() -> void:
-	start_game()
-	clear_ui()
-	camera_shot_mode = "overview"
-	world_3d.update_view()
-	await get_tree().create_timer(0.6).timeout
-	capture_demo("arena-uebersicht")
-	await get_tree().create_timer(0.4).timeout
-	camera_shot_mode = "boundary_north"
-	world_3d.update_view()
-	await get_tree().create_timer(0.4).timeout
-	capture_demo("rand-nord")
-	await get_tree().create_timer(0.4).timeout
-	camera_shot_mode = "boundary_south"
-	world_3d.update_view()
-	await get_tree().create_timer(0.4).timeout
-	capture_demo("rand-sued")
-	await get_tree().create_timer(0.4).timeout
-	for task in screenshot_tasks:
-		WorkerThreadPool.wait_for_task_completion(task)
-	get_tree().quit()
+	DemoHarness.run_arena_overview_shots(self)
 
 
 func run_menu_shots() -> void:
-	var original_skin := selected_skin
-	show_menu()
-	await get_tree().create_timer(1.2).timeout
-	capture_demo("menue")
-	await get_tree().create_timer(0.4).timeout
-
-	show_hangar()
-	select_skin("red")
-	show_hangar()
-	await get_tree().create_timer(0.8).timeout
-	capture_demo("hangar")
-	await get_tree().create_timer(0.4).timeout
-	var saved_levels := world_3d.menu_state.levels.duplicate()
-	for id in ["minigun", "laser", "rocket", "turret", "drone", "shield", "saw", "thruster", "armor", "magnet", "cooldown", "radar", "sensor"]:
-		world_3d.menu_state.levels[id] = 5
-	world_3d.hangar_robot.refresh()
-	await get_tree().create_timer(0.8).timeout
-	capture_demo("hangar-max")
-	await get_tree().create_timer(0.4).timeout
-	world_3d.menu_state.levels = saved_levels
-	world_3d.hangar_robot.refresh()
-	select_skin(original_skin)
-
-	show_settings()
-	await get_tree().create_timer(0.6).timeout
-	capture_demo("einstellungen")
-	await get_tree().create_timer(0.4).timeout
-
-	start_game()
-	for id in ["minigun", "rocket", "turret", "shield", "saw", "thruster"]:
-		for n in range(2):
-			state.upgrade(id)
-	level = 6
-	xp = 18
-	total_scrap = 42
-	kills = 38
-	elapsed = 74.0
-	for i in range(28):
-		var a := TAU * float(i) / 28.0
-		enemies.append(make_enemy(i % 3, player + Vector2.from_angle(a) * (150.0 + (i % 4) * 45.0)))
-	update_hud()
-	world_3d.update_view()
-	await get_tree().create_timer(0.6).timeout
-	capture_demo("spiel-hud")
-	await get_tree().create_timer(0.4).timeout
-
-	choose_upgrade(true)
-	await get_tree().create_timer(0.6).timeout
-	capture_demo("level-up")
-	await get_tree().create_timer(0.4).timeout
-
-	show_pause()
-	await get_tree().create_timer(0.6).timeout
-	capture_demo("pause")
-	await get_tree().create_timer(0.4).timeout
-
-	show_end(true)
-	await get_tree().create_timer(0.8).timeout
-	capture_demo("ende")
-	await get_tree().create_timer(0.6).timeout
-
-	for task in screenshot_tasks:
-		WorkerThreadPool.wait_for_task_completion(task)
-	get_tree().quit()
+	DemoHarness.run_menu_shots(self)
 
 
 func _draw() -> void:

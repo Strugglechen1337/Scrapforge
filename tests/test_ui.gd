@@ -40,6 +40,15 @@ func run() -> void:
 	assert(game.mode == "menu")
 	assert(game.panel.theme == theme_res)
 	assert(game.menu_buttons.size() == 8)
+	assert(game.menu_buttons[0].text == "SPIELEN")
+	TranslationServer.set_locale("en")
+	game.show_menu()
+	await process_frame
+	assert(game.menu_buttons[0].text == "PLAY")
+	TranslationServer.set_locale("de")
+	game.show_menu()
+	await process_frame
+	assert(game.menu_buttons[0].text == "SPIELEN")
 	for b in game.menu_buttons:
 		assert(b.custom_minimum_size.y >= 48)
 	assert(root.gui_get_focus_owner() == game.menu_buttons[0])

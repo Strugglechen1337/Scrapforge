@@ -15,6 +15,9 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 
+[internationalization]
+locale/translations=PackedStringArray("res://data/translations.de.translation", "res://data/translations.en.translation")
+
 [rendering]
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
