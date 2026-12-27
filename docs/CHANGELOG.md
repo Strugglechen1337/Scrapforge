@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.5.2
+## 0.5.2 (27.12.2026)
 
 - **Gegner:** Alle Gegner sind größer und besser zu erkennen, die kleinen um rund ein Drittel, die großen um rund ein Viertel, die Bosse um ein Siebtel. Trefferflächen und Abstände sind mitgewachsen.
 
