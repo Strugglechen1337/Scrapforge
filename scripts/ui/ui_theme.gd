@@ -71,12 +71,20 @@ static func get_theme() -> Theme:
 	return _cached_theme
 
 # Condensed industrial face from the system (nothing is shipped): Bahnschrift on Windows,
-# Roboto Condensed on Android, Godot's own font as the last resort.
+# Roboto Condensed on Android. Most Linux systems have none of them, see _shipped().
+const FACES: PackedStringArray = ["Bahnschrift", "Roboto Condensed", "sans-serif-condensed", "DIN Condensed", "Arial Narrow", "Liberation Sans Narrow"]
+# Shipped for them: Noto Sans, set as narrow as Bahnschrift, the layout has no room for more.
+const SHIPPED := "res://ui/fonts/noto_sans_variable.woff2"
+const SHIPPED_WIDTH := 66
+
 static func font(weight := 600, spacing := 0) -> Font:
 	var key := weight * 100 + spacing
 	if not _fonts.has(key):
+		if OS.get_name() == "Linux" and not has_face(OS.get_system_fonts()):
+			_fonts[key] = _shipped(weight, spacing)
+			return _fonts[key]
 		var face := SystemFont.new()
-		face.font_names = PackedStringArray(["Bahnschrift", "Roboto Condensed", "sans-serif-condensed", "DIN Condensed", "Arial Narrow"])
+		face.font_names = FACES
 		face.font_weight = weight
 		face.font_stretch = 87
 		face.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
@@ -86,6 +94,21 @@ static func font(weight := 600, spacing := 0) -> Font:
 		spaced.spacing_glyph = spacing
 		_fonts[key] = spaced
 	return _fonts[key]
+
+static func has_face(installed: PackedStringArray) -> bool:
+	for face in installed:
+		for wanted in FACES:
+			if face.nocasecmp_to(wanted) == 0:
+				return true
+	return false
+
+static func _shipped(weight: int, spacing: int) -> Font:
+	var tags := TextServerManager.get_primary_interface()
+	var narrow := FontVariation.new()
+	narrow.base_font = load(SHIPPED)
+	narrow.variation_opentype = {tags.name_to_tag("wdth"): SHIPPED_WIDTH, tags.name_to_tag("wght"): weight}
+	narrow.spacing_glyph = spacing
+	return narrow
 
 static func get_heavy_font() -> Font:
 	return font(700, 1)

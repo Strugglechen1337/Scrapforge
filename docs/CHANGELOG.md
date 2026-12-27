@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.5.3 (27.12.2026)
+
+- **Linux:** Die Oberfläche bringt jetzt eine eigene schmale Schrift mit. Bisher waren Titel und Knöpfe dort zu breit, weil die Schriften von Windows und Android fehlen.
+
 ## 0.5.2 (27.12.2026)
 
 - **Gegner:** Alle Gegner sind größer und besser zu erkennen, die kleinen um rund ein Drittel, die großen um rund ein Viertel, die Bosse um ein Siebtel. Trefferflächen und Abstände sind mitgewachsen.
