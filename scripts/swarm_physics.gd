@@ -12,10 +12,10 @@ const KNOCK_DECAY := 9.0
 ## At this push speed the enemy no longer walks towards the player.
 const STAGGER_SPEED := 160.0
 
-const BODY_RADIUS := [16.0, 28.0, 22.0, 0.0, 19.0, 0.0, 26.0, 18.0, 32.0, 0.0, 0.0, 0.0, 0.0]
+const BODY_RADIUS := [20.0, 32.0, 27.0, 0.0, 23.0, 0.0, 31.0, 22.0, 36.0, 0.0, 0.0, 0.0, 0.0]
 const ELITE_RADIUS := 1.4
 ## At least twice the largest radius.
-const CELL := 80.0
+const CELL := 104.0
 const INTERVAL := 1.0 / 30.0
 const PUSH_RATE := 9.0
 const MAX_PUSH := 170.0

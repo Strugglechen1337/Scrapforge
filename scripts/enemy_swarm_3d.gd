@@ -4,14 +4,14 @@ class_name EnemySwarm3D
 ## Bosses are node rigs and animated here.
 
 const CAPACITY := 600
-const SIZES := [0.50, 1.00, 0.78, 1.0, 0.72, 1.0, 0.98, 0.56, 1.02, 1.05, 1.0, 1.0, 1.0]
+const SIZES := [0.68, 1.22, 1.02, 1.0, 0.96, 1.0, 1.24, 0.75, 1.22, 1.20, 1.0, 1.0, 1.0]
 const BOSSES := CameraFeedback.BOSS_KINDS
 ## Every third small runner is a hopper instead of a crawler. Same rules, livelier swarm.
 const HOPPER_SHARE := 0.28
-const HOPPER_SIZE := 0.66
+const HOPPER_SIZE := 0.86
 const MODEL := ["crawler", "scorcher", "quadcannon", "", "drone", "", "beast", "crawler", "bearer", "hauler", "", "", ""]
 const ELITE_SIZE := 1.4
-const BOSS_SIZE := 1.4
+const BOSS_SIZE := 1.6
 
 const GREY := Color("77756c")
 ## model: paint, gait (0 legs, 1 biped, 2 wings, 4 jointed quadruped), steps per second, joints

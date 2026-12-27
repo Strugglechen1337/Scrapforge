@@ -29,8 +29,8 @@ const RECOIL := {
 ## Sound and flash at the barrel that the guns of pilots and tanks share with those of a mech.
 const FLASH_OF := {"vulcan": "minigun", "carbine": "minigun", "smg": "minigun", "coax": "minigun", "sniper": "railgun", "shotgun": "turret", "launcher": "rocket", "tank_twin": "autocannon", "tank_howitzer": "autocannon", "tank_plasma": "plasma"}
 ## How close a shot has to pass. Bosses are too large for a point.
-const HIT_RADIUS := 22.0
-const BOSS_HIT_RADIUS := 40.0
+const HIT_RADIUS := 26.0
+const BOSS_HIT_RADIUS := 46.0
 ## Half the width of the space in front of the mech that a shot covers before it leaves the barrel.
 const CLOSE_WIDTH := 28.0
 ## How far in front of the mech its muzzle blast is felt.
