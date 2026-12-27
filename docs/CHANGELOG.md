@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.5.1
+## 0.5.1 (27.12.2026)
 
 - **Spiel beenden:** Der Knopf steht jetzt im Hauptmenü, in der Pause und nach jeder Runde, unter Windows, Linux und Android. In der Pause fragt er einmal nach. Eine laufende Runde wird vorher abgerechnet wie beim Aufgeben: Schrott, Rekorde und Rang bleiben erhalten.
 - **Gegner:** Alle acht Maschinen und die fünf Bosse sind neu gebaut: verrosteter Stahl mit abgeblättertem Lack in Rostrot, Oliv, Stahlblau und Rostorange, keine gezeichneten Umrisse mehr, rot glühende Augen. Der Jäger trägt lange Klingen, der Schildträger eine Tür aus Panzerplatten, der Flammenwerfer Kessel auf dem Rücken, der Rammbock vier Gelenkbeine, und die Drohne fliegt mit vier Rotoren.
