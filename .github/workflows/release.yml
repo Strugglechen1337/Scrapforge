@@ -82,9 +82,9 @@ jobs:
           keytool -list -keystore "$keystore" -storepass android -alias androiddebugkey > /dev/null
       - name: Import and export
         env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/scrapforge-debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/scrapforge-debug.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: android
         run: |
           set -eu
           godot="$HOME/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64"
@@ -92,7 +92,7 @@ jobs:
           mkdir -p build/windows build/linux
           "$godot" --headless --path . --export-release 'Windows Desktop' "$PWD/build/windows/Scrapforge.exe"
           "$godot" --headless --path . --export-release 'Linux/X11' "$PWD/build/linux/Scrapforge.x86_64"
-          "$godot" --headless --path . --export-debug 'Android' "$PWD/build/Scrapforge-android.apk"
+          "$godot" --headless --path . --export-release 'Android' "$PWD/build/Scrapforge-android.apk"
           chmod +x build/linux/Scrapforge.x86_64
           (cd build/windows && zip -q ../Scrapforge-windows-x86_64.zip ./*)
           (cd build/linux && zip -q ../Scrapforge-linux-x86_64.zip ./*)

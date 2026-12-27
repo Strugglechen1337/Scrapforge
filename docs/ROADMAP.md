@@ -75,8 +75,14 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 18 | Konzeptbilder umgesetzt | umgesetzt, Abnahme offen |
 | 19 | Langzeitmotivation | umgesetzt, Abnahme offen |
 | 20 | Mechs und Basis | umgesetzt, Abnahme offen |
-| 21 | Wucht, echter Gang, Schadensmodell, neue Geschosse | umgesetzt, Abnahme offen |
-| 22 | Piloten, Panzer und versteckte Mechs, Outfits | in Arbeit |
+| 21 | Wucht, echter Gang, Schadensmodell, neue Geschosse | fertig |
+| 22 | Piloten, Panzer und versteckte Mechs, Outfits | fertig |
+| 23 | Rückmeldung vom Handheld: schwerer, klarer, lauter | fertig |
+| 24 | Feinschliff über das ganze Spiel | fertig |
+| 25 | Einsatz planen, echtes Feuer, sichtbare Schäden | fertig |
+| 26 | Neue Zwischenaufträge, Volumen-Explosionen, Piloten-Feinschliff | fertig |
+| 27 | In-Game-Updater (Windows, Linux, Android) | fertig |
+| 28 | Tageseinsatz, Waffen-Kombos, Arena-Gefahren, Tipps (`v0.5.0`) | fertig |
 
 ---
 
@@ -613,4 +619,9 @@ Abnahmekriterien gemacht.
    linker Stick mit Ruhezone.
 5. Pause mit Aufbau, Ergebnis mit Schaden je Waffe, Auswahl von Mech, Pilot und Arena vor dem Start,
    lesbare Mitwirkende, deutliche Schalter, Abdunklung bis an den Bildschirmrand.
-6. **Abnahme:** Alle Tests grün; Tempo und Lesbarkeit bestätigt der Test auf dem Gerät.
+#### Phase 25–28 – Wertigkeit, Updater & Vertiefung (`v0.4.0`–`v0.5.0`)
+Siehe [CHANGELOG.md](CHANGELOG.md) für die vollständigen Details zu:
+- **Phase 25:** Einsatz-Planung mit 3D-Vorschauen, Strömungs-Feuer/Rauch, vierstufiges Schadensmodell, Schrott-Sicherung.
+- **Phase 26:** Drei neue Zwischenaufträge (Soldaten retten, Türme & Stützpunkt einnehmen), Volumen-Explosionen, überarbeitete Piloten, Schwierigkeits-Gates im Hangar.
+- **Phase 27:** Selbstständiger In-Game-Updater mit SHA-256-Prüfung, Resume und Rollback für Windows, Linux und Android.
+- **Phase 28:** Tageseinsatz, sieben Waffen-Kombos, Arena-Gefahren (Güterzug, flüssiges Metall, Sandsturm), neu modellierter Schwarm und Erstrunden-Tipps.
