@@ -65,8 +65,7 @@ static func update_player_fire(game, delta: float) -> void:
 	elif gun_lv > 0:
 		game.play_sfx(&"minigun", game.player)
 	if gun_lv > 0:
-		var muzzle := launch(game, gun, gun_lv, dir, 0.10 if is_vulcan else 0.08, 680.0 if is_vulcan else 560.0, {}, nearest)
-		game.spark(muzzle, game.CYAN, 4)
+		launch(game, gun, gun_lv, dir, 0.10 if is_vulcan else 0.08, 680.0 if is_vulcan else 560.0, {}, nearest)
 	if has_swarm:
 		launch(game, "swarm", 1, dir, 0.125, 460.0, {"visual": "swarm"}, nearest)
 
@@ -125,11 +124,14 @@ static func aim(muzzle: Vector2, target: Vector2, dir: Vector2) -> Vector2:
 static func muzzle_blast(game, dir: Vector2, strength: float) -> void:
 	if strength <= 0.0:
 		return
+	var reach_sq := BLAST_REACH * BLAST_REACH
 	for enemy in game.enemies:
 		var offset: Vector2 = enemy.pos - game.player
-		var distance := offset.length()
-		if distance < BLAST_REACH and offset.dot(dir) > distance * 0.45:
-			SwarmPhysics.knock(enemy, offset, (45.0 + 170.0 * strength) * (1.0 - 0.6 * distance / BLAST_REACH))
+		var dist_sq := offset.length_squared()
+		if dist_sq < reach_sq:
+			var distance := sqrt(dist_sq)
+			if offset.dot(dir) > distance * 0.45:
+				SwarmPhysics.knock(enemy, offset, (45.0 + 170.0 * strength) * (1.0 - 0.6 * distance / BLAST_REACH))
 
 
 ## Height of the middle of an enemy in metres. Shots sink or rise from the barrel to it.
@@ -204,8 +206,9 @@ static func land(game, shell: Dictionary) -> void:
 		return
 	var damage: float = shell.damage * (ModuleStats.CRIT_DAMAGE if shell.crit else 1.0)
 	var shown := 0
-	for victim in game.enemies:
-		if victim.pos.distance_to(shell.pos) >= shell.radius:
+	var r_sq: float = shell.radius * shell.radius
+	for victim in game.swarm_physics.query(game.enemies, shell.pos, shell.radius):
+		if victim.pos.distance_squared_to(shell.pos) >= r_sq:
 			continue
 		DamageReport.hit(game, victim, damage, shell.get("by", "city"))
 		victim.flash = 0.15
@@ -225,6 +228,8 @@ static func land(game, shell: Dictionary) -> void:
 
 
 static func update_bullets(game, delta: float) -> void:
+	if not game.bullets.is_empty():
+		game.swarm_physics.index(game.enemies)
 	for bullet in game.bullets:
 		if bullet.has("from"):
 			_point_blank(game, bullet)
@@ -240,8 +245,10 @@ static func update_bullets(game, delta: float) -> void:
 			if bullet.life <= 0.0:
 				land(game, bullet)
 			continue
-		for enemy in game.enemies:
-			if bullet.pos.distance_to(enemy.pos) >= hit_radius(enemy):
+		var b_pos: Vector2 = bullet.pos
+		for enemy in game.swarm_physics.query(game.enemies, b_pos, BOSS_HIT_RADIUS):
+			var r := hit_radius(enemy)
+			if b_pos.distance_squared_to(enemy.pos) >= r * r:
 				continue
 			var passed: Array = bullet.get("passed", [])
 			if passed.any(func(e): return is_same(e, enemy)):
@@ -297,8 +304,9 @@ static func detonate(game, bullet: Dictionary) -> bool:
 	if radius <= 0.0:
 		return false
 	var damage: float = bullet.get("damage", 0.0)
-	for victim in game.enemies:
-		if victim.pos.distance_to(bullet.pos) < radius:
+	var r_sq := radius * radius
+	for victim in game.swarm_physics.query(game.enemies, bullet.pos, radius):
+		if victim.pos.distance_squared_to(bullet.pos) < r_sq:
 			DamageReport.hit(game, victim, damage * ModuleStats.SPLASH_SHARE, bullet.get("by", "city"))
 			victim.flash = 0.15
 	SwarmPhysics.knock_area(game.enemies, bullet.pos, radius, 240.0)
@@ -325,9 +333,10 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	var is_cannon: bool = bullet.get("visual", "") == "cannon"
 	if is_plasma:
 		var splash_r: float = bullet.get("splash_radius", 100.0)
+		var splash_sq := splash_r * splash_r
 		var is_singularity: bool = bullet.get("singularity", false)
-		for victim in game.enemies:
-			if victim.pos.distance_to(enemy.pos) < splash_r:
+		for victim in game.swarm_physics.query(game.enemies, enemy.pos, splash_r):
+			if victim.pos.distance_squared_to(enemy.pos) < splash_sq:
 				DamageReport.hit(game, victim, damage, source)
 				if is_singularity and victim.kind not in CameraFeedback.BOSS_KINDS:
 					victim.pos = victim.pos.move_toward(enemy.pos, 95.0)
@@ -343,8 +352,9 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 		SwarmPhysics.knock(enemy, bullet.vel, 430.0 if is_rocket or is_swarm or is_cannon else 230.0)
 		var blast: float = bullet.get("rocket_radius", 0.0)
 		if blast > 0.0:
-			for victim in game.enemies:
-				if not is_same(victim, enemy) and victim.pos.distance_to(enemy.pos) < blast:
+			var blast_sq := blast * blast
+			for victim in game.swarm_physics.query(game.enemies, enemy.pos, blast):
+				if not is_same(victim, enemy) and victim.pos.distance_squared_to(enemy.pos) < blast_sq:
 					DamageReport.hit(game, victim, blast_damage, source)
 			SwarmPhysics.knock_area(game.enemies, enemy.pos, blast, 360.0, enemy)
 	var reach: float = maxf(bullet.get("rocket_radius", 0.0), bullet.get("splash_radius", 0.0))
@@ -364,9 +374,7 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 		game.world_3d.effects_3d.burst(bullet.pos, "explosion")
 	if enemy.kind in CameraFeedback.BOSS_KINDS:
 		game.feedback("boss_hit")
-	game.spark(bullet.pos, game.CYAN, 5)
 	var strong := crit or is_rocket or is_plasma or is_cannon
-	game.damage_texts.append({"pos": enemy.pos, "value": int(damage), "life": 0.7})
 	game.world_3d.effects_3d.damage(enemy.pos, int(damage), strong)
 	game.world_3d.effects_3d.hit(bullet.pos, bullet.vel.normalized(), strong)
 

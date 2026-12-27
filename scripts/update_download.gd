@@ -191,9 +191,12 @@ func _piece_done(result: int, code: int, _headers: PackedStringArray, _body: Pac
 	if stage != LOADING:
 		return
 	var want := mini(piece, whole - done)
-	var block := FileAccess.get_file_as_bytes(path + ".teil") if result == HTTPRequest.RESULT_SUCCESS and code == 206 else PackedByteArray()
+	var ok_full := result == HTTPRequest.RESULT_SUCCESS and code == 200 and done == 0
+	var ok_part := result == HTTPRequest.RESULT_SUCCESS and code == 206
+	var block := FileAccess.get_file_as_bytes(path + ".teil") if (ok_part or ok_full) else PackedByteArray()
 	DirAccess.remove_absolute(path + ".teil")
-	if block.size() != want:
+	var valid_size := block.size() == want if ok_part else (ok_full and block.size() == whole)
+	if not valid_size:
 		_again("Keine Verbindung." if result != HTTPRequest.RESULT_SUCCESS else "GitHub antwortet mit Fehler %d." % code)
 		return
 	_file.seek(done)

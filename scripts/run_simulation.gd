@@ -37,8 +37,8 @@ const BODY_RANGE := 40.0
 const BOSS_STOP := {BossAttacks.REAPER: 290.0, BossAttacks.HELLBRINGER: 110.0, BossAttacks.IRON_SWARM: 210.0}
 
 
-static func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
-	var initial_attack := randf_range(2.5, 6.5) if kind == 2 else (1.0 if kind in CameraFeedback.BOSS_KINDS else 2.0)
+static func make_enemy(kind: int, position: Vector2, elite := false, rng: RandomNumberGenerator = null) -> Dictionary:
+	var initial_attack := (rng.randf_range(2.5, 6.5) if rng != null else randf_range(2.5, 6.5)) if kind == 2 else (1.0 if kind in CameraFeedback.BOSS_KINDS else 2.0)
 	var stop_d: float = BOSS_STOP[kind] if BOSS_STOP.has(kind) else 72.0 if kind == 5 else (68.0 if kind == 3 else (220.0 if kind == 2 else (24.0 if kind == 4 else (92.0 if kind == EnemyTraits.BEARER else 42.0))))
 	var max_hp: int = [24, 70, 34, 1800, 52, 2600, 84, 26, 120, 200, 2100, 2500, 2700][kind]
 	var speed: float = [120.0, 50.0, 75.0, 45.0, 155.0, 52.0, 88.0, 138.0, 58.0, 135.0, 50.0, 60.0, 40.0][kind]
@@ -164,15 +164,16 @@ static func spawn_waves(game, delta: float) -> void:
 	if game.enemies.size() >= MAX_WAVE_ENEMIES:
 		game.spawn_clock = 0.3
 		return
+	var rng: RandomNumberGenerator = game.dice
 	if game.elapsed >= game.next_elite_at:
 		game.next_elite_at += ELITE_GAP * Mutations.factor(game.progress.mutations, "elite_gap")
-		var elite_angle := randf() * TAU
-		var elite_kind := 1 if randi() % 2 == 0 else 2
-		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true)))
+		var elite_angle := rng.randf() * TAU
+		var elite_kind := 1 if rng.randi() % 2 == 0 else 2
+		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true, rng)))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
 	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * pace(game) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
 	for w in range(wave_count):
-		var roll := randi() % 100
+		var roll := rng.randi() % 100
 		var kind := 0
 		if game.progress.selected_arena == "rainyard" and game.elapsed >= 15.0 and roll >= 75:
 			kind = 4
@@ -180,14 +181,14 @@ static func spawn_waves(game, delta: float) -> void:
 			kind = 0 if roll < 72 else (1 if roll < 92 else 2)
 		elif game.elapsed >= 25.0:
 			kind = 0 if roll < 80 else 1
-		var special := EnemyTraits.roll(game.elapsed)
+		var special := EnemyTraits.roll(game.elapsed, rng)
 		if special >= 0:
 			kind = special
-		if Mutations.has(game, "mines") and game.elapsed >= 15.0 and randf() < Mutations.DEFS.mines.bombers:
+		if Mutations.has(game, "mines") and game.elapsed >= 15.0 and rng.randf() < Mutations.DEFS.mines.bombers:
 			kind = EnemyTraits.BOMBER
-		var angle: float = game.surge_side + randf_range(-SURGE_WIDTH, SURGE_WIDTH) if surging(game) else randf() * TAU
+		var angle: float = game.surge_side + rng.randf_range(-SURGE_WIDTH, SURGE_WIDTH) if surging(game) else rng.randf() * TAU
 		var spawn_dist := 280.0 if game.elapsed < 5.0 else 580.0
-		game.enemies.append(toughen(game, make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist)))
+		game.enemies.append(toughen(game, make_enemy(kind, game.player + Vector2.from_angle(angle) * spawn_dist, false, rng)))
 
 
 ## The circling blades: how many, how far out, how fast, and how wide each one cuts.
@@ -214,6 +215,11 @@ static func update_enemies(game, delta: float) -> void:
 	# A pilot is smaller than a mech, a tank larger.
 	var bulk: float = game.pilot.bulk()
 	var body_range := BODY_RANGE * bulk
+	var touch_range_sq := (TOUCH_RANGE * bulk) * (TOUCH_RANGE * bulk)
+	var saw_blades: Array[Vector2] = []
+	for i in range(saws.count):
+		saw_blades.append(game.player + Vector2.from_angle(game.elapsed * saws.speed + TAU * i / saws.count) * saws.radius)
+	var saw_reach_sq: float = saws.reach * saws.reach
 	var flying: bool = game.pilot.leap > 0.0
 	var weather: float = game.hazards.drag()
 	for enemy in game.enemies:
@@ -242,26 +248,26 @@ static func update_enemies(game, delta: float) -> void:
 					way = enemy.pos + enemy.get("heading", enemy.pos - game.player).normalized() * 400.0
 				game.city.steer(enemy, way, delta)
 		if enemy.kind in CameraFeedback.BOSS_KINDS:
-			if not BossAttacks.step(game, enemy, diff, delta) and diff.length() > stop_dist:
+			if not BossAttacks.step(game, enemy, diff, delta) and diff.length_squared() > stop_dist * stop_dist:
 				enemy.pos += diff.normalized() * enemy.speed * delta
 		elif EnemyTraits.step(game, enemy, diff, walk, delta):
 			pass
 		elif enemy.has("slot"):
-			if to_goal.length() > 12.0:
+			if to_goal.length_squared() > 144.0:
 				enemy.pos += to_goal.normalized() * enemy.speed * walk * delta
-		elif diff.length() > stop_dist:
+		elif diff.length_squared() > stop_dist * stop_dist:
 			enemy.pos += diff.normalized() * enemy.speed * walk * delta
-		var gap: float = enemy.pos.distance_to(game.player)
-		if gap < body_range and gap > 0.1 and not flying and enemy.kind not in CameraFeedback.BOSS_KINDS and enemy.get("phase", "") != "charge":
+		var gap_sq: float = enemy.pos.distance_squared_to(game.player)
+		if gap_sq < body_range * body_range and gap_sq > 0.01 and not flying and enemy.kind not in CameraFeedback.BOSS_KINDS and enemy.get("phase", "") != "charge":
+			var gap := sqrt(gap_sq)
 			enemy.pos += (enemy.pos - game.player) / gap * (body_range - gap) * minf(12.0 * delta, 1.0)
 		if enemy.kind == 2:
 			enemy.attack = enemy.get("attack", 2.0) - delta
 			if enemy.attack <= 0:
-				enemy.attack = randf_range(5.8, 8.5)
+				enemy.attack = game.dice.randf_range(5.8, 8.5)
 				shoot_enemy(game, enemy.pos, diff)
-		for i in range(saws.count):
-			var blade: Vector2 = game.player + Vector2.from_angle(game.elapsed * saws.speed + TAU * i / saws.count) * saws.radius
-			if enemy.pos.distance_to(blade) < saws.reach:
+		for blade in saw_blades:
+			if enemy.pos.distance_squared_to(blade) < saw_reach_sq:
 				DamageReport.hit(game, enemy, delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player), "saw")
 				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
@@ -271,7 +277,7 @@ static func update_enemies(game, delta: float) -> void:
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
-		if diff.length() < TOUCH_RANGE * bulk and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
+		if diff.length_squared() < touch_range_sq and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			touching += 1
 			if spikes > 0.0:
 				DamageReport.hit(game, enemy, spikes * delta, "spikes")
@@ -310,11 +316,9 @@ static func process_deaths(game) -> void:
 			if enemy.get("elite", false):
 				game.crates.append(enemy.pos)
 				game.nuke.elite_died(enemy.pos)
-				game.spark(enemy.pos, Color("c65cff"), 24)
 			WeaponLogic.drop_magnet(game, enemy.pos)
 			game.kills += 1
 			game.combo.kill(game, not enemy.get("nuked", false))
-			game.spark(enemy.pos, game.PINK, 16)
 			game.world_3d.wrecks.fell(enemy, game.player)
 			game.play_sfx(&"explosion", enemy.pos)
 			if enemy.kind in CameraFeedback.BOSS_KINDS:

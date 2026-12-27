@@ -16,6 +16,9 @@ const BODY_RADIUS := [16.0, 28.0, 22.0, 0.0, 19.0, 0.0, 26.0, 18.0, 32.0, 0.0, 0
 const ELITE_RADIUS := 1.4
 ## At least twice the largest radius.
 const CELL := 80.0
+const QUERY_CELL := 120.0
+const CELL_OFFSET := 10000
+const CELL_STRIDE := 20000
 const INTERVAL := 1.0 / 30.0
 const PUSH_RATE := 9.0
 const MAX_PUSH := 170.0
@@ -23,6 +26,43 @@ const MAX_PUSH := 170.0
 const ACTIVE_RANGE := 620.0
 
 var clock := 0.0
+var _lookup := {}
+
+
+static func _cell_key(cx: int, cy: int) -> int:
+	return (cx + CELL_OFFSET) * CELL_STRIDE + (cy + CELL_OFFSET)
+
+
+## Builds a spatial hash of all living enemies for fast bullet and splash queries.
+func index(enemies: Array[Dictionary]) -> void:
+	_lookup.clear()
+	for enemy in enemies:
+		if enemy.hp <= 0.0:
+			continue
+		var pos: Vector2 = enemy.pos
+		var key := _cell_key(int(floorf(pos.x / QUERY_CELL)), int(floorf(pos.y / QUERY_CELL)))
+		var bucket: Variant = _lookup.get(key)
+		if bucket == null:
+			_lookup[key] = [enemy]
+		else:
+			bucket.append(enemy)
+
+
+## Returns candidate enemies within `radius` of `center` using the spatial index (falls back to all if empty).
+func query(enemies: Array[Dictionary], center: Vector2, radius: float) -> Array:
+	if _lookup.is_empty():
+		return enemies
+	var min_x := int(floorf((center.x - radius) / QUERY_CELL))
+	var max_x := int(floorf((center.x + radius) / QUERY_CELL))
+	var min_y := int(floorf((center.y - radius) / QUERY_CELL))
+	var max_y := int(floorf((center.y + radius) / QUERY_CELL))
+	var result := []
+	for cx in range(min_x, max_x + 1):
+		for cy in range(min_y, max_y + 1):
+			var bucket: Variant = _lookup.get(_cell_key(cx, cy))
+			if bucket != null:
+				result.append_array(bucket)
+	return result
 
 
 static func knock(enemy: Dictionary, direction: Vector2, strength: float) -> void:
@@ -34,11 +74,12 @@ static func knock(enemy: Dictionary, direction: Vector2, strength: float) -> voi
 
 
 static func knock_area(enemies: Array[Dictionary], center: Vector2, radius: float, strength: float, skip := {}) -> void:
+	var radius_sq := radius * radius
 	for enemy in enemies:
 		var offset: Vector2 = enemy.pos - center
-		var distance := offset.length()
-		if distance < radius and not is_same(enemy, skip):
-			knock(enemy, offset, strength * (1.0 - 0.5 * distance / radius))
+		var dist_sq := offset.length_squared()
+		if dist_sq < radius_sq and not is_same(enemy, skip):
+			knock(enemy, offset, strength * (1.0 - 0.5 * sqrt(dist_sq) / radius))
 
 
 ## Ploughs through the swarm: enemies near `center` are thrown sideways out of the path.
@@ -93,11 +134,12 @@ func separate(enemies: Array[Dictionary], center: Vector2, delta: float) -> void
 		points.append(pos)
 		radii.append(radius)
 		pushes.append(Vector2.ZERO)
-		var cell := Vector2i((pos / CELL).floor())
+		var cell_x := int(floorf(pos.x / CELL))
+		var cell_y := int(floorf(pos.y / CELL))
 		# Only earlier enemies are in the grid, so every pair is checked once.
-		for cx in range(cell.x - 1, cell.x + 2):
-			for cy in range(cell.y - 1, cell.y + 2):
-				var others: Variant = grid.get(Vector2i(cx, cy))
+		for cx in range(cell_x - 1, cell_x + 2):
+			for cy in range(cell_y - 1, cell_y + 2):
+				var others: Variant = grid.get(_cell_key(cx, cy))
 				if others == null:
 					continue
 				for other: int in others:
@@ -113,9 +155,10 @@ func separate(enemies: Array[Dictionary], center: Vector2, delta: float) -> void
 					var share := radii[other] / reach
 					pushes[index] += away * speed * share * 2.0
 					pushes[other] -= away * speed * (1.0 - share) * 2.0
-		if grid.has(cell):
-			grid[cell].append(index)
+		var cell_key := _cell_key(cell_x, cell_y)
+		if grid.has(cell_key):
+			grid[cell_key].append(index)
 		else:
-			grid[cell] = [index]
+			grid[cell_key] = [index]
 	for i in range(active.size()):
 		active[i]["push"] = pushes[i].limit_length(MAX_PUSH)

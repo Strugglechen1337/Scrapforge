@@ -82,6 +82,7 @@ func update(game, delta: float) -> void:
 func start(game) -> void:
 	phase = "warn"
 	time = 0.0
+	var rng: RandomNumberGenerator = game.dice
 	match kind():
 		"train":
 			# The track that is closer to the mech, so it matters.
@@ -89,7 +90,7 @@ func start(game) -> void:
 			for other: float in SiteLayouts.TRACKS:
 				if absf(other * 50.0 - game.player.y) < absf(track - game.player.y):
 					track = other * 50.0
-			way = 1.0 if randf() < 0.5 else -1.0
+			way = 1.0 if rng.randf() < 0.5 else -1.0
 			head = -way * TRAIN_FROM
 			train_hit = false
 			RunBanner.say(game, "GÜTERZUG", "Runter von den Gleisen", RunBanner.RED, true)
@@ -98,12 +99,12 @@ func start(game) -> void:
 			pools.clear()
 			for i in POURS:
 				# One where the mech stands, the others around it.
-				var spot: Vector2 = game.player + game.move_vel * 0.5 if i == 0 else game.player + Vector2.from_angle(TAU * i / (POURS - 1.0) + randf_range(-0.4, 0.4)) * randf_range(220.0, 430.0)
+				var spot: Vector2 = game.player + game.move_vel * 0.5 if i == 0 else game.player + Vector2.from_angle(TAU * i / (POURS - 1.0) + rng.randf_range(-0.4, 0.4)) * rng.randf_range(220.0, 430.0)
 				pools.append({"pos": spot.clamp(Vector2(-1700, -1100), Vector2(1700, 1100)), "age": -i * 0.16})
 			RunBanner.say(game, "GUSSPFANNE KIPPT", "Flüssiges Metall fällt herab", RunBanner.RED, true)
 			game.play_sfx(&"alarm", Vector2.INF, 0.8)
 		"storm":
-			wind = Vector2.from_angle(randf_range(-0.35, 0.35)) * (1.0 if randf() < 0.5 else -1.0)
+			wind = Vector2.from_angle(rng.randf_range(-0.35, 0.35)) * (1.0 if rng.randf() < 0.5 else -1.0)
 			RunBanner.say(game, "SANDSTURM", "Der Wind schiebt alles vor sich her", Color("ffc873"), true)
 			game.play_sfx(&"alarm", Vector2.INF, 0.7)
 
@@ -111,7 +112,7 @@ func start(game) -> void:
 func _finish(game) -> void:
 	phase = ""
 	pools.clear()
-	wait = randf_range(EVERY.x, EVERY.y)
+	wait = game.dice.randf_range(EVERY.x, EVERY.y)
 
 
 ## Where the last wagon ends.
@@ -204,6 +205,8 @@ func _step_storm(game, delta: float) -> void:
 			enemy.pos += push * (1.6 if enemy.kind == 4 else 1.0)
 	if not game.pilot.falling() and game.pilot.leap <= 0.0:
 		game.player = (game.player + push * (1.25 if game.pilot.on_foot() else 0.8)).clamp(Vector2(-1800, -1200), Vector2(1800, 1200))
+		if game.pilot.on_foot() and not game.ride.riding():
+			game.player = game.city.outside(game.player, 17.0)
 
 
 ## Share of its speed that the swarm keeps.

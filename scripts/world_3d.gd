@@ -19,7 +19,6 @@ const MECH_SIZE := 1.3
 ## Sun, ambient light, sky and rim light per arena.
 var camera_center := Vector3.ZERO
 var entities: Node3D
-var enemy_nodes: Array[Node3D] = []
 var projectile_nodes: Array[Node3D] = []
 var crystal_nodes: Array[Node3D] = []
 var applied_arena_id := ""
@@ -46,7 +45,6 @@ var hangar_angle := -0.45
 var base_set: Node3D
 var base_key := ""
 var applied_skin_id := ""
-var metal := StandardMaterial3D.new()
 var red := StandardMaterial3D.new()
 var ruby := StandardMaterial3D.new()
 var ruby_halo := StandardMaterial3D.new()
@@ -85,12 +83,6 @@ var outline: MeshInstance3D
 
 func _ready() -> void:
 	small_things = ComicLook.shader_material("comic", {"glow": 0.8, "glow_tint": Color(0.35, 0.72, 1.0), "rust": 0.05, "detail": 3.0})
-	metal.albedo_color = Color("30343d")
-	metal.metallic = 0.6
-	metal.roughness = 0.7
-	metal.albedo_texture = load("res://assets/third_party/ambientcg/MetalPlates001/MetalPlates001_1K-JPG_Color.jpg")
-	metal.normal_enabled = true
-	metal.normal_texture = load("res://assets/third_party/ambientcg/MetalPlates001/MetalPlates001_1K-JPG_NormalGL.jpg")
 	red = emissive(Color("ff3428"))
 	ruby.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ruby.albedo_color = Color(0.98, 0.02, 0.015)
@@ -425,12 +417,6 @@ func emissive(color: Color) -> StandardMaterial3D:
 	material.emission_energy_multiplier = 2.5
 	return material
 
-func shade_prop(node: Node) -> void:
-	if node is MeshInstance3D:
-		node.material_override = metal
-	for child in node.get_children():
-		shade_prop(child)
-
 func box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> void:
 	var instance := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -440,19 +426,6 @@ func box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> voi
 	instance.material_override = material
 	parent.add_child(instance)
 
-func create_enemy() -> Node3D:
-	var enemy := Node3D.new()
-	entities.add_child(enemy)
-	box(enemy, Vector3(0.7, 0.3, 0.55), Vector3(0, 0.35, 0), metal)
-	box(enemy, Vector3(0.38, 0.08, 0.08), Vector3(0, 0.38, -0.3), red)
-	for side in [-1, 1]:
-		for i in range(3):
-			var leg := Node3D.new()
-			leg.position = Vector3(side * 0.45, 0.25, (i - 1) * 0.25)
-			leg.rotation_degrees.z = side * 25
-			enemy.add_child(leg)
-			box(leg, Vector3(0.5, 0.07, 0.07), Vector3(side * 0.15, 0, 0), metal)
-	return enemy
 
 # Flat ring that fades out on both edges.
 func soft_ring_mesh(inner: float, outer: float) -> ArrayMesh:
@@ -472,67 +445,63 @@ func soft_ring_mesh(inner: float, outer: float) -> ArrayMesh:
 # Four triangles form a bright center and a tapered, transparent rear.
 func sync_nodes(nodes: Array[Node3D], count: int, kind: String) -> void:
 	while nodes.size() < count:
-		var node: Node3D
-		if kind == "enemy":
-			node = create_enemy()
+		var node := Node3D.new()
+		entities.add_child(node)
+		if kind == "crystal":
+			var gem := MeshInstance3D.new()
+			gem.name = "Crystal"
+			gem.mesh = ComicLook.mesh("crystal")
+			gem.material_override = small_things
+			gem.rotation.y = float(nodes.size()) * 2.4
+			gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(gem)
+		elif kind == "enemy_bullet":
+			var orb := MeshInstance3D.new()
+			orb.mesh = enemy_orb_mesh
+			orb.material_override = ruby
+			orb.position.y = 0.32
+			orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(orb)
+			var halo := MeshInstance3D.new()
+			halo.mesh = enemy_halo_mesh
+			halo.material_override = ruby_halo
+			halo.position.y = 0.32
+			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(halo)
 		else:
-			node = Node3D.new()
-			entities.add_child(node)
-			if kind == "crystal":
-				var gem := MeshInstance3D.new()
-				gem.name = "Crystal"
-				gem.mesh = ComicLook.mesh("crystal")
-				gem.material_override = small_things
-				gem.rotation.y = float(nodes.size()) * 2.4
-				gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(gem)
-			elif kind == "enemy_bullet":
-				var orb := MeshInstance3D.new()
-				orb.mesh = enemy_orb_mesh
-				orb.material_override = ruby
-				orb.position.y = 0.32
-				orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(orb)
-				var halo := MeshInstance3D.new()
-				halo.mesh = enemy_halo_mesh
-				halo.material_override = ruby_halo
-				halo.position.y = 0.32
-				halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(halo)
-			else:
-				var core := MeshInstance3D.new()
-				core.name = "Core"
-				core.mesh = bullet_core_mesh
-				core.material_override = tracer
-				core.position = Vector3(0, 0.3, 0)
-				core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(core)
-				var tail := MeshInstance3D.new()
-				tail.name = "Tail"
-				tail.mesh = bullet_tail_mesh
-				tail.material_override = tracer
-				tail.position = Vector3(0, 0.3, 0.55)
-				tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(tail)
-				var r_body := MeshInstance3D.new()
-				r_body.name = "RocketBody"
-				r_body.mesh = missile_mesh
-				r_body.material_override = small_things
-				r_body.position = Vector3(0, 0.3, 0)
-				r_body.scale = Vector3.ONE * 1.35
-				r_body.rotation.y = PI
-				r_body.visible = false
-				r_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(r_body)
-				add_smoke(node)
-				var plasma_orb := MeshInstance3D.new()
-				plasma_orb.name = "PlasmaOrb"
-				plasma_orb.mesh = plasma_orb_mesh
-				plasma_orb.material_override = plasma_glow
-				plasma_orb.position.y = 0.3
-				plasma_orb.visible = false
-				plasma_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(plasma_orb)
+			var core := MeshInstance3D.new()
+			core.name = "Core"
+			core.mesh = bullet_core_mesh
+			core.material_override = tracer
+			core.position = Vector3(0, 0.3, 0)
+			core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(core)
+			var tail := MeshInstance3D.new()
+			tail.name = "Tail"
+			tail.mesh = bullet_tail_mesh
+			tail.material_override = tracer
+			tail.position = Vector3(0, 0.3, 0.55)
+			tail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(tail)
+			var r_body := MeshInstance3D.new()
+			r_body.name = "RocketBody"
+			r_body.mesh = missile_mesh
+			r_body.material_override = small_things
+			r_body.position = Vector3(0, 0.3, 0)
+			r_body.scale = Vector3.ONE * 1.35
+			r_body.rotation.y = PI
+			r_body.visible = false
+			r_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(r_body)
+			add_smoke(node)
+			var plasma_orb := MeshInstance3D.new()
+			plasma_orb.name = "PlasmaOrb"
+			plasma_orb.mesh = plasma_orb_mesh
+			plasma_orb.material_override = plasma_glow
+			plasma_orb.position.y = 0.3
+			plasma_orb.visible = false
+			plasma_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(plasma_orb)
 		nodes.append(node)
 	for i in range(nodes.size()):
 		nodes[i].visible = i < count

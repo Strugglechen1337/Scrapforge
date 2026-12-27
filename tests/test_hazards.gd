@@ -94,4 +94,17 @@ func run() -> void:
 	for i in 200:
 		hazards.update(game, 0.016)
 	check(hazards.haze == 0.0 and is_equal_approx(hazards.drag(), 1.0), "Sand legt sich wieder")
+
+	# On-foot pilot pushed by sandstorm must never end up inside a standing house.
+	hazards = begin("ruins")
+	var house: Dictionary = game.city.houses.filter(func(h): return h.standing)[0]
+	game.pilot.phase = PilotRun.FOOT
+	game.player = house.pos - Vector2(house.half.x + 19.0, 0.0)
+	hazards.phase = "on"
+	hazards.time = 0.0
+	hazards.haze = 1.0
+	hazards.wind = Vector2.RIGHT
+	for i in 120:
+		hazards.update(game, 0.016)
+	check(CityBlocks.gap_to(house, game.player) >= 16.5, "Sandsturm drückt Pilot zu Fuß nicht in Häuser")
 	quit(1 if failed else 0)

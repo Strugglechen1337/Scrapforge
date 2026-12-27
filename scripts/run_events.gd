@@ -70,7 +70,12 @@ func update(game, delta: float) -> void:
 		if game.elapsed >= next_at and game.elapsed <= game.boss_at - BOSS_REST:
 			if bag.is_empty():
 				bag = TYPES.duplicate()
-				bag.shuffle()
+				var rng: RandomNumberGenerator = game.dice
+				for i in range(bag.size() - 1, 0, -1):
+					var j := rng.randi_range(0, i)
+					var tmp: Variant = bag[i]
+					bag[i] = bag[j]
+					bag[j] = tmp
 			start(game, bag.pop_back())
 		return
 	time_left -= delta
@@ -112,17 +117,17 @@ func start(game, which: String) -> void:
 	game.play_sfx(&"alarm")
 	match which:
 		"hauler":
-			var hauler := RunSimulation.make_enemy(EnemyTraits.HAULER, _spot(game, 330.0))
+			var hauler := RunSimulation.make_enemy(EnemyTraits.HAULER, _spot(game, 330.0), false, game.dice)
 			hauler.max_hp = roundi(80.0 + game.elapsed * 1.6)
 			hauler.hp = hauler.max_hp
-			hauler["side"] = 1.0 if randf() < 0.5 else -1.0
+			hauler["side"] = 1.0 if game.dice.randf() < 0.5 else -1.0
 			game.enemies.append(hauler)
 			target = hauler.pos
 		"ring":
 			ring_size = 14 + int(game.elapsed / 12.0)
 			for i in range(ring_size):
 				var spot: Vector2 = game.player + Vector2.from_angle(TAU * i / ring_size) * 400.0
-				var enemy := RunSimulation.make_enemy(EnemyTraits.BOMBER if i % 9 == 4 else 0, spot)
+				var enemy := RunSimulation.make_enemy(EnemyTraits.BOMBER if i % 9 == 4 else 0, spot, false, game.dice)
 				enemy.speed = 78.0
 				enemy["ring"] = true
 				RunSimulation.toughen(game, enemy)
@@ -222,7 +227,7 @@ func _clearing(game, spot: Vector2, room: float) -> Vector2:
 
 
 func _spot(game, distance: float, room := 0.0) -> Vector2:
-	var angle := randf() * TAU
+	var angle: float = game.dice.randf() * TAU
 	var second := Vector2.INF
 	for i in range(36):
 		var spot: Vector2 = game.player + Vector2.from_angle(angle + TAU * i / 12.0) * (distance + 60.0 * int(i / 12.0))

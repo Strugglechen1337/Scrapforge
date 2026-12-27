@@ -40,6 +40,10 @@ func _answer(client: StreamPeerTCP, text: String) -> void:
 	if wrong == "error":
 		client.put_data("HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n".to_utf8_buffer())
 		return
+	if wrong == "full200":
+		client.put_data(("HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % content.size()).to_utf8_buffer())
+		client.put_data(content)
+		return
 	var part := content.slice(int(ranges[0]), int(ranges[1]) + 1)
 	client.put_data(("HTTP/1.1 206 Partial Content\r\nContent-Length: %d\r\nContent-Range: bytes %s-%s/%d\r\n\r\n" % [part.size(), ranges[0], ranges[1], content.size()]).to_utf8_buffer())
 	if wrong == "drop":
@@ -100,6 +104,10 @@ func run() -> void:
 	# A server that stumbles costs time, not the update.
 	trouble = ["error", "drop"]
 	path = await fetch(download, "v9.2.0", asset)
+	assert(path.ends_with(".zip") and FileAccess.get_file_as_bytes(path) == content, path)
+	# A proxy or server returning 200 OK with the full file at offset 0 still works.
+	trouble = ["full200"]
+	path = await fetch(download, "v9.2.1", asset)
 	assert(path.ends_with(".zip") and FileAccess.get_file_as_bytes(path) == content, path)
 	# A file that does not match is never handed on and not kept either.
 	var wrong := asset.duplicate()

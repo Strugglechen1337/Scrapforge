@@ -71,8 +71,8 @@ static func pick_target(game) -> Dictionary:
 
 
 ## Which special kind a wave enemy becomes, or -1.
-static func roll(elapsed: float) -> int:
-	var dice := randf()
+static func roll(elapsed: float, rng: RandomNumberGenerator = null) -> int:
+	var dice := rng.randf() if rng != null else randf()
 	if elapsed >= 40.0 and dice < 0.07:
 		return BOMBER
 	if elapsed >= 75.0 and dice >= 0.07 and dice < 0.12:

@@ -170,6 +170,7 @@ static func progress_text(done: int, whole: int, speed: float, seconds: int, sta
 ## The notes of a release are Markdown for the web page. Here only their first sentences are of use.
 static func plain_notes(source: String, most := 420) -> String:
 	var kept: PackedStringArray = []
+	var link_re := RegEx.create_from_string("\\[([^\\]]+)\\]\\([^)]*\\)")
 	for raw in source.replace("\r", "").split("\n"):
 		var text := raw.strip_edges()
 		var skip := text.is_empty() or text.begins_with("#") or text.begins_with("!") or text.begins_with("|") or text.begins_with(">") or text.begins_with("<")
@@ -177,7 +178,7 @@ static func plain_notes(source: String, most := 420) -> String:
 			if not kept.is_empty() and not text.is_empty(): break
 			continue
 		if text.begins_with("- ") or text.begins_with("* "): text = "•  " + text.substr(2)
-		kept.append(RegEx.create_from_string("\\[([^\\]]+)\\]\\([^)]*\\)").sub(text.replace("**", "").replace("`", ""), "$1", true))
+		kept.append(link_re.sub(text.replace("**", "").replace("`", ""), "$1", true))
 	var notes := "\n".join(kept)
 	if notes.length() > most: notes = notes.substr(0, notes.rfind(" ", most)) + " ..."
 	return notes

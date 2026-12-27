@@ -63,6 +63,30 @@ func run() -> void:
 	game.level = 4
 	check(DailyRun.card_dice(game).randi() != early, "jede Stufe würfelt neu")
 
+	# Two runs of the same daily seed spawn identical waves and hazard wind/tracks.
+	game.daily = DailyRun.mission("2026-12-31")
+	game.progress.borrow(game.daily)
+	game.start_game()
+	game.enemies.clear()
+	game.spawn_clock = 0.0
+	game.elapsed = 120.0
+	RunSimulation.spawn_waves(game, 0.1)
+	var first_spawn: Array = [game.enemies[0].kind, game.enemies[0].pos]
+	game.hazards.start(game)
+	var first_hazard: Array = [game.hazards.way, game.hazards.wind, game.hazards.pools.size()]
+	game.start_game()
+	game.enemies.clear()
+	game.spawn_clock = 0.0
+	game.elapsed = 120.0
+	RunSimulation.spawn_waves(game, 0.1)
+	var second_spawn: Array = [game.enemies[0].kind, game.enemies[0].pos]
+	game.hazards.start(game)
+	var second_hazard: Array = [game.hazards.way, game.hazards.wind, game.hazards.pools.size()]
+	check(first_spawn == second_spawn and first_hazard == second_hazard, "Wellen und Gefahren folgen im Tageseinsatz demselben Seed")
+	DailyRun.leave(game)
+	DailyRun.launch(game)
+	mission = game.daily
+
 	# Whoever closes the game in the middle keeps their own hangar.
 	progress.save()
 	var saved := ProgressState.new()

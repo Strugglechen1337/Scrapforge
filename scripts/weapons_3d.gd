@@ -15,7 +15,6 @@ func damage(game: Node, amount: float) -> void:
 	if level > 0 and shield_cooldown <= 0:
 		shield_cooldown = ModuleStats.shield_recharge(level)
 		shield_time = ModuleStats.shield_time(level)
-		game.spark(game.player, game.CYAN, 14)
 		return
 	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body()))) * (1.0 - game.progress.level("plates") * 0.02)
 	AudioManager.play(&"player_hit", game.player)
