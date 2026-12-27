@@ -192,7 +192,21 @@ static func show_credits(game) -> void:
 	game.queue_redraw()
 
 
+## What stays selected when the hangar is rebuilt after a purchase or a choice.
+## Paints are left out: the chosen paint is where the selection starts anyway.
+const HANGAR_KEYS: Array[StringName] = [&"progress_buy_id", &"pilot_buy_id", &"progress_reset", &"extend_base", &"hangar_tab", &"chassis_id", &"arena_id", &"pilot_id", &"outfit_id"]
+
+
+static func _hangar_key(control: Control) -> Array:
+	if control != null:
+		for key in HANGAR_KEYS:
+			if control.has_meta(key):
+				return [key, control.get_meta(key)]
+	return []
+
+
 static func show_hangar(game) -> void:
+	var kept: Array = _hangar_key(game.get_viewport().gui_get_focus_owner()) if game.mode == "hangar" else []
 	game.mode = "hangar"
 	game.clear_ui()
 	game.hangar_buttons.clear()
@@ -350,7 +364,10 @@ static func show_hangar(game) -> void:
 		_base_plate(game, focus_controls)
 	wire_vertical_focus(focus_controls)
 
-	if for_pilot:
+	var same := focus_controls.filter(func(c: Control) -> bool: return not kept.is_empty() and _hangar_key(c) == kept)
+	if not same.is_empty():
+		same[0].grab_focus()
+	elif for_pilot:
 		focus_controls[1].grab_focus()
 	else:
 		game.hangar_buttons[maxi(0, game.SKIN_IDS.find(game.selected_skin))].grab_focus()

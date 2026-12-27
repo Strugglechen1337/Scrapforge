@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.4.2 (27.12.2026)
+
+- **Hangar:** Nach einem Upgrade bleibt die Auswahl auf diesem Upgrade, statt nach links zur Lackierung zu springen. So lassen sich mehrere Stufen direkt nacheinander kaufen. Dasselbe gilt für Labor, Pilotentraining, Chassis, Arena, Outfits und den Ausbau der Basis.
+
 ## 0.4.1 (26.12.2026)
 
 - **Updates im Spiel:** Neue Versionen lädt das Spiel jetzt selbst von GitHub, unter Windows, Linux und Android. Ein abgebrochener Download geht dort weiter, wo er aufgehört hat. Installiert wird nur, was zur Prüfsumme von GitHub passt, und wenn beim Austauschen etwas schiefgeht, bleibt die bisherige Version stehen.

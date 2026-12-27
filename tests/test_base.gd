@@ -24,6 +24,7 @@ func run() -> void:
 	_strengths(progress)
 	_saving(progress)
 	await _pictures(game)
+	await _selection(game)
 	print("test_base: ", "OK" if failed == 0 else "%d FEHLER" % failed)
 	quit(1 if failed > 0 else 0)
 
@@ -62,6 +63,58 @@ func _saving(progress: ProgressState) -> void:
 	loaded.load_from("user://test_base.cfg")
 	check(loaded.base_stage == 3, "Die Ausbaustufe bleibt gespeichert")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_base.cfg"))
+
+
+## Buying rebuilds the hangar. The selection has to stay where it was.
+func _selection(game: Node) -> void:
+	var fresh := ProgressState.new()
+	fresh.scrap = 999999
+	game.progress = fresh
+	game.show_menu()
+	for tab: Array in [["mech", "progress_buy_id", ProgressState.UPGRADE_IDS], ["lab", "progress_buy_id", ProgressState.LAB_IDS], ["pilot", "pilot_buy_id", ProgressState.PILOT_UPGRADE_IDS]]:
+		game.hangar_tab = tab[0]
+		game.show_hangar()
+		await process_frame
+		for id: String in tab[2]:
+			_button(game, tab[1], id).grab_focus()
+			# Up to the last level that can be bought, where the button turns grey.
+			for i in 12:
+				var buy := root.gui_get_focus_owner() as Button
+				if buy == null or buy.disabled:
+					break
+				await _press()
+				check(_selected(tab[1], id), "%s: nach Kauf %d bleibt %s ausgewählt" % [tab[0], i + 1, id])
+			check((fresh.pilot_level(id) if tab[0] == "pilot" else fresh.level(id)) == fresh.step_limit(id), "%s lässt sich hintereinander bis zur Grenze kaufen" % id)
+	var other := _button(game, "pilot_id", "nova")
+	other.grab_focus()
+	await _press()
+	check(fresh.selected_pilot == "nova" and _selected("pilot_id", "nova"), "Der gewählte Pilot bleibt ausgewählt")
+	var lab := _button(game, "hangar_tab", "lab")
+	lab.grab_focus()
+	await _press()
+	check(game.hangar_tab == "lab" and _selected("hangar_tab", "lab"), "Der Reiter bleibt ausgewählt")
+	game.show_menu()
+	game.show_hangar()
+	await process_frame
+	check(_selected("skin_id", game.selected_skin), "Frisch geöffnet beginnt der Hangar bei der Lackierung")
+
+
+func _press() -> void:
+	for down in [true, false]:
+		var key := InputEventAction.new()
+		key.action = &"ui_accept"
+		key.pressed = down
+		root.push_input(key)
+	await process_frame
+
+
+func _button(game: Node, key: String, id: String) -> Button:
+	return game.panel.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.has_meta(key) and b.get_meta(key) == id)[0]
+
+
+func _selected(key: String, id: String) -> bool:
+	var owner := root.gui_get_focus_owner()
+	return owner != null and owner.has_meta(key) and owner.get_meta(key) == id
 
 
 func _pictures(game: Node) -> void:
