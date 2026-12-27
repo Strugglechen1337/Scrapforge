@@ -47,6 +47,10 @@ void vertex() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	heat = what.y * exp(-age * 2.6);
 	paint = mix(vec3(0.030, 0.029, 0.030), vec3(0.20, 0.155, 0.11), what.z) * (0.7 + 0.6 * fract(what.x * 23.0));
+	if (what.z > 1.5) {
+		// Ice.
+		paint = mix(vec3(0.16, 0.42, 0.62), vec3(0.62, 0.86, 0.95), fract(what.x * 23.0));
+	}
 }
 
 void fragment() {

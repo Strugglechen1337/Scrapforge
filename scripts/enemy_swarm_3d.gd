@@ -28,6 +28,9 @@ const LOOKS := {
 	"drone": [Color("a9acad"), 2, 1.0, [Vector3(0.16, 0.74, 0.05), Vector3(0.16, 0.70, -0.1), Vector3.ZERO]],
 }
 
+## These have a sculpted skin, see tools/blender/sculpt/build_swarm.py.
+const SCULPTED := ["crawler", "hopper", "bearer", "scorcher", "quadcannon", "hauler", "beast", "drone"]
+
 ## model, paint, accent, rust, glow
 const BOSS_LOOKS := {
 	BossAttacks.APOCALYPSE: ["apocalypse", Color("8f4327"), Color("8c2c1b"), 0.30, 2.6],
@@ -84,6 +87,21 @@ static func model_of(kind: int, gait: float) -> String:
 	return "hopper" if kind == 0 and fmod(gait * 7.13, 1.0) < HOPPER_SHARE else MODEL[kind]
 
 
+static func sculpted_mesh(model: String) -> Mesh:
+	var root := ComicLook.sculpt_scene("foe_" + model)
+	var mesh := (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	root.free()
+	return mesh
+
+
+static func sculpted_look(model: String, shader: String, params := {}) -> ShaderMaterial:
+	var mat := ComicLook.shader_material(shader, params)
+	mat.set_shader_parameter("paint", LOOKS[model][0])
+	mat.set_shader_parameter("mixed_paint", model in ["crawler", "hopper"])
+	ComicLook.sculpt_mech(mat, "foe_" + model)
+	return mat
+
+
 func _ready() -> void:
 	if not OS.has_feature("mobile"):
 		for _i in range(4):
@@ -101,6 +119,9 @@ func _ready() -> void:
 			joints.append(joint)
 			joints.append(joint * Vector3(-1, 1, 1))
 		joints.resize(10)
+		if model in SCULPTED and not ComicLook.lite():
+			batches[model] = batch(sculpted_mesh(model), sculpted_look(model, "sculpt_swarm", {"gait_mode": look[1], "pivots": joints}), CAPACITY)
+			continue
 		batches[model] = batch(ComicLook.mesh(model), ComicLook.shader_material("comic_swarm", {
 			"paint": look[0], "gait_mode": look[1], "pivots": joints, "mixed_paint": model in ["crawler", "hopper"],
 		}), CAPACITY)

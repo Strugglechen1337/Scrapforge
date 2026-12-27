@@ -4,7 +4,7 @@ extends Node3D
 ## Red means danger, cyan means reward. Also carries the crate of the current event.
 
 const HAULER_SIZE := 1.05
-const MAX_MARKS := 16
+const MAX_MARKS := 24
 const DANGER := Color("ff2a2a")
 const AIM := Color("1f8f9c")
 const REPAIR := Color("2f9e4a")
@@ -122,6 +122,7 @@ func update(game) -> void:
 	for enemy in game.enemies:
 		if enemy.kind in CameraFeedback.BOSS_KINDS:
 			_mark_boss(enemy)
+	_mark_hazards(game.hazards)
 	for enemy in game.enemies:
 		match enemy.kind:
 			EnemyTraits.RAMMER:
@@ -142,6 +143,19 @@ func update(game) -> void:
 		lane(game.player + game.aim_dir * 62.0, game.aim_dir, 230.0, 30.0, 0.0, AIM)
 	for i in range(used, marks.size()):
 		marks[i].visible = false
+
+
+func _mark_hazards(hazards: ArenaHazards) -> void:
+	if not hazards.warned():
+		return
+	match hazards.kind():
+		"train":
+			if not hazards.running() or absf(hazards.head) < 1800.0:
+				lane(Vector2(-hazards.way * 1800.0, hazards.track), Vector2(hazards.way, 0.0), 3600.0, ArenaHazards.TRAIN_HALF * 2.0, clampf(hazards.time / ArenaHazards.TRAIN_WARN, 0.0, 1.0))
+		"metal":
+			for pool in hazards.pools:
+				if pool.age > 0.0 and pool.age < ArenaHazards.POUR_WARN:
+					circle(pool.pos, ArenaHazards.POUR_RADIUS, pool.age / ArenaHazards.POUR_WARN, DANGER)
 
 
 func _mark_allies(game) -> void:

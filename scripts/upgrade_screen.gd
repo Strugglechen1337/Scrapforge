@@ -19,7 +19,7 @@ static func choose(game, force_show := false) -> void:
 		return
 	var candidates: Array = game.pilot.pool(game).filter(func(id): return game.state.can_upgrade(id))
 	if not force_show:
-		candidates = _draw_order(game.state, candidates)
+		candidates = _draw_order(game.state, candidates, DailyRun.card_dice(game))
 	for evo_id in game.state.available_evolutions():
 		candidates.push_front(evo_id)
 	if candidates.is_empty():
@@ -60,10 +60,10 @@ static func choose(game, force_show := false) -> void:
 
 ## Random order in which parts of a build already started come up more often. With twenty-six
 ## modules and three cards a build would otherwise rarely come together before the boss.
-static func _draw_order(state: UpgradeState, candidates: Array) -> Array:
+static func _draw_order(state: UpgradeState, candidates: Array, dice: RandomNumberGenerator) -> Array:
 	var keys := {}
 	for id: String in candidates:
-		keys[id] = pow(randf(), 1.0 / draw_weight(state, id))
+		keys[id] = pow(dice.randf(), 1.0 / draw_weight(state, id))
 	var order := candidates.duplicate()
 	order.sort_custom(func(a, b): return keys[a] > keys[b])
 	return order
@@ -76,7 +76,8 @@ static func draw_weight(state: UpgradeState, id: String) -> float:
 		var recipe: Dictionary = UpgradeState.EVOLUTIONS[evo_id]
 		if recipe["support"] == id and state.level(recipe["weapon"]) > 0:
 			return 2.6
-	return 1.0
+	# The other half of a combo.
+	return 1.7 if not WeaponCombos.opened_by(state, id).is_empty() else 1.0
 
 
 ## Draws one card and the title behind the start cover. Letters are painted when they are first needed,
@@ -287,6 +288,7 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	_add_stats(game, info, id, level, definition.description)
 	if not is_evo:
 		_add_evolution(game, card, id)
+		_add_combo(game, card, id)
 	for node in card.find_children("*", "Control", true, false):
 		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -353,6 +355,25 @@ static func _add_evolution(game, card: Button, id: String) -> void:
 	card.add_child(row)
 	row.add_child(game.heading(game.definitions[evo_id].title.to_upper(), 15, ScrapUI.VIOLET.lightened(0.3)))
 	row.add_child(game.heading("+ %s %d/%d" % [game.definitions[partner].title.to_upper(), owned, needed], 15, Color.WHITE if owned > 0 else Color("a9b4bb")))
+
+
+## Across the picture: this part completes a combo with a weapon that is already mounted.
+static func _add_combo(game, card: Button, id: String) -> void:
+	var combo := WeaponCombos.opened_by(game.state, id)
+	if combo.is_empty():
+		return
+	card.set_meta("combo", combo)
+	var w := card.custom_minimum_size.x
+	var tint := ScrapUI.VIOLET
+	var plate := HudParts.Plates.new()
+	plate.position = Vector2(18, 210)
+	plate.size = Vector2(w - 36, 50)
+	card.add_child(plate)
+	plate.add(HudParts.points([10, 0, w - 46, 0, w - 36, 25, w - 46, 50, 10, 50, 0, 25]), 2.5, Color(tint, 0.8), {"steel": tint.darkened(0.2), "top": Color(0.23, 0.10, 0.32), "low": Color(0.12, 0.05, 0.18), "glow": Color(tint, 0.35)})
+	var partner := WeaponCombos.partner_of(game.state, combo, id)
+	GameHUD._on(plate, "KOMBO MIT %s" % game.definitions[partner].title.to_upper(), Vector2(0, 3), 16, Color("f0d5ff"), w - 36, HORIZONTAL_ALIGNMENT_CENTER)
+	var line := GameHUD._on(plate, WeaponCombos.DEFS[combo].text, Vector2(0, 25), 14, Color.WHITE, w - 36, HORIZONTAL_ALIGNMENT_CENTER)
+	line.add_theme_font_override("font", ScrapUI.font(600, 0))
 
 
 # Cards rise into place one after another, each well under a quarter second.

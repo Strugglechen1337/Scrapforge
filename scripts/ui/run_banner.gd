@@ -18,6 +18,11 @@ static func say(game, text: String, hint := "", tint := ScrapUI.CYAN, danger := 
 	game.banner = {"text": text, "hint": hint, "tint": tint, "danger": danger, "from": game.elapsed, "time": time}
 
 
+## Is something still being said?
+static func showing(game) -> bool:
+	return not game.banner.is_empty() and game.elapsed < game.banner.from + game.banner.time
+
+
 ## The first words of a run: what to do, and for newcomers how.
 static func opening(game) -> void:
 	var minutes := roundi(game.boss_at / 60.0)

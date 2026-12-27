@@ -217,6 +217,10 @@ static func land(game, shell: Dictionary) -> void:
 	game.feedback("heavy_hit")
 	SwarmPhysics.knock_area(game.enemies, shell.pos, shell.radius, 440.0)
 	game.play_sfx(&"explosion", shell.pos)
+	if shell.get("by", "") == "mines":
+		game.combos.mine(game, shell.pos)
+	elif shell.get("by", "") == "mortar":
+		game.combos.explosion(game, shell.pos)
 	game.world_3d.effects_3d.shell_impact(shell.pos, shell.radius, "shrapnel" if shell.get("by", "") == "mines" else "ground")
 
 
@@ -303,6 +307,8 @@ static func detonate(game, bullet: Dictionary) -> bool:
 		game.world_3d.effects_3d.plasma_impact(bullet.pos, radius)
 	else:
 		game.world_3d.effects_3d.burst(bullet.pos, "explosion")
+	if bullet.get("by", "") in ["rocket", "swarm"]:
+		game.combos.explosion(game, bullet.pos)
 	game.world_3d.impacts.crater(bullet.pos, radius)
 	game.city.blast(game, bullet.pos, radius, damage)
 	return true
@@ -350,6 +356,8 @@ static func hit_enemy(game, bullet: Dictionary, enemy: Dictionary) -> void:
 	if is_rocket or is_plasma or is_swarm or is_cannon:
 		game.play_sfx(&"explosion", bullet.pos)
 		game.feedback("heavy_hit")
+	if is_rocket or is_swarm:
+		game.combos.explosion(game, bullet.pos)
 	if is_cannon and not ComicLook.lite():
 		game.world_3d.effects_3d.explode(bullet.pos, 0)
 	elif is_rocket or is_swarm or is_cannon:

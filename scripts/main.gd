@@ -72,6 +72,15 @@ var events := RunEvents.new()
 var allies := RunAllies.new()
 var combo := ComboMeter.new()
 var ride := WreckRide.new()
+## What weapons do together, what the arena throws at everyone, what newcomers are told.
+var combos := WeaponCombos.new()
+var hazards := ArenaHazards.new()
+var tips := Tips.new()
+## Decides about cards, waves and the boss. In the daily mission it rolls the same for everybody.
+var dice := RandomNumberGenerator.new()
+## The daily mission that runs right now, see DailyRun. Empty in ordinary runs.
+var daily := {}
+var daily_result := {}
 ## Who sits in what: the way out of a burning mech, life on foot, tanks and found mechs.
 var pilot := PilotRun.new()
 ## Which side of the hangar is open: "mech" or "pilot".
@@ -455,6 +464,7 @@ func wire_horizontal_focus(buttons: Array[Button]) -> void:
 
 
 func show_menu() -> void:
+	DailyRun.leave(self)
 	GameMenus.show_menu(self)
 
 
@@ -477,6 +487,10 @@ func show_pause() -> void:
 
 func max_hp() -> float:
 	return (ChassisCatalog.base_hp(progress.body()) + progress.body_bonus() + ModuleStats.extra_hull(state)) * Mutations.factor(progress.mutations, "hull")
+
+
+func show_daily() -> void:
+	DailyScreen.show(self)
 
 
 func show_mutations() -> void:
@@ -540,6 +554,8 @@ func _bank_run(victory: bool) -> void:
 	else:
 		new_goals.append_array(progress.record_more(kills - booked.kills, bosses_down - booked.bosses, evo_count - booked.evos))
 	new_ranks += progress.raise_rank(ranks)
+	if not daily.is_empty() and daily_result.is_empty():
+		DailyRun.finish(self, victory)
 	booked = {"scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
 	progress.save()
 
@@ -730,7 +746,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == "unlocks":
 			leave_unlocks()
 			get_viewport().set_input_as_handled()
-		elif mode in ["hangar", "credits", "mutations"]:
+		elif mode in ["hangar", "credits", "mutations", "daily"]:
 			show_menu()
 			get_viewport().set_input_as_handled()
 
@@ -778,6 +794,12 @@ func spark(at: Vector2, color: Color, count: int) -> void:
 
 func start_game() -> void:
 	secured_at = 0.0
+	daily_result = {}
+	dice = RandomNumberGenerator.new()
+	if daily.is_empty():
+		dice.randomize()
+	else:
+		dice.seed = daily.seed
 	AudioManager.play_music("combat")
 	weapons = preload("res://scripts/weapons_3d.gd").new()
 	special = SpecialWeapons.new()
@@ -785,7 +807,10 @@ func start_game() -> void:
 	progress.worn = ""
 	progress.boost = 0.0
 	state = UpgradeState.new()
-	state.upgrade(ChassisCatalog.start_weapon(progress.selected_chassis))
+	if daily.is_empty():
+		state.upgrade(ChassisCatalog.start_weapon(progress.selected_chassis))
+	else:
+		DailyRun.equip(state, daily)
 	player = Vector2.ZERO
 	enemies.clear()
 	bullets.clear()
@@ -808,6 +833,11 @@ func start_game() -> void:
 	allies = RunAllies.new()
 	combo = ComboMeter.new()
 	ride = WreckRide.new()
+	combos = WeaponCombos.new()
+	hazards = ArenaHazards.new()
+	tips = Tips.new()
+	if not daily.is_empty():
+		next_boss = int(daily.boss)
 	boss_at = RunSimulation.BOSS_AT * Mutations.factor(progress.mutations, "boss_at")
 	bosses_down = 0
 	endless = false
@@ -842,7 +872,7 @@ func start_game() -> void:
 	dash = PlayerDash.new()
 	swarm_physics = SwarmPhysics.new()
 	city = CityBlocks.new()
-	city.build(4711 if autoplay else randi(), ArenaCatalog.site(progress.selected_arena))
+	city.build(4711 if autoplay else dice.randi(), ArenaCatalog.site(progress.selected_arena))
 	pickup_combo = 0
 	pickup_combo_until = 0.0
 	particles.clear()
@@ -855,6 +885,7 @@ func start_game() -> void:
 		if is_instance_valid(world_3d.robot):
 			world_3d.robot.rest()
 		world_3d.stage.reset()
+		world_3d.wrecks.clear()
 		world_3d.update_view()
 
 
@@ -1017,6 +1048,7 @@ func _process(delta: float) -> void:
 	if mode != "playing":
 		queue_redraw()
 		return
+	tips.update(self, delta)
 	if pilot.falling():
 		pilot.count_down(self, delta)
 		if mode != "playing":
@@ -1098,6 +1130,8 @@ func _process(delta: float) -> void:
 	RunSimulation.spawn_waves(self, delta)
 	if not autoplay:
 		events.update(self, delta)
+		hazards.update(self, delta)
+	combos.update(self, delta)
 	allies.update(self, delta)
 	AudioManager.set_listener(player)
 	combo.update(delta)

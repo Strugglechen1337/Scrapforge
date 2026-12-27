@@ -34,12 +34,13 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 | | |
 |---|---|
 | 🤖 **5 Mechs, 2 Piloten** | Jeder Mech mit eigener Startwaffe und eigenem Tempo. Rex und Nova haben je fünf Outfits. |
-| 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution. |
+| 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution, und sieben Paare ergeben eine Kombo. |
+| 📅 **Tageseinsatz** | Jeden Tag eine Runde mit Sonderregeln, für alle gleich. Ergebnis kopieren und vergleichen. |
 | 💥 **Alles geht kaputt** | Häuser, Autos und Container stürzen ein und brennen. Auch dein Mech zeigt jeden Treffer. |
 | ☢️ **Atomrakete** | Elitegegner tragen ab und zu einen Sprengkopf. Einsammeln, zurücklehnen. |
 | 🛡️ **3 Panzer** | Auf der Karte verteilt: Einsteigen und selbst fahren. |
 | 🎯 **6 Zwischenaufträge** | Transporter jagen, Soldaten befreien, Türme und Stützpunkte erobern. |
-| 👹 **5 Bosse, 3 Karten** | Ruinenstadt, Schrott-Halle und Verladehof, jede mit eigenem Aufbau und eigener Boss-Auswahl. |
+| 👹 **5 Bosse, 3 Karten** | Ruinenstadt, Schrott-Halle und Verladehof, jede mit eigenem Aufbau, eigenen Bossen und eigener Gefahr: Sandsturm, flüssiges Metall, Güterzug. |
 | 🔧 **Hangar** | Schrott bleibt dir auch nach einer Niederlage. Damit werden Mech, Pilot und Basis dauerhaft stärker. |
 
 ## Bilder

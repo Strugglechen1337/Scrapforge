@@ -32,6 +32,9 @@ var blaze: Blaze3D
 var farewell := 0.0
 var markers: FloorMarkers3D
 var pickups: Pickups3D
+## Broken enemies, and what the arena throws at everyone.
+var wrecks: Wrecks3D
+var hazards_view: Hazards3D
 var nuke_view: Nuke3D
 var allies_view: Allies3D
 var collection_ring: MeshInstance3D
@@ -200,6 +203,12 @@ func _ready() -> void:
 		blaze = Blaze3D.new()
 		add_child(blaze)
 		effects_3d.blaze = blaze
+	wrecks = Wrecks3D.new()
+	wrecks.effects = effects_3d
+	add_child(wrecks)
+	hazards_view = Hazards3D.new()
+	hazards_view.world = self
+	add_child(hazards_view)
 	pickups = Pickups3D.new()
 	add_child(pickups)
 	nuke_view = Nuke3D.new()
@@ -321,7 +330,7 @@ func _show_pilot() -> void:
 	var room := clampf((wide.x / maxf(wide.y, 1.0) - 1.6) / 0.178, 0.0, 1.0)
 	hangar_pilot.position = Vector3(-0.04, 0.0, 1.15) if close else (Vector3(1.02, 0.0, 1.05) if game.mode == "hangar" else Vector3(lerpf(0.79, 0.90, room), 0.0, 0.84))
 	hangar_pilot.rotation.y = 0.22 + 0.10 * sin(Time.get_ticks_msec() * 0.0004) if close else -0.30
-	if game.mode == "mutations":
+	if game.mode in ["mutations", "daily"]:
 		hangar_pilot.position = Portraits3D.ASIDE
 		hangar_pilot.rotation.y = -0.45 + 0.14 * sin(Time.get_ticks_msec() * 0.0005)
 
@@ -647,7 +656,7 @@ func update_view() -> void:
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
 	apply_arena(game.progress.selected_arena)
-	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations"]
+	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations", "daily"]
 	if booting():
 		# Behind the start cover: draw the arena with one of everything, so all pipelines exist
 		# before the first fight and nothing stutters or flashes up later.
@@ -663,7 +672,7 @@ func update_view() -> void:
 		hangar_robot.set_process(in_hangar)
 		if in_hangar:
 			_show_pilot()
-	portraits.run(game.mode == "mutations", chassis_id)
+	portraits.run(game.mode in ["mutations", "daily"], chassis_id)
 	stage.visible = not in_hangar
 	player_light.visible = not in_hangar
 	if in_hangar:
@@ -675,6 +684,8 @@ func update_view() -> void:
 	swarm.visible = not in_hangar and not last_look
 	effects_3d.visible = not in_hangar
 	nuke_view.visible = not in_hangar
+	wrecks.visible = not in_hangar
+	hazards_view.visible = not in_hangar
 	allies_view.visible = not in_hangar and not last_look
 	if city_view:
 		city_view.visible = not in_hangar
@@ -696,7 +707,7 @@ func update_view() -> void:
 		hangar_robot.position = Vector3(0.0, 0.0, -1.7) if backdrop else Vector3.ZERO
 		if backdrop:
 			hangar_robot.rotation.y = -0.30
-		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations"]:
+		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations", "daily"]:
 			# On the title picture the mech stands turned towards the plate and only sways a little.
 			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)
 		hangar_robot.update_parts()
@@ -770,6 +781,9 @@ func update_view() -> void:
 	actor().set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
 	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
+	if game.mode in ["playing", "end"]:
+		wrecks.advance(delta)
+	hazards_view.update(game, delta)
 	if prewarm_frames == 0:
 		markers.update(game)
 		allies_view.update(game, delta)
