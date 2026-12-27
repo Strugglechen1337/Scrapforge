@@ -31,14 +31,14 @@ const LOOKS := {
 ## These have a sculpted skin, see tools/blender/sculpt/build_swarm.py. Model: paint, and where it moves
 ## unlike the plain one: gait (5 rotors) and joints.
 const SCULPTED := {
-	"crawler": [Color("4a4846")],
-	"hopper": [Color("4c4a48")],
-	"bearer": [Color("4a4a49"), 1, [Vector3(0.22, 0.66, 0.0), Vector3(0.26, 0.38, 0.05), Vector3(0.48, 1.16, -0.02)]],
-	"scorcher": [Color("4b4846"), 1, [Vector3(0.22, 0.66, 0.0), Vector3(0.26, 0.38, 0.05), Vector3(0.48, 1.16, -0.02)]],
-	"quadcannon": [Color("4a4b49")],
-	"hauler": [Color("55524e")],
-	"beast": [Color("4b4744"), 4, [Vector3(0.33, 0.70, 0.26), Vector3(0.31, 0.66, -0.46), Vector3(0.38, 0.38, 0.16), Vector3(0.36, 0.38, -0.34)]],
-	"drone": [Color("4d4e50"), 5, [Vector3(0.43, 0.62, 0.27), Vector3(0.43, 0.64, -0.29), Vector3.ZERO]],
+	"crawler": [Color("5d6064")],
+	"hopper": [Color("7e3a2a")],
+	"bearer": [Color("48617a"), 1, [Vector3(0.22, 0.66, 0.0), Vector3(0.26, 0.38, 0.05), Vector3(0.48, 1.16, -0.02)]],
+	"scorcher": [Color("8a3b28"), 1, [Vector3(0.22, 0.66, 0.0), Vector3(0.26, 0.38, 0.05), Vector3(0.48, 1.16, -0.02)]],
+	"quadcannon": [Color("626e3e")],
+	"hauler": [Color("6b6a64")],
+	"beast": [Color("88491f"), 4, [Vector3(0.33, 0.70, 0.26), Vector3(0.31, 0.66, -0.46), Vector3(0.38, 0.38, 0.16), Vector3(0.36, 0.38, -0.34)]],
+	"drone": [Color("5f7f90"), 5, [Vector3(0.43, 0.62, 0.27), Vector3(0.43, 0.64, -0.29), Vector3.ZERO]],
 }
 
 ## model, paint, accent, rust, glow
@@ -51,11 +51,11 @@ const BOSS_LOOKS := {
 }
 ## Paint and second paint of the sculpted ones, see tools/blender/sculpt/build_bosses.py.
 const BOSS_STEEL := {
-	BossAttacks.APOCALYPSE: [Color("5a4137"), Color("6b2a1c")],
-	BossAttacks.GOLIATH: [Color("524c46"), Color("5e3524")],
-	BossAttacks.REAPER: [Color("494e55"), Color("6a2620")],
-	BossAttacks.HELLBRINGER: [Color("48433f"), Color("6a2c1a")],
-	BossAttacks.IRON_SWARM: [Color("4b4f43"), Color("6b5122")],
+	BossAttacks.APOCALYPSE: [Color("84392a"), Color("55585c")],
+	BossAttacks.GOLIATH: [Color("6a6258"), Color("8a3b26")],
+	BossAttacks.REAPER: [Color("4d6078"), Color("8a3428")],
+	BossAttacks.HELLBRINGER: [Color("5e5650"), Color("96441f")],
+	BossAttacks.IRON_SWARM: [Color("5f6a42"), Color("94702a")],
 }
 ## These walk on four legs, the others on two.
 const CRAWLERS := [BossAttacks.APOCALYPSE, BossAttacks.IRON_SWARM]

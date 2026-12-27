@@ -64,7 +64,8 @@ Regeln:
 - Konturen zeichnet `scripts/ink_outline.gdshader` für das ganze Bild aus der
   Tiefe. Kein Modell bringt eigene Konturen mit. Transparente Effekte liegen
   darüber. Gegner und Bosse bekommen keine Konturen (`REAL` in
-  `scripts/comic_look.gd`): dunkler, verrosteter Stahl mit rot glühenden Augen.
+  `scripts/comic_look.gd`): verrosteter Stahl mit ausgeblichenem Lack
+  (jeder Typ hat seine Farbe) und rot glühenden Augen.
 - Glow kommt nur von leuchtenden Flächen und Effekten. SSAO und volumetrischer
   Nebel laufen nur im Hangar.
 - Tonemapping filmisch (ACES oder AgX). Schwarz bleibt Schwarz, aber der Boden

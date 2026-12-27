@@ -6,11 +6,16 @@ uniform sampler2D mask : filter_linear_mipmap;
 // Red: takes the paint, green: takes the second paint.
 uniform sampler2D zones : filter_linear_mipmap;
 uniform vec4 paint : source_color = vec4(0.30, 0.29, 0.27, 1.0);
-uniform vec4 accent : source_color = vec4(0.085, 0.050, 0.036, 1.0);
+uniform vec4 accent : source_color = vec4(0.200, 0.060, 0.032, 1.0);
 uniform bool mixed_paint = false;
 
 // The grey the paint was baked in.
 const float BAKED = 0.342;
+
+// Paint that stood in the sun for years: greyer and darker than it left the factory.
+vec3 weathered(vec3 c) {
+	return mix(c, vec3(dot(c, vec3(0.30, 0.55, 0.15))), 0.28) * 0.64;
+}
 
 vec3 swarm_coat(vec2 uv, float seed, bool elite) {
 	vec3 col = texture(colour, uv).rgb;
@@ -18,16 +23,16 @@ vec3 swarm_coat(vec2 uv, float seed, bool elite) {
 	vec3 coat = paint.rgb;
 	if (mixed_paint) {
 		// A scrap army: no two pieces of steel are quite alike.
-		coat = seed < 0.30 ? paint.rgb : (seed < 0.52 ? vec3(0.085, 0.058, 0.042) : (seed < 0.68 ? vec3(0.052, 0.060, 0.068) : (seed < 0.84 ? vec3(0.066, 0.066, 0.052) : vec3(0.042, 0.040, 0.040))));
+		coat = seed < 0.30 ? paint.rgb : (seed < 0.52 ? vec3(0.210, 0.052, 0.030) : (seed < 0.68 ? vec3(0.050, 0.100, 0.150) : (seed < 0.84 ? vec3(0.088, 0.115, 0.042) : vec3(0.230, 0.085, 0.022))));
 	}
 	if (elite) {
 		coat = mix(coat, vec3(0.19, 0.06, 0.29), 0.75);
 	}
 	vec3 bare = col;
-	col = mix(col, bare / BAKED * coat, zone.r);
-	col = mix(col, bare / BAKED * accent.rgb, zone.g);
-	// Colder and darker than the sand they walk on. Lamps keep their full light.
-	return col * mix(vec3(0.60, 0.65, 0.72), vec3(1.0), step(0.5, texture(mask, uv).b));
+	col = mix(col, bare / BAKED * (elite ? coat : weathered(coat)), zone.r);
+	col = mix(col, bare / BAKED * weathered(accent.rgb), zone.g);
+	// A little colder than the sand they walk on. Lamps keep their full light.
+	return col * mix(vec3(0.80, 0.83, 0.88), vec3(1.0), step(0.5, texture(mask, uv).b));
 }
 
 // What bare metal mirrors: a pale sky, a dark horizon, warm ground. No reflection map needed.
