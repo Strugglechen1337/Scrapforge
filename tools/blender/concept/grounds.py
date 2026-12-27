@@ -152,6 +152,37 @@ def wagon_load():
     return site(flatcar(Mesh(306), True), cell=.9)
 
 
+def loco():
+    """Shunting engine of the freight train, nose towards +x."""
+    m = Mesh(307)
+    red = (.50, .15, .09)
+    for s in (-1, 1):
+        m.box((0, .44, s * .46), (4.5, .20, .08), "rust", shade(RUSTY, .7), .01)
+        for i in range(4):
+            m.cyl((-1.6 + i * 1.05, .22, s * .38), (-1.6 + i * 1.05, .22, s * .48), .22, None, 16, "metal", shade(STEEL, .65), .012)
+        m.box((0, .24, s * .50), (3.7, .07, .05), "metal", STEEL, .01)
+        m.tube([(-2.2, .95, s * .50), (.2, .95, s * .50), (2.1, .95, s * .50)], .016, 6, "metal", STEEL)
+    m.box((0, .58, 0), (4.55, .12, 1.06), "metal", GUN, .02)
+    # Hood with vents, the cab behind it.
+    m.hull([(x, y, z) for x, y, z in ((2.15, .64, -.36), (2.15, .64, .36), (2.05, 1.18, -.30), (2.05, 1.18, .30), (-.35, .64, -.38), (-.35, .64, .38), (-.35, 1.30, -.34), (-.35, 1.30, .34))], "paint", red, .03, .05)
+    m.hull([(x, y, z) for x, y, z in ((-.35, .64, -.50), (-.35, .64, .50), (-.42, 1.86, -.44), (-.42, 1.86, .44), (-1.55, .64, -.50), (-1.55, .64, .50), (-1.48, 1.86, -.44), (-1.48, 1.86, .44))], "paint", shade(red, .9), .03, .05)
+    m.box((-.95, 1.91, 0), (1.35, .08, 1.02), "metal", GUN, .02)
+    m.hull([(x, y, z) for x, y, z in ((-1.55, .64, -.42), (-1.55, .64, .42), (-2.15, .64, -.40), (-2.15, .64, .40), (-1.55, 1.15, -.36), (-1.55, 1.15, .36), (-2.10, 1.05, -.34), (-2.10, 1.05, .34))], "paint", red, .03, .04)
+    for s in (-1, 1):
+        m.box((-.95, 1.52, s * .475), (.74, .38, .05), "dark", INK, .01)
+        m.box((-.385, 1.55, s * .22), (.05, .32, .32), "dark", INK, .01)
+        for i in range(6):
+            m.box((.10 + i * .28, .96, s * .365), (.16, .30, .04), "dark", INK, .006)
+        m.cyl((2.12, .88, s * .24), (2.20, .88, s * .24), .085, .085, 12, "metal", GUN)
+        m.ball((2.19, .88, s * .24), .066, "glow", (1.0, .86, .55))
+    for x in (.45, 1.15):
+        m.cyl((x, 1.22, 0), (x, 1.48, 0), .09, .075, 10, "metal", shade(RUSTY, .5), .01, hole=.7)
+    m.cyl((-.9, 1.95, 0), (-.9, 2.06, 0), .07, .06, 10, "glow", (1.0, .45, .08))
+    # Plough with warning paint.
+    m.hull([(x, y, z) for x, y, z in ((2.24, .10, -.58), (2.24, .10, .58), (2.24, .56, -.55), (2.24, .56, .55), (2.62, .08, 0), (2.40, .50, 0))], "hazard", (1, 1, 1), .015)
+    return site(m, cell=1.1)
+
+
 def crane():
     """Portal crane over the track with a loaded wagon below."""
     m = Mesh(307)
@@ -597,7 +628,7 @@ def hall_low():
 
 
 FIELD = {
-    "cont_a": cont_a, "cont_b": cont_b, "cont_c": cont_c, "cont_d": cont_d, "wagon": wagon, "wagon_load": wagon_load,
+    "cont_a": cont_a, "cont_b": cont_b, "cont_c": cont_c, "cont_d": cont_d, "wagon": wagon, "loco": loco, "wagon_load": wagon_load,
     "crane": crane, "crates": crates, "forklift": forklift, "lamp": lamp,
     "cases_a": cases_a, "cases_b": cases_b, "generator": generator, "stand": stand, "robot_arm": robot_arm, "gripper": gripper, "desk": desk,
 }

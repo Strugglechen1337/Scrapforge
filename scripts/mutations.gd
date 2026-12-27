@@ -5,7 +5,14 @@ extends RefCounted
 
 const MAX_ACTIVE := 3
 const IDS := ["horde", "glass", "swift", "veterans", "mines", "titan", "rust", "reactor"]
+## Rules that only the mission of the day has, see DailyRun.
+const DAILY := ["parade", "rush", "steady", "disaster", "colossi"]
 const DEFS := {
+	"parade": {"title": "ELITE-PARADE", "icon": "crystal", "bad": "Dreimal so viele Elite-Gegner", "good": "Mehr Kisten und Sprengköpfe", "scrap": 0.30, "elite_gap": 0.35},
+	"rush": {"title": "BLUTRAUSCH", "icon": "swarm", "bad": "Fast doppelt so viele Gegner", "good": "Sie halten weniger aus", "scrap": 0.30, "spawns": 1.9, "enemy_hp": 0.6},
+	"steady": {"title": "DAUERFEUER", "icon": "flame", "bad": "Waffen überhitzen dreimal so schnell", "good": "Überhitzt feuern sie wie wild", "scrap": 0.30, "heat": 3.0},
+	"disaster": {"title": "KATASTROPHENTAG", "icon": "bomb", "bad": "Die Gefahr der Arena kommt ständig", "good": "Sie trifft auch deine Gegner", "scrap": 0.30, "hazard": 3.0},
+	"colossi": {"title": "KOLOSSE", "icon": "skull", "bad": "Jeder Gegner hält doppelt so viel aus", "good": "Es sind weniger, und sie sind langsamer", "scrap": 0.30, "spawns": 0.55, "enemy_hp": 2.2, "speed": 0.85},
 	"horde": {"title": "SCHWARMFLUT", "icon": "swarm", "bad": "50 % mehr Gegner", "good": "Mehr Beute und Erfahrung", "scrap": 0.30, "spawns": 1.5},
 	"glass": {"title": "GLASKANONE", "icon": "burst", "bad": "40 % weniger Hülle", "good": "35 % mehr Schaden", "scrap": 0.20, "hull": 0.6, "damage": 1.35},
 	"swift": {"title": "HETZJAGD", "icon": "run", "bad": "Gegner 20 % schneller", "good": "", "scrap": 0.25, "speed": 1.2},

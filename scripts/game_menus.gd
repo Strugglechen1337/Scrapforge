@@ -73,7 +73,7 @@ static func show_menu(game) -> void:
 	game.panel.add_child(logo)
 	var box := VBoxContainer.new()
 	box.position = Vector2(108, 336)
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 11)
 	game.panel.add_child(box)
 
 	var open_settings := func():
@@ -83,8 +83,8 @@ static func show_menu(game) -> void:
 		game.show_unlocks()
 		game.unlocks_back = "menu"
 	var focus_controls: Array[Control] = []
-	for entry in [["SPIELEN", game.show_mutations], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], ["BEENDEN", func(): game.get_tree().quit()]]:
-		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 58))
+	for entry in [["SPIELEN", game.show_mutations], ["TAGESEINSATZ", game.show_daily], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], ["BEENDEN", func(): game.get_tree().quit()]]:
+		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 54))
 		b.add_theme_font_size_override("font_size", 27)
 		b.add_theme_font_override("font", ScrapUI.font(700, 1))
 		b.add_theme_color_override("font_color", Color("dfe3e2"))
@@ -93,7 +93,7 @@ static func show_menu(game) -> void:
 		game.menu_buttons.append(b)
 		focus_controls.append(b)
 	var small := HBoxContainer.new()
-	small.position = Vector2(108, 694)
+	small.position = Vector2(108, 722)
 	small.add_theme_constant_override("separation", 10)
 	game.panel.add_child(small)
 	for entry in [["UPDATES", func(): game.updater.check(true)], ["MITWIRKENDE", game.show_credits]]:
@@ -106,12 +106,12 @@ static func show_menu(game) -> void:
 	wire_vertical_focus(focus_controls)
 
 	var version := "V" + str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
-	for entry in [[version, 34.0, HORIZONTAL_ALIGNMENT_LEFT], ["MOBILE EDITION" if OS.has_feature("mobile") else "PC EDITION", 126.0, HORIZONTAL_ALIGNMENT_LEFT], ["", 244.0, HORIZONTAL_ALIGNMENT_RIGHT]]:
+	for entry in [[version, 54.0, HORIZONTAL_ALIGNMENT_LEFT], ["MOBILE EDITION" if OS.has_feature("mobile") else "PC EDITION", 126.0, HORIZONTAL_ALIGNMENT_LEFT], ["", 244.0, HORIZONTAL_ALIGNMENT_RIGHT]]:
 		var line := heading(entry[0], 14, ScrapUI.TEXT_MUTED, entry[2])
 		if entry[0] == "":
 			InputHints.follow(line, "[ENTER]  WÄHLEN", "[A]  WÄHLEN", "")
 		line.custom_minimum_size = Vector2(200 if entry[1] > 200.0 else 90, 20)
-		line.position = Vector2(entry[1], -44)
+		line.position = Vector2(entry[1], -27)
 		game.panel.add_child(line)
 		line.set_anchor(SIDE_TOP, 1.0, true)
 		line.set_anchor(SIDE_BOTTOM, 1.0, true)
@@ -876,6 +876,23 @@ static func _build_panel(game) -> PanelContainer:
 	scroll.custom_minimum_size = Vector2(642, minf(lines * (BuildList.HIGH + 8.0) - 8.0, 460.0))
 	scroll.add_child(list)
 	box.add_child(scroll)
+	var combos: Array[String] = game.combos.active
+	if not combos.is_empty():
+		# What the weapons do for each other, two in a row.
+		box.add_child(heading("KOMBOS", 16, ScrapUI.VIOLET.lightened(0.35)))
+		scroll.custom_minimum_size.y = minf(scroll.custom_minimum_size.y, 400.0 - ceili(combos.size() / 2.0) * 44.0)
+		var both := GridContainer.new()
+		both.columns = 2
+		both.add_theme_constant_override("h_separation", 12)
+		both.add_theme_constant_override("v_separation", 6)
+		box.add_child(both)
+		for id in combos:
+			var cell := VBoxContainer.new()
+			cell.custom_minimum_size = Vector2(315, 0)
+			cell.add_theme_constant_override("separation", -2)
+			cell.add_child(heading(WeaponCombos.DEFS[id].title, 16, Color("f0d5ff")))
+			cell.add_child(heading(WeaponCombos.DEFS[id].text, 13, Color("c9d3dc")))
+			both.add_child(cell)
 	return frame
 
 
@@ -903,7 +920,7 @@ static func show_end(game, victory: bool) -> void:
 		lb_box.add_child(heading(who.title, 30, Color.WHITE))
 		lb_box.add_child(heading(who.role, 15, ScrapUI.TEXT_MUTED))
 	else:
-		lb_box.add_child(heading("DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
+		lb_box.add_child(heading("TAGESEINSATZ" if game.progress.on_loan() else "DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
 		var skin_res: SkinDefinition = game.get_selected_skin_resource()
 		lb_box.add_child(heading("LACKIERUNG  " + (skin_res.title.to_upper() if skin_res else "STANDARD"), 15, ScrapUI.TEXT_MUTED))
 
@@ -962,6 +979,13 @@ static func show_end(game, victory: bool) -> void:
 		cell.add_child(heading(pair[1], 30, pair[2]))
 		stats_grid.add_child(cell)
 
+	var today: Dictionary = game.daily_result
+	if not today.is_empty():
+		var words := "TAGESEINSATZ  ·  %s PUNKTE" % DailyRun.grouped(today.points)
+		words += "  ·  NEUER BESTWERT" if today.record else "  ·  BESTWERT %s" % DailyRun.grouped(today.best)
+		box.add_child(heading(words, 21, Color("ffc873")))
+		if today.reward > 0:
+			box.add_child(heading("+%d SCHROTT FÜR DEN EINSATZ DES TAGES" % today.reward, 15, ScrapUI.CYAN))
 	if game.last_banked_scrap > 0:
 		var bonus: float = Mutations.scrap_bonus(game.progress.mutations)
 		var gained := "+%d SCHROTT AUFS KONTO" % game.last_banked_scrap
@@ -990,8 +1014,8 @@ static func show_end(game, victory: bool) -> void:
 		caption.add_child(heading(other, 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
 
 	var module_scroll := ScrollContainer.new()
-	var may_go_on: bool = victory and not game.endless
-	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0)
+	var may_go_on: bool = victory and not game.endless and today.is_empty()
+	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0) + (0 if today.is_empty() else 2 if today.reward > 0 else 1)
 	module_scroll.custom_minimum_size = Vector2(0, maxf(124.0, (262 if may_go_on else 326) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	module_scroll.add_child(BuildList.grid(game, levels, 2, 298.0, false))
@@ -1005,6 +1029,12 @@ static func show_end(game, victory: bool) -> void:
 		game.save_image(path)
 		saved.text = "GESPEICHERT: " + ProjectSettings.globalize_path(path)
 	, ScrapUI.CYAN, Vector2(302, 50))
+	if not today.is_empty():
+		btn_save = button(game, "ERGEBNIS KOPIEREN", func():
+			DailyRun.copy(game.daily, today)
+			saved.text = DailyRun.COPIED
+		, ScrapUI.CYAN, Vector2(302, 50))
+		btn_save.set_meta("copy", true)
 	var btn_retry := button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(614, 54))
 	var btn_menu := button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
 	var choices: Array[Control] = [btn_retry, btn_menu]

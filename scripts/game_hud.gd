@@ -36,6 +36,10 @@ static func build(game) -> void:
 	words.game = game
 	game.panel.add_child(words)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tip := TipPlate.new()
+	tip.game = game
+	game.panel.add_child(tip)
+	ScrapUI.anchor_horizontal(tip, 0.5)
 	if game.pilot.falling():
 		var alarm := EjectAlarm.new()
 		alarm.game = game

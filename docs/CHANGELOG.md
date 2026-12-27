@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.5.0
+
+- **Tageseinsatz:** Jeden Tag eine Runde mit fester Arena, festem Mech, zwei Startwaffen, zwei Sonderregeln und festem Boss. Alle spielen dasselbe, Hangar-Upgrades zählen nicht. Das Ergebnis lässt sich kopieren und an Freunde schicken; beim ersten Versuch über eine Minute gibt es 150 Schrott.
+- **Waffen-Kombos:** Sieben Paare können mehr als ihre Teile, etwa Kälte und Feuer für eine Dampfexplosion oder Blitzspule und Minen für ein Blitzgitter. Beim Aufstieg zeigt ein violettes Schild, was zusammenpasst, und die Pause listet die aktiven Kombos.
+- **Arenen mit eigener Gefahr:** Güterzüge auf dem Verladehof, flüssiges Metall in der Schrott-Halle, Sandstürme in der Ruinenstadt. Alle werden angekündigt und treffen auch die Gegner.
+- **Gegner:** Acht neu modellierte Maschinen mit Kratzern, Rost und Schweißnähten. Sie zerfallen je nach Waffe: verbrannt, zerfetzt, gefroren zersplittert, zersägt, überrollt oder von Plasma aufgelöst.
+- **Tipps:** Kurze Hinweise in den ersten Runden, jeder nur einmal und erst dann, wenn er gebraucht wird.
+
 ## 0.4.2 (27.12.2026)
 
 - **Hangar:** Nach einem Upgrade bleibt die Auswahl auf diesem Upgrade, statt nach links zur Lackierung zu springen. So lassen sich mehrere Stufen direkt nacheinander kaufen. Dasselbe gilt für Labor, Pilotentraining, Chassis, Arena, Outfits und den Ausbau der Basis.

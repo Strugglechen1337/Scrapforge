@@ -125,12 +125,68 @@ const RANK_TIME := 60.0
 var ranks := {}
 var rank: int:
 	get:
-		return rank_of(selected_chassis)
+		return 0 if on_loan() else rank_of(selected_chassis)
 	set(value):
 		ranks[selected_chassis] = clampi(value, 0, MAX_RANK)
 ## Handicaps of the next run, see Mutations.
 var mutations: Array[String] = []
 var unlocked_goals: Array[String] = []
+## Explanations that were already shown, see Tips.
+var tips: Array[String] = []
+## The mission of the day: which day was played last, the best points, runs, and whether it was won.
+var daily_log := {"day": "", "best": 0, "tries": 0, "won": false, "paid": false}
+## The player's own choices while a mission of the day has taken their place. Nothing bought in the
+## hangar counts as long as this is filled, but everything is still saved.
+var held := {}
+
+
+func on_loan() -> bool:
+	return not held.is_empty()
+
+
+## Machine, pilot, ground and rules of the mission instead of the own ones.
+func borrow(mission: Dictionary) -> void:
+	if held.is_empty():
+		held = {"chassis": selected_chassis, "arena": selected_arena, "pilot": selected_pilot, "difficulty": difficulty, "mutations": mutations}
+	selected_chassis = mission.chassis
+	selected_arena = mission.arena
+	selected_pilot = mission.pilot
+	difficulty = DailyRun.DIFFICULTY
+	var rules: Array[String] = []
+	rules.assign(mission.mutations)
+	mutations = rules
+
+
+func give_back() -> void:
+	if held.is_empty():
+		return
+	selected_chassis = held.chassis
+	selected_arena = held.arena
+	selected_pilot = held.pilot
+	difficulty = held.difficulty
+	mutations = held.mutations
+	held = {}
+
+
+## The own choice, no matter what is being played right now.
+func _own(key: String, value: Variant) -> Variant:
+	return held.get(key, value)
+
+
+## Result of one run of the mission of the day. The reward comes once a day.
+func record_daily(day: String, points: int, won: bool, lasted: bool) -> Dictionary:
+	if daily_log.day != day:
+		daily_log = {"day": day, "best": 0, "tries": 0, "won": false, "paid": false}
+	var record: bool = points > daily_log.best
+	daily_log.best = maxi(daily_log.best, points)
+	daily_log.tries += 1
+	daily_log.won = daily_log.won or won
+	var reward := 0
+	if (won or lasted) and not daily_log.paid:
+		daily_log.paid = true
+		reward = DailyRun.REWARD
+		scrap += reward
+	return {"record": record, "best": daily_log.best, "reward": reward}
 
 
 func body() -> String:
@@ -143,7 +199,7 @@ func outfit(pilot := "") -> String:
 
 
 func pilot_level(id: String) -> int:
-	return int(pilot_levels.get(id, 0))
+	return 0 if on_loan() else int(pilot_levels.get(id, 0))
 
 
 func pilot_cost(id: String) -> int:
@@ -235,6 +291,10 @@ func record_more(run_kills: int, bosses: int, evo_count: int) -> Array[String]:
 
 ## Permanent bonus from reached goals and from the base.
 func perk(key: String) -> float:
+	return 0.0 if on_loan() else _own_perk(key)
+
+
+func _own_perk(key: String) -> float:
 	var out := UnlockCatalog.perk(key, unlocked_goals)
 	for i in range(1, base_stage + 1):
 		out += float(BASE[i].perk.get(key, 0.0))
@@ -287,6 +347,9 @@ func rank_of(chassis: String) -> int:
 
 ## Returns how many ranks the mech really gained.
 func raise_rank(steps: int) -> int:
+	# The machine of the mission of the day is only borrowed.
+	if on_loan():
+		return 0
 	var before := rank
 	rank = mini(MAX_RANK, rank + maxi(0, steps))
 	return rank - before
@@ -323,7 +386,7 @@ func _reward_goals() -> Array[String]:
 
 
 func level(id: String) -> int:
-	return int(levels.get(id, 0))
+	return 0 if on_loan() else int(levels.get(id, 0))
 
 
 static func upgrade_info(id: String) -> Dictionary:
@@ -407,7 +470,7 @@ func speed_multiplier() -> float:
 
 
 func scrap_multiplier() -> float:
-	return 1.0 + float(level("scrap")) * 0.20 + perk("scrap") + Mutations.scrap_bonus(mutations) + Difficulty.LEVELS[difficulty].scrap
+	return 1.0 + float(levels.get("scrap", 0)) * 0.20 + _own_perk("scrap") + Mutations.scrap_bonus(mutations) + Difficulty.LEVELS[difficulty].scrap
 
 
 func xp_bonus() -> float:
@@ -423,23 +486,26 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "scrap", scrap)
 	cfg.set_value("progress", "unfinished", unfinished)
 	cfg.set_value("progress", "base", base_stage)
-	cfg.set_value("progress", "difficulty", difficulty)
-	cfg.set_value("progress", "chassis", selected_chassis)
-	cfg.set_value("progress", "arena", selected_arena)
-	cfg.set_value("progress", "pilot", selected_pilot)
+	cfg.set_value("progress", "difficulty", _own("difficulty", difficulty))
+	cfg.set_value("progress", "chassis", _own("chassis", selected_chassis))
+	cfg.set_value("progress", "arena", _own("arena", selected_arena))
+	cfg.set_value("progress", "pilot", _own("pilot", selected_pilot))
 	for id: String in PilotCatalog.IDS:
 		cfg.set_value("outfits", id, str(outfits.get(id, "standard")))
 	for id: String in PILOT_UPGRADE_IDS:
-		cfg.set_value("training", id, pilot_level(id))
+		cfg.set_value("training", id, int(pilot_levels.get(id, 0)))
 	cfg.set_value("progress", "city_known", true)
 	cfg.set_value("progress", "unlocked", unlocked_goals)
-	cfg.set_value("progress", "mutations", mutations)
+	cfg.set_value("progress", "mutations", _own("mutations", mutations))
+	cfg.set_value("progress", "tips", tips)
+	for key: String in daily_log:
+		cfg.set_value("daily", key, daily_log[key])
 	for id: String in ChassisCatalog.CHASSIS_IDS:
 		cfg.set_value("ranks", id, rank_of(id))
 	for k: String in stats:
 		cfg.set_value("stats", k, int(stats[k]))
 	for id: String in UPGRADE_IDS + LAB_IDS:
-		cfg.set_value("upgrades", id, level(id))
+		cfg.set_value("upgrades", id, int(levels.get(id, 0)))
 	for id: String in UPGRADE_IDS + LAB_IDS + PILOT_UPGRADE_IDS:
 		cfg.set_value("paid", id, int(paid.get(id, 0)))
 		cfg.set_value("reached", id, int(reached.get(id, 0)))
@@ -482,6 +548,17 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 				toggle_mutation(str(id))
 	for k: String in stats.keys():
 		stats[k] = maxi(0, int(cfg.get_value("stats", k, 0)))
+	# Whoever has played a while before there were explanations does not need the first ones.
+	tips.clear()
+	var loaded_tips = cfg.get_value("progress", "tips", Tips.BASICS if stats["runs_completed"] >= 3 else [])
+	if loaded_tips is Array:
+		for id in loaded_tips:
+			if str(id) in Tips.IDS and str(id) not in tips:
+				tips.append(str(id))
+	daily_log = {
+		"day": str(cfg.get_value("daily", "day", "")), "best": maxi(0, int(cfg.get_value("daily", "best", 0))),
+		"tries": maxi(0, int(cfg.get_value("daily", "tries", 0))), "won": bool(cfg.get_value("daily", "won", false)), "paid": bool(cfg.get_value("daily", "paid", false)),
+	}
 	# Saves from before the ranks start with credit for the runs already played.
 	ranks.clear()
 	for id: String in ChassisCatalog.CHASSIS_IDS:

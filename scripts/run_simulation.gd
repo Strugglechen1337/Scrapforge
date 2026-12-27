@@ -77,6 +77,8 @@ static func toughen(game, enemy: Dictionary) -> Dictionary:
 	var scale := danger * Difficulty.toughness(game, is_boss)
 	if is_boss:
 		scale *= Mutations.factor(game.progress.mutations, "boss_hp")
+	else:
+		scale *= Mutations.factor(game.progress.mutations, "enemy_hp")
 	if scale != 1.0:
 		enemy.max_hp = maxi(1, roundi(enemy.max_hp * scale))
 		enemy.hp = enemy.max_hp
@@ -138,7 +140,7 @@ static func _announce_surge(game) -> void:
 	if not surging(game) or game.surge == number:
 		return
 	game.surge = number
-	game.surge_side = randf() * TAU
+	game.surge_side = game.dice.randf() * TAU
 	RunBanner.say(game, "SCHWARMWELLE", "Sie kommen von einer Seite", RunBanner.RED, true)
 	game.play_sfx(&"alarm")
 
@@ -213,8 +215,9 @@ static func update_enemies(game, delta: float) -> void:
 	var bulk: float = game.pilot.bulk()
 	var body_range := BODY_RANGE * bulk
 	var flying: bool = game.pilot.leap > 0.0
+	var weather: float = game.hazards.drag()
 	for enemy in game.enemies:
-		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta)
+		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta) * weather
 		var prey: Vector2 = game.allies.prey_of(game, enemy)
 		var diff: Vector2 = prey - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
@@ -312,7 +315,7 @@ static func process_deaths(game) -> void:
 			game.kills += 1
 			game.combo.kill(game, not enemy.get("nuked", false))
 			game.spark(enemy.pos, game.PINK, 16)
-			game.world_3d.effects_3d.enemy_death(enemy.pos, enemy.kind)
+			game.world_3d.wrecks.fell(enemy, game.player)
 			game.play_sfx(&"explosion", enemy.pos)
 			if enemy.kind in CameraFeedback.BOSS_KINDS:
 				game.bosses_down += 1

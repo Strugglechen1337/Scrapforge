@@ -805,6 +805,15 @@ func blow(p: Vector2, kind: String, reach: float, height := 0.35) -> void:
 	flare(point(p, 0.9), clampf(reach, 0.6, 3.0), 2.0 + reach * 1.3, Color("33d5ff") if cold else Color("ff8a2a"), 0.05 + reach * 0.03, 0.10 + reach * 0.05)
 
 
+## Splinters of ice.
+func ice(p: Vector2, size: float) -> void:
+	if ComicLook.lite():
+		burst(p, "explosion")
+		return
+	flying.burst(point(p, 0.5), "ice", size)
+	flare(point(p, 0.8), 1.4, 2.6, Color("8fe9ff"), 0.05, 0.16)
+
+
 # Class 0 = swarm (cheap), 1 = brute / ranged / rocket, 2 = boss stage.
 func explode(p: Vector2, cls: int) -> void:
 	blow(p, ["shrapnel", "blast", "inferno"][cls], [0.95, 1.75, 3.4][cls])

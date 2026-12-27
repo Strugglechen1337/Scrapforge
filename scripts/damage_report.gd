@@ -6,7 +6,7 @@ extends RefCounted
 const OTHER := {
 	"stomp": "STAMPFER", "nuke": "ATOMRAKETE", "city": "EINSTURZ", "bomb": "KETTENREAKTION", "wreck": "BOSS-WRACK",
 	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG",
-	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME",
+	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL",
 }
 
 ## Source -> hull taken from enemies in this run. Evolutions count for the weapon they came from.
@@ -17,6 +17,9 @@ var dealt := {}
 static func hit(game, enemy: Dictionary, amount: float, source: String) -> void:
 	var dealt: Dictionary = game.report.dealt
 	var key: String = UpgradeState.EVOLUTIONS[source]["weapon"] if UpgradeState.EVOLUTIONS.has(source) else source
+	amount = game.combos.amplify(game, enemy, amount, key)
+	if amount > 0.0:
+		enemy["died_of"] = Wrecks3D.style_of(key)
 	dealt[key] = float(dealt.get(key, 0.0)) + clampf(amount, 0.0, maxf(enemy.hp, 0.0))
 	enemy.hp -= amount
 

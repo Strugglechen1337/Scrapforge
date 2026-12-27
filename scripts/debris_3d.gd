@@ -13,6 +13,7 @@ const LOOKS := {
 	"ground": [5.0, 5.0, 0.12, 0.9],
 	"plasma": [0.0, 8.0, 0.0, 0.0],
 	"shock": [0.0, 9.0, 0.0, 0.0],
+	"ice": [5.5, 5.0, 0.0, 2.0],
 }
 
 var chunks: MultiMesh
@@ -83,7 +84,7 @@ func burst(at: Vector3, kind: String, reach: float) -> void:
 		var heat := dice.randf_range(0.7, 1.0) if dice.randf() < look[2] else 0.0
 		chunks.set_instance_transform(next_chunk, Transform3D(Basis(speed, Vector3(clock, dice.randf_range(1.1, 2.0), size), Vector3(dice.randf(), heat, look[3])), at))
 		next_chunk = (next_chunk + 1) % CHUNKS
-	var cold := 1.0 if kind in ["plasma", "shock"] else 0.0
+	var cold := 1.0 if kind in ["plasma", "shock", "ice"] else 0.0
 	for i in mini(30, roundi(look[1] * reach * dice.randf_range(0.8, 1.2))):
 		var way := Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(4.0, 14.0) * pull
 		var speed := Vector3(way.x, dice.randf_range(0.5, 11.0) * pull, way.y)
