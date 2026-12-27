@@ -5,6 +5,24 @@ extends RefCounted
 const END_PAUSE := 1.5
 
 
+const QUIT := "SPIEL BEENDEN"
+const QUIT_SURE := "SICHER?  NOCHMAL DRÜCKEN"
+
+
+## Leaves the game out of a run. The first press only asks; whoever moves on to another button takes it back.
+static func _quit_button(game, min_size: Vector2) -> Button:
+	var b := button(game, QUIT, func(): pass, ScrapUI.ORANGE, min_size)
+	b.pressed.connect(func():
+		if b.text == QUIT:
+			b.text = QUIT_SURE
+		else:
+			game.leave_game()
+	)
+	b.focus_exited.connect(func(): b.text = QUIT)
+	b.set_meta("quit", true)
+	return b
+
+
 static func button(game, text: String, action: Callable, accent: Color = ScrapUI.ORANGE, min_size := Vector2(380, 54)) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -83,7 +101,7 @@ static func show_menu(game) -> void:
 		game.show_unlocks()
 		game.unlocks_back = "menu"
 	var focus_controls: Array[Control] = []
-	for entry in [["SPIELEN", game.show_mutations], ["TAGESEINSATZ", game.show_daily], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], ["BEENDEN", func(): game.get_tree().quit()]]:
+	for entry in [["SPIELEN", game.show_mutations], ["TAGESEINSATZ", game.show_daily], ["HANGAR", game.show_hangar], ["FREISCHALTUNGEN", open_unlocks], ["EINSTELLUNGEN", open_settings], [QUIT, game.leave_game]]:
 		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 54))
 		b.add_theme_font_size_override("font_size", 27)
 		b.add_theme_font_override("font", ScrapUI.font(700, 1))
@@ -829,10 +847,12 @@ static func show_pause(game) -> void:
 	box.add_child(b_resume)
 	box.add_child(b_settings)
 	box.add_child(b_quit)
+	var b_leave := _quit_button(game, Vector2(390, 54))
+	box.add_child(b_leave)
 	var kept := heading("DEINEN SCHROTT BEHÄLTST DU  ·  EIN SIEG BRINGT 50 % MEHR", 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(kept)
-	wire_vertical_focus([b_resume, b_settings, b_quit])
+	wire_vertical_focus([b_resume, b_settings, b_quit, b_leave])
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center.add_child(_build_panel(game))
 	b_resume.grab_focus()
@@ -1037,6 +1057,12 @@ static func show_end(game, victory: bool) -> void:
 		btn_save.set_meta("copy", true)
 	var btn_retry := button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(614, 54))
 	var btn_menu := button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
+	var btn_leave := button(game, QUIT, game.leave_game, ScrapUI.ORANGE, Vector2(198, 50))
+	btn_leave.set_meta("quit", true)
+	for b: Button in [btn_menu, btn_save, btn_leave]:
+		b.custom_minimum_size.x = 198
+		b.add_theme_font_size_override("font_size", 18)
+		_tight(b)
 	var choices: Array[Control] = [btn_retry, btn_menu]
 	if may_go_on:
 		var btn_on := button(game, "WEITERKÄMPFEN  ·  ÜBERNIMM DAS WRACK", game.go_endless, ScrapUI.ORANGE, Vector2(614, 54))
@@ -1046,11 +1072,13 @@ static func show_end(game, victory: bool) -> void:
 	box.add_child(btn_retry)
 	small.add_child(btn_menu)
 	small.add_child(btn_save)
+	small.add_child(btn_leave)
 	box.add_child(small)
 	box.add_child(saved)
-	wire_horizontal_focus([btn_menu, btn_save])
-	btn_save.focus_neighbor_top = btn_retry.get_path()
-	btn_save.focus_neighbor_bottom = choices[0].get_path()
+	wire_horizontal_focus([btn_menu, btn_save, btn_leave])
+	for b: Button in [btn_save, btn_leave]:
+		b.focus_neighbor_top = btn_retry.get_path()
+		b.focus_neighbor_bottom = choices[0].get_path()
 	wire_vertical_focus(choices)
 	choices[0].grab_focus()
 	if fought:

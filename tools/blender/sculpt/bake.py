@@ -10,9 +10,14 @@ import numpy as np
 OUT = os.environ.get("SCULPT_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "assets", "sculpt")
 
 
-def light_mesh(clay, faces, smooth=0):
-    """The skin of the clay, reduced to about `faces` triangles."""
+def light_mesh(clay, faces, smooth=0, swell=0.0):
+    """The skin of the clay, reduced to about `faces` triangles. `swell`: joints narrower than twice this
+    are closed first. A mesh full of tiny tunnels cannot be reduced; the relief shows them anyway."""
+    if swell:
+        clay.d -= swell
     pts, tris, quads = clay.surface()
+    if swell:
+        clay.d += swell
     me = bpy.data.meshes.new("raw")
     count = len(tris) + len(quads)
     loops = np.concatenate([tris.ravel(), quads.ravel()]).astype(np.int32)
@@ -32,6 +37,14 @@ def light_mesh(clay, faces, smooth=0):
     low = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(ob)
     bpy.data.meshes.remove(me)
+    if swell:
+        low = _whole(low)
+        co = np.empty(len(low.vertices) * 3, np.float32)
+        low.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        q = clay.settle(np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1), swell * 1.6)
+        low.vertices.foreach_set("co", np.stack([q[:, 0], -q[:, 2], q[:, 1]], 1).ravel())
+        low.update()
     # The skin has to face outwards.
     low.calc_loop_triangles()
     mid = np.array([sum((low.vertices[i].co for i in p.vertices), low.vertices[0].co * 0) / len(p.vertices) for p in list(low.polygons)[:200]])
@@ -41,6 +54,34 @@ def light_mesh(clay, faces, smooth=0):
     if (np.stack([nor[:, 0], nor[:, 2], -nor[:, 1]], 1) * g).sum() < 0:
         low.flip_normals()
     return low
+
+
+def _whole(me, least=12):
+    """Without crumbs: loose pieces of fewer than `least` triangles."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    seen, crumbs = set(), []
+    for face in bm.faces:
+        if face in seen:
+            continue
+        heap, piece = [face], []
+        seen.add(face)
+        while heap:
+            f = heap.pop()
+            piece.append(f)
+            for e in f.edges:
+                for g in e.link_faces:
+                    if g not in seen:
+                        seen.add(g)
+                        heap.append(g)
+        if len(piece) < least:
+            crumbs += piece
+    bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return me
 
 
 def folded_over(ob, clay, size=700):

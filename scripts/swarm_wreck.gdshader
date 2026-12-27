@@ -1,7 +1,7 @@
 shader_type spatial;
 // Enemies that fall apart, each one the way it was killed. The whole flight is worked out here.
 // INSTANCE_CUSTOM: start, style (see Wrecks3D.STYLES), direction of the blow, colour seed (+2 for elites).
-render_mode specular_disabled, world_vertex_coords;
+render_mode specular_disabled, world_vertex_coords, depth_draw_always;
 #include "res://scripts/comic.gdshaderinc"
 #include "res://scripts/swarm_paint.gdshaderinc"
 
@@ -114,6 +114,9 @@ void fragment() {
 	EMISSION = emit;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
+#ifdef AFTER_INK
+	ALPHA = 1.0;
+#endif
 }
 
 void light() {

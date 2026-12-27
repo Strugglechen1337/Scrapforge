@@ -1,5 +1,5 @@
 // How the parts of a swarm machine move, see enemy_swarm_3d.gd.
-// 0 legs swing sideways (2, 4 or 6 of them), 1 biped, 2 wings, 4 four jointed legs
+// 0 legs swing sideways (2, 4 or 6 of them), 1 biped, 2 wings, 4 four jointed legs, 5 rotors
 uniform int gait_mode = 0;
 uniform vec3 pivots[10];
 
@@ -46,6 +46,8 @@ mat3 swarm_walk(int part, float walk, float charge, float now, inout vec3 v) {
 				pivot = pivots[part - 4];
 			}
 			r = rot_x(-sin(ph) * 0.42);
+		} else if (gait_mode == 5) {
+			r = rot_y(now * 31.0 * side + float(part));
 		} else {
 			r = rot_z(sin(now * 62.0 + float(part)) * 0.55 * side);
 		}

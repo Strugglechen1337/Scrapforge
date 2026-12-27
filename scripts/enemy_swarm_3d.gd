@@ -28,8 +28,18 @@ const LOOKS := {
 	"drone": [Color("a9acad"), 2, 1.0, [Vector3(0.16, 0.74, 0.05), Vector3(0.16, 0.70, -0.1), Vector3.ZERO]],
 }
 
-## These have a sculpted skin, see tools/blender/sculpt/build_swarm.py.
-const SCULPTED := ["crawler", "hopper", "bearer", "scorcher", "quadcannon", "hauler", "beast", "drone"]
+## These have a sculpted skin, see tools/blender/sculpt/build_swarm.py. Model: paint, and where it moves
+## unlike the plain one: gait (5 rotors) and joints.
+const SCULPTED := {
+	"crawler": [Color("5d6064")],
+	"hopper": [Color("7e3a2a")],
+	"bearer": [Color("48617a"), 1, [Vector3(0.22, 0.66, 0.0), Vector3(0.26, 0.38, 0.05), Vector3(0.48, 1.16, -0.02)]],
+	"scorcher": [Color("8a3b28"), 1, [Vector3(0.22, 0.66, 0.0), Vector3(0.26, 0.38, 0.05), Vector3(0.48, 1.16, -0.02)]],
+	"quadcannon": [Color("626e3e")],
+	"hauler": [Color("6b6a64")],
+	"beast": [Color("88491f"), 4, [Vector3(0.33, 0.70, 0.26), Vector3(0.31, 0.66, -0.46), Vector3(0.38, 0.38, 0.16), Vector3(0.36, 0.38, -0.34)]],
+	"drone": [Color("5f7f90"), 5, [Vector3(0.43, 0.62, 0.27), Vector3(0.43, 0.64, -0.29), Vector3.ZERO]],
+}
 
 ## model, paint, accent, rust, glow
 const BOSS_LOOKS := {
@@ -39,11 +49,21 @@ const BOSS_LOOKS := {
 	BossAttacks.HELLBRINGER: ["hellbringer", Color("544e49"), Color("7a2f20"), 0.34, 2.6],
 	BossAttacks.IRON_SWARM: ["iron_swarm", Color("6b7250"), Color("8a6a2c"), 0.24, 2.2],
 }
+## Paint and second paint of the sculpted ones, see tools/blender/sculpt/build_bosses.py.
+const BOSS_STEEL := {
+	BossAttacks.APOCALYPSE: [Color("84392a"), Color("55585c")],
+	BossAttacks.GOLIATH: [Color("6a6258"), Color("8a3b26")],
+	BossAttacks.REAPER: [Color("4d6078"), Color("8a3428")],
+	BossAttacks.HELLBRINGER: [Color("5e5650"), Color("96441f")],
+	BossAttacks.IRON_SWARM: [Color("5f6a42"), Color("94702a")],
+}
 ## These walk on four legs, the others on two.
 const CRAWLERS := [BossAttacks.APOCALYPSE, BossAttacks.IRON_SWARM]
 
 var batches := {}
 var bomb_core: MultiMeshInstance3D
+## Node: what casts its shadow, see ComicLook.shadow_twin.
+var twins := {}
 var contact_shadows: MultiMeshInstance3D
 var elite_lights: Array[OmniLight3D] = []
 
@@ -96,7 +116,7 @@ static func sculpted_mesh(model: String) -> Mesh:
 
 static func sculpted_look(model: String, shader: String, params := {}) -> ShaderMaterial:
 	var mat := ComicLook.shader_material(shader, params)
-	mat.set_shader_parameter("paint", LOOKS[model][0])
+	mat.set_shader_parameter("paint", SCULPTED[model][0])
 	mat.set_shader_parameter("mixed_paint", model in ["crawler", "hopper"])
 	ComicLook.sculpt_mech(mat, "foe_" + model)
 	return mat
@@ -114,13 +134,17 @@ func _ready() -> void:
 			elite_lights.append(el)
 	for model: String in LOOKS:
 		var look: Array = LOOKS[model]
+		var clay: bool = model in SCULPTED and not ComicLook.lite()
+		if clay and SCULPTED[model].size() > 1:
+			look = [look[0], SCULPTED[model][1], look[2], SCULPTED[model][2]]
 		var joints := PackedVector3Array([Vector3.ZERO])
 		for joint: Vector3 in look[3]:
 			joints.append(joint)
 			joints.append(joint * Vector3(-1, 1, 1))
 		joints.resize(10)
-		if model in SCULPTED and not ComicLook.lite():
+		if clay:
 			batches[model] = batch(sculpted_mesh(model), sculpted_look(model, "sculpt_swarm", {"gait_mode": look[1], "pivots": joints}), CAPACITY)
+			_give_shadow(batches[model], "sculpt_swarm")
 			continue
 		batches[model] = batch(ComicLook.mesh(model), ComicLook.shader_material("comic_swarm", {
 			"paint": look[0], "gait_mode": look[1], "pivots": joints, "mixed_paint": model in ["crawler", "hopper"],
@@ -151,10 +175,16 @@ func contact_shadow_mesh() -> QuadMesh:
 func set_shadow_detail(enabled: bool) -> void:
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for model: String in batches:
-		batches[model].cast_shadow = mode
+		if twins.has(batches[model]):
+			twins[batches[model]].visible = enabled
+		else:
+			batches[model].cast_shadow = mode
 	for kind: int in rigs:
-		for node in rigs[kind].root.find_children("*", "MeshInstance3D", true, false):
-			node.cast_shadow = mode
+		for node: MeshInstance3D in rigs[kind].parts.values():
+			if twins.has(node):
+				twins[node].visible = enabled
+			else:
+				node.cast_shadow = mode
 
 
 func batch(mesh: Mesh, material: Material, count: int) -> MultiMeshInstance3D:
@@ -173,6 +203,13 @@ func batch(mesh: Mesh, material: Material, count: int) -> MultiMeshInstance3D:
 	return instance
 
 
+func _give_shadow(node: GeometryInstance3D, shader: String) -> void:
+	var twin := ComicLook.shadow_twin(node, shader)
+	if twin:
+		twin.visible = false
+		twins[node] = twin
+
+
 func visible_count(model: String) -> int:
 	return batches[model].multimesh.visible_instance_count
 
@@ -180,14 +217,22 @@ func visible_count(model: String) -> int:
 # -- bosses -------------------------------------------------------------------------------------
 func _build_rig(kind: int) -> Dictionary:
 	var look: Array = BOSS_LOOKS[kind]
-	var root := ComicLook.scene(look[0])
+	var clay := not ComicLook.lite()
+	var root := ComicLook.sculpt_scene("boss_" + look[0]) if clay else ComicLook.scene(look[0])
 	root.visible = false
 	add_child(root)
-	var mat := ComicLook.shader_material("comic", {"paint": look[1], "accent": look[2], "rust": look[3], "glow": look[4], "detail": 0.75})
+	var mat: ShaderMaterial
+	if clay:
+		mat = ComicLook.shader_material("sculpt_boss", {"paint": BOSS_STEEL[kind][0], "accent": BOSS_STEEL[kind][1], "glow": look[4]})
+		ComicLook.sculpt_mech(mat, "boss_" + look[0])
+	else:
+		mat = ComicLook.shader_material("comic", {"paint": look[1], "accent": look[2], "rust": look[3], "glow": look[4], "detail": 0.75})
 	var parts := {}
 	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		node.material_override = mat
 		parts[String(node.name)] = node
+		if clay:
+			_give_shadow(node, "sculpt_boss")
 	var legs: Array[Node3D] = []
 	for part: String in (["leg_0", "leg_1", "leg_2", "leg_3"] if kind in CRAWLERS else ["thigh_l", "thigh_r", "shin_l", "shin_r"]):
 		legs.append(parts[part])
@@ -343,7 +388,7 @@ func _set_owner(rig: Dictionary, kind: int, owner_: String) -> void:
 	rig.owner = owner_
 	var look: Array = BOSS_LOOKS[kind]
 	var mat: ShaderMaterial = rig.mat
-	mat.set_shader_parameter("accent", ScrapUI.ORANGE if owner_ == "player" else look[2])
+	mat.set_shader_parameter("accent", ScrapUI.ORANGE if owner_ == "player" else (look[2] if ComicLook.lite() else BOSS_STEEL[kind][1]))
 	mat.set_shader_parameter("glow_tint", ScrapUI.CYAN if owner_ == "player" else Color.WHITE)
 	mat.set_shader_parameter("glow", 0.0 if owner_ == "wreck" else look[4])
 
