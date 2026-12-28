@@ -37,3 +37,43 @@ jobs:
               exit $code
             }
           done
+
+  linux-build:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Cache Godot and Linux export templates
+        id: godot-cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/godot-4.7.2
+            ~/.local/share/godot/export_templates/4.7.2.stable
+          key: godot-4.7.2-linux-only-templates-v1
+      - name: Download Godot and Linux templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          templates="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$HOME/godot-4.7.2" "$templates"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          curl -fL "$base/Godot_v4.7.2-stable_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d "$HOME/godot-4.7.2"
+          curl -fL "$base/Godot_v4.7.2-stable_export_templates.tpz" -o /tmp/templates.zip
+          unzip -qj /tmp/templates.zip 'templates/linux_*.x86_64' templates/version.txt -d "$templates"
+          rm -f /tmp/godot.zip /tmp/templates.zip
+      - name: Export Linux x86_64 build
+        run: bash tools/build_linux.sh "$HOME/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64"
+      - name: Verify Linux build output
+        run: |
+          test -x build/linux/Scrapforge.x86_64
+          test -s build/linux/Scrapforge.pck
+          test -s build/Scrapforge-linux-x86_64.zip
+      - name: Upload Linux build artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Scrapforge-linux-x86_64
+          path: build/Scrapforge-linux-x86_64.zip
+          retention-days: 14

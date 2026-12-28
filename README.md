@@ -34,7 +34,7 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 | | |
 |---|---|
 | 🤖 **5 Mechs, 2 Piloten** | Jeder Mech mit eigener Startwaffe und eigenem Tempo. Rex und Nova haben je fünf Outfits. |
-| 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution, und sieben Paare ergeben eine Kombo. |
+| 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution, und zehn Paare ergeben eine Kombo. |
 | 📅 **Tageseinsatz** | Jeden Tag eine Runde mit Sonderregeln, für alle gleich. Ergebnis kopieren und vergleichen. |
 | 💥 **Alles geht kaputt** | Häuser, Autos und Container stürzen ein und brennen. Auch dein Mech zeigt jeden Treffer. |
 | ☢️ **Atomrakete** | Elitegegner tragen ab und zu einen Sprengkopf. Einsammeln, zurücklehnen. |
@@ -77,6 +77,7 @@ Beim Start schaut das Spiel nach, ob es eine neue Version gibt, und zeigt sie an
 | Schub (kurz unverwundbar) | Umschalt | X oder RB | SCHUB |
 | Notausstieg | Leertaste, E oder Enter | A, X, Y oder RB | irgendwo tippen |
 | Karten neu würfeln | R | Y | antippen |
+| Karte sperren (für diesen Lauf) | X | LB | antippen |
 | Pause | Escape | Start | antippen |
 
 Der Mech zielt von selbst. Wer lieber selbst zielt, schaltet in den Einstellungen `SELBST ZIELEN` ein und nimmt den rechten Stick oder die Maus. In Panzer und Fundstücke steigt der Pilot ein, wenn er eine Sekunde daneben steht.
@@ -97,7 +98,13 @@ godot --headless --editor --path . --quit
 for t in tests/test_*.gd; do godot --headless --path . --script "res://$t" || exit 1; done
 ```
 
-Exportvorgaben für Windows x86-64, Linux x86-64 und Android arm64 liegen bei. Ein Android-Export braucht zusätzlich Android SDK, JDK 17 und einen Debug-Schlüssel in den Godot-Einstellungen.
+Exportvorgaben für Windows x86-64, Linux x86-64 und Android arm64 liegen bei. Ein Linux-Build lässt sich lokal direkt per Skript bauen:
+
+```sh
+bash tools/build_linux.sh
+```
+
+Bei jedem Push und Pull Request baut CI zusätzlich automatisch das Linux-x86-64-Paket als herunterladbares Artefakt. Ein Android-Export braucht zusätzlich Android SDK, JDK 17 und einen Signaturschlüssel in den Godot-Einstellungen.
 
 Ein gepushtes Tag wie `v0.4.0` baut alle drei Versionen und veröffentlicht sie als Release. Die APK wird dabei mit dem Schlüssel aus dem Secret `ANDROID_DEBUG_KEYSTORE` (Base64) signiert, damit Updates zueinander passen.
 
