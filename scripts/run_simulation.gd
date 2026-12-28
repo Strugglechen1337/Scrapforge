@@ -86,16 +86,20 @@ static func toughen(game, enemy: Dictionary) -> Dictionary:
 	return enemy
 
 
+static func _pick(game, from: Array) -> Variant:
+	return from[game.dice.randi() % from.size()]
+
+
 static func spawn_boss(game) -> void:
 	if game.boss_spawned:
 		return
 	game.boss_spawned = true
 	game.play_sfx(&"boss")
 	game.play_music("boss")
-	var b_kind: int = game.next_boss if game.next_boss >= 0 else ArenaCatalog.bosses(game.progress.selected_arena).pick_random()
+	var b_kind: int = game.next_boss if game.next_boss >= 0 else _pick(game, ArenaCatalog.bosses(game.progress.selected_arena))
 	if game.endless and game.next_boss < 0:
 		# Every machine turns up now, never the same one twice in a row.
-		b_kind = CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind).pick_random()
+		b_kind = _pick(game, CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind))
 	var boss := toughen(game, make_enemy(b_kind, game.player + Vector2(215, 25)))
 	boss["intro"] = 1.35
 	RunBanner.say(game, BossAttacks.NAMES[b_kind], "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
