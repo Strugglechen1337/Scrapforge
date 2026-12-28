@@ -569,6 +569,18 @@ func in_run() -> bool:
 	return mode in ["playing", "upgrade", "pause"] or (mode == "settings" and resume_mode == "pause")
 
 
+## [SPIEL BEENDEN]: a run that is still going is settled first, exactly as if it had been given up.
+func leave_game() -> void:
+	settle_run()
+	get_tree().quit()
+
+
+func settle_run() -> void:
+	if in_run() and not run_scrap_banked and not autoplay:
+		run_scrap_banked = true
+		_bank_run(endless)
+
+
 ## The app may be closed at any moment: writes down what this run is worth so far. If the run goes on and
 ## ends the usual way, _bank_run() takes the note back.
 func secure_run() -> void:
@@ -610,7 +622,7 @@ func _go_back() -> void:
 		updater.go_back()
 		return
 	if mode == "menu":
-		get_tree().quit()
+		leave_game()
 		return
 	var press := InputEventAction.new()
 	press.action = "ui_cancel"
@@ -769,7 +781,8 @@ func start_game() -> void:
 	daily_result = {}
 	dice = RandomNumberGenerator.new()
 	if daily.is_empty():
-		dice.randomize()
+		# From the global generator, so that seed() in a test fixes the whole run.
+		dice.seed = randi()
 	else:
 		dice.seed = daily.seed
 	AudioManager.play_music("combat")

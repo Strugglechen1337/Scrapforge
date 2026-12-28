@@ -21,6 +21,12 @@ func _initialize() -> void:
 func run() -> void:
 	var theme_res := load("res://ui/theme.tres") as Theme
 	assert(theme_res != null)
+	# Linux has none of the system faces: the shipped one must hold the letters and stay narrow.
+	assert(ScrapUI.has_face(["DejaVu Sans", "arial narrow"]) and not ScrapUI.has_face(["DejaVu Sans"]))
+	var shipped := ScrapUI._shipped(700, 1)
+	for letter in "AZazÄÖÜäöüß0189%×·–—„“":
+		assert(shipped.base_font.has_char(letter.unicode_at(0)), letter)
+	assert(shipped.get_string_size("FREISCHALTUNGEN", 0, -1, 40).x < 330.0)
 	# Expanded canvases occupy the full window; a notch must be excluded.
 	var normal := ScrapUI.safe_layout(Vector2(1920, 1080), Rect2(0, 0, 1920, 1080))
 	assert(normal.is_equal_approx(Rect2(0, 0, 1920.0 / 1.35, 800)))

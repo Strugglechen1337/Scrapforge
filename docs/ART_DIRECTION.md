@@ -63,7 +63,9 @@ Regeln:
   nie als weicher Verlauf.
 - Konturen zeichnet `scripts/ink_outline.gdshader` für das ganze Bild aus der
   Tiefe. Kein Modell bringt eigene Konturen mit. Transparente Effekte liegen
-  darüber.
+  darüber. Gegner und Bosse bekommen keine Konturen (`REAL` in
+  `scripts/comic_look.gd`): verrosteter Stahl mit ausgeblichenem Lack
+  (jeder Typ hat seine Farbe) und rot glühenden Augen.
 - Glow kommt nur von leuchtenden Flächen und Effekten. SSAO und volumetrischer
   Nebel laufen nur im Hangar.
 - Tonemapping filmisch (ACES oder AgX). Schwarz bleibt Schwarz, aber der Boden
@@ -74,7 +76,8 @@ Regeln:
 
 ## 5. Materialien
 
-- Modelle tragen keine Texturen. Farbe, Umgebungsverdeckung und Oberflächenart
+- Gegner, Bosse und Mechs tragen gebackene Texturen (`tools/blender/sculpt/`).
+  Alle übrigen Modelle tragen keine: Farbe, Umgebungsverdeckung und Oberflächenart
   stehen in den Vertexdaten (`tools/blender/concept/kit.py`), Rost, Kratzer,
   Tarnmuster und Pinselstriche rechnet der Shader. Einzige Textur ist
   `assets/comic/grunge.png`.
@@ -94,8 +97,8 @@ Richtwerte, keine harten Grenzen. Bei Überschreitung FPS-Report prüfen.
 |---|---|
 | Spieler-Mech (gesamt, ohne Module) | bis 27.000 |
 | Waffen- und Zusatzmodul | bis 4.000, Minigun und Raketenwerfer bis 18.000 |
-| Schwarmgegner (instanziert) | bis 3.600 |
-| Boss | bis 12.000 |
+| Schwarmgegner (instanziert) | bis 5.300 |
+| Boss | bis 40.000 |
 | Haus | bis 3.500 |
 
 - Maßstab: 1 Einheit = 1 Meter. Der Spieler-Mech ist rund 2,5 m hoch, Bosse etwa

@@ -140,6 +140,12 @@ static func show(game, victory: bool) -> void:
 		btn_save.set_meta("copy", true)
 	var btn_retry := GameMenus.button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(614, 54))
 	var btn_menu := GameMenus.button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
+	var btn_leave := GameMenus.button(game, GameMenus.QUIT, game.leave_game, ScrapUI.ORANGE, Vector2(198, 50))
+	btn_leave.set_meta("quit", true)
+	for b: Button in [btn_menu, btn_save, btn_leave]:
+		b.custom_minimum_size.x = 198
+		b.add_theme_font_size_override("font_size", 18)
+		GameMenus._tight(b)
 	var choices: Array[Control] = [btn_retry, btn_menu]
 	var fade_rows: Array[Control] = [btn_retry, small]
 	if may_go_on:
@@ -151,11 +157,13 @@ static func show(game, victory: bool) -> void:
 	box.add_child(btn_retry)
 	small.add_child(btn_menu)
 	small.add_child(btn_save)
+	small.add_child(btn_leave)
 	box.add_child(small)
 	box.add_child(saved)
-	GameMenus.wire_horizontal_focus([btn_menu, btn_save])
-	btn_save.focus_neighbor_top = btn_retry.get_path()
-	btn_save.focus_neighbor_bottom = choices[0].get_path()
+	GameMenus.wire_horizontal_focus([btn_menu, btn_save, btn_leave])
+	for b: Button in [btn_save, btn_leave]:
+		b.focus_neighbor_top = btn_retry.get_path()
+		b.focus_neighbor_bottom = choices[0].get_path()
 	GameMenus.wire_vertical_focus(choices)
 	choices[0].grab_focus()
 	if fought:

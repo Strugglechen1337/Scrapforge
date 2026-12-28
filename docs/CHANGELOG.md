@@ -10,7 +10,20 @@
 - **Deterministischer Tageseinsatz & Bugfixes:** Wellen, Zwischenaufträge und Arena-Gefahren folgen im Tageseinsatz demselben Seed; Sandsturm drückt Piloten zu Fuß nicht mehr in Häuser; Updater akzeptiert auch `HTTP 200`-Vollantworten.
 - **Performance & deutlich kleinere Downloads:** Spatial Grid für Projektil- und Explosionsabfragen, ~180 MB ungenutzte Altlasten entfernt, optimierte Textur-Import-Limits für Sculpt-Assets, Android jetzt als Release-APK und automatischer Linux-x86-64-Build in CI.
 
-## 0.5.0
+## 0.5.3 (27.12.2026)
+
+- **Linux:** Die Oberfläche bringt jetzt eine eigene schmale Schrift mit. Bisher waren Titel und Knöpfe dort zu breit, weil die Schriften von Windows und Android fehlen.
+
+## 0.5.2 (27.12.2026)
+
+- **Gegner:** Alle Gegner sind größer und besser zu erkennen, die kleinen um rund ein Drittel, die großen um rund ein Viertel, die Bosse um ein Siebtel. Trefferflächen und Abstände sind mitgewachsen.
+
+## 0.5.1 (27.12.2026)
+
+- **Spiel beenden:** Der Knopf steht jetzt im Hauptmenü, in der Pause und nach jeder Runde, unter Windows, Linux und Android. In der Pause fragt er einmal nach. Eine laufende Runde wird vorher abgerechnet wie beim Aufgeben: Schrott, Rekorde und Rang bleiben erhalten.
+- **Gegner:** Alle acht Maschinen und die fünf Bosse sind neu gebaut: verrosteter Stahl mit abgeblättertem Lack in Rostrot, Oliv, Stahlblau und Rostorange, keine gezeichneten Umrisse mehr, rot glühende Augen. Der Jäger trägt lange Klingen, der Schildträger eine Tür aus Panzerplatten, der Flammenwerfer Kessel auf dem Rücken, der Rammbock vier Gelenkbeine, und die Drohne fliegt mit vier Rotoren.
+
+## 0.5.0 (27.12.2026)
 
 - **Tageseinsatz:** Jeden Tag eine Runde mit fester Arena, festem Mech, zwei Startwaffen, zwei Sonderregeln und festem Boss. Alle spielen dasselbe, Hangar-Upgrades zählen nicht. Das Ergebnis lässt sich kopieren und an Freunde schicken; beim ersten Versuch über eine Minute gibt es 150 Schrott.
 - **Waffen-Kombos:** Sieben Paare können mehr als ihre Teile, etwa Kälte und Feuer für eine Dampfexplosion oder Blitzspule und Minen für ein Blitzgitter. Beim Aufstieg zeigt ein violettes Schild, was zusammenpasst, und die Pause listet die aktiven Kombos.

@@ -5,6 +5,24 @@ extends RefCounted
 const END_PAUSE := 1.5
 
 
+const QUIT := "SPIEL BEENDEN"
+const QUIT_SURE := "SICHER?  NOCHMAL DRÜCKEN"
+
+
+## Leaves the game out of a run. The first press only asks; whoever moves on to another button takes it back.
+static func _quit_button(game, min_size: Vector2) -> Button:
+	var b := button(game, QUIT, func(): pass, ScrapUI.ORANGE, min_size)
+	b.pressed.connect(func():
+		if b.text == QUIT:
+			b.text = QUIT_SURE
+		else:
+			game.leave_game()
+	)
+	b.focus_exited.connect(func(): b.text = QUIT)
+	b.set_meta("quit", true)
+	return b
+
+
 static func button(game, text: String, action: Callable, accent: Color = ScrapUI.ORANGE, min_size := Vector2(380, 54)) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -83,7 +101,7 @@ static func show_menu(game) -> void:
 		game.show_unlocks()
 		game.unlocks_back = "menu"
 	var focus_controls: Array[Control] = []
-	for entry in [[TranslationServer.translate("SPIELEN"), game.show_mutations], [TranslationServer.translate("TAGESEINSATZ"), game.show_daily], [TranslationServer.translate("HANGAR"), game.show_hangar], [TranslationServer.translate("FREISCHALTUNGEN"), open_unlocks], [TranslationServer.translate("EINSTELLUNGEN"), open_settings], [TranslationServer.translate("BEENDEN"), func(): game.get_tree().quit()]]:
+	for entry in [[TranslationServer.translate("SPIELEN"), game.show_mutations], [TranslationServer.translate("TAGESEINSATZ"), game.show_daily], [TranslationServer.translate("HANGAR"), game.show_hangar], [TranslationServer.translate("FREISCHALTUNGEN"), open_unlocks], [TranslationServer.translate("EINSTELLUNGEN"), open_settings], [TranslationServer.translate(QUIT), game.leave_game]]:
 		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 54))
 		b.add_theme_font_size_override("font_size", 27)
 		b.add_theme_font_override("font", ScrapUI.font(700, 1))
@@ -305,10 +323,12 @@ static func show_pause(game) -> void:
 	box.add_child(b_resume)
 	box.add_child(b_settings)
 	box.add_child(b_quit)
+	var b_leave := _quit_button(game, Vector2(390, 54))
+	box.add_child(b_leave)
 	var kept := heading("DEINEN SCHROTT BEHÄLTST DU  ·  EIN SIEG BRINGT 50 % MEHR", 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	kept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(kept)
-	wire_vertical_focus([b_resume, b_settings, b_quit])
+	wire_vertical_focus([b_resume, b_settings, b_quit, b_leave])
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	center.add_child(_build_panel(game))
 	b_resume.grab_focus()

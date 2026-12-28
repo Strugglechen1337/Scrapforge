@@ -53,7 +53,7 @@ func run() -> void:
 		many.visible_instance_count = 0
 		own.heaps[model] = {"many": many, "look": ShaderMaterial.new(), "since": PackedFloat32Array()}
 	for i in own.most + 15:
-		own.throw(EnemySwarm3D.SCULPTED[i % 8], game.make_enemy(i % 3, Vector2(i * 10, 0)), i % 8, 0.0)
+		own.throw(EnemySwarm3D.SCULPTED.keys()[i % 8], game.make_enemy(i % 3, Vector2(i * 10, 0)), i % 8, 0.0)
 		own.advance(0.01)
 		check(own.count <= own.most, "nie mehr Wracks als erlaubt")
 	var total := 0
