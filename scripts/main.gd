@@ -77,6 +77,8 @@ var combos := WeaponCombos.new()
 var hazards := ArenaHazards.new()
 ## What this run is about, see RunMode.
 var mission := RunMode.new()
+var ability := RunAbility.new()
+var field := FieldWork.new()
 var tips := Tips.new()
 ## Decides about cards, waves and the boss. In the daily mission it rolls the same for everybody.
 var dice := RandomNumberGenerator.new()
@@ -286,6 +288,7 @@ func _ready() -> void:
 		InputMap.action_add_event(joy_bind[0], jb)
 	setup_dash_action()
 	setup_eject_action()
+	setup_ability_action()
 	autoplay = "--autoplay" in OS.get_cmdline_user_args()
 	shot_menu = "--shot-menu" in OS.get_cmdline_user_args()
 	if "--arena-overview" in OS.get_cmdline_user_args():
@@ -320,6 +323,18 @@ func setup_eject_action() -> void:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = joy_button
 		InputMap.action_add_event("eject", jb)
+
+
+func setup_ability_action() -> void:
+	if InputMap.has_action("ability"):
+		return
+	InputMap.add_action("ability")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_Q
+	InputMap.action_add_event("ability", key)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_Y
+	InputMap.action_add_event("ability", pad)
 
 
 ## Out of the burning mech. Returns whether there was anything to get out of.
@@ -756,6 +771,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		play_sfx(&"menu_confirm")
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("ability") and mode == "playing":
+		ability.try_use(self)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("dash") and mode == "playing":
 		try_dash()
 		get_viewport().set_input_as_handled()
@@ -866,6 +885,8 @@ func start_game() -> void:
 	combos = WeaponCombos.new()
 	hazards = ArenaHazards.new()
 	mission = RunMode.new()
+	ability = RunAbility.new()
+	field = FieldWork.new()
 	tips = Tips.new()
 	if not daily.is_empty():
 		next_boss = int(daily.boss)
@@ -1072,6 +1093,11 @@ func _process(delta: float) -> void:
 		events.update(self, delta)
 		hazards.update(self, delta)
 	mission.update(self, delta)
+	ability.update(self, delta)
+	field.update(self, delta)
+	if mode != "playing":
+		return
+	var foes := delta * ability.foe_pace()
 	combos.update(self, delta)
 	allies.update(self, delta)
 	AudioManager.set_listener(player)
@@ -1079,10 +1105,10 @@ func _process(delta: float) -> void:
 	ride.update(self, delta)
 	if not ride.riding() and not pilot.falling():
 		WeaponLogic.update_player_fire(self, delta)
-	RunSimulation.update_enemies(self, delta)
+	RunSimulation.update_enemies(self, foes)
 	WeaponLogic.update_bullets(self, delta)
 	special.step(self, delta)
-	WeaponLogic.update_enemy_shots(self, delta)
+	WeaponLogic.update_enemy_shots(self, foes)
 	BossAttacks.update_fires(self, delta)
 	nuke.update(self, delta)
 	if ride.riding():

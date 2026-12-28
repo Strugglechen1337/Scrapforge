@@ -753,7 +753,7 @@ func update_view() -> void:
 	swarm.machine = game.ride.machine(game) if game.ride.offered() or game.ride.riding() else {}
 	swarm.camp = game.allies.camp
 	actor().set_heat(1.0 if game.combo.hot() else maxf(0.0, game.combo.heat - 0.5) * 1.4)
-	swarm.update_swarm(boot_enemies if booting() else game.enemies, game.player, get_process_delta_time())
+	swarm.update_swarm(boot_enemies if booting() else (game.enemies if game.field.turned.is_empty() else game.enemies + game.field.turned), game.player, get_process_delta_time())
 	sync_nodes(crystal_nodes, game.crystals.size(), "crystal")
 	if game.mode in ["playing", "end"]:
 		wrecks.advance(delta)

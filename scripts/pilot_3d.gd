@@ -57,6 +57,16 @@ var posed := {}
 var helmeted := true
 ## Seconds the figure stands still for the camera instead of following the game.
 var showing := false
+var veiled := false
+const VEIL := """shader_type spatial;
+render_mode unshaded, blend_mix, shadows_disabled;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.4);
+	float wave = 0.5 + 0.5 * sin(FRAGCOORD.y * 0.35 - TIME * 14.0);
+	ALBEDO = mix(vec3(0.05, 0.30, 0.36), vec3(0.25, 0.95, 1.0), rim * 0.8 + wave * 0.2);
+	ALPHA = 0.72 + 0.2 * rim;
+}
+"""
 
 var clock := 0.0
 var velocity := Vector3.ZERO
@@ -712,3 +722,17 @@ func _step(game) -> void:
 	game.play_sfx(&"mech_step", game.player, 1.9)
 	if step_side == 0 and is_instance_valid(get_parent().effects_3d) and velocity.length() > 2.5:
 		get_parent().effects_3d.step_dust(global_position)
+
+
+## The cloak: only a shimmer runs over the figure.
+func veil(on: bool) -> void:
+	if on == veiled:
+		return
+	veiled = on
+	var film: ShaderMaterial = null
+	if on:
+		film = ShaderMaterial.new()
+		film.shader = Shader.new()
+		film.shader.code = VEIL
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mesh.material_overlay = film

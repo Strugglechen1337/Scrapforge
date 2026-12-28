@@ -32,6 +32,8 @@ func _targets() -> Array:
 	var hull: Dictionary = game.pilot.beacon(game) if not game.pilot.hulls.is_empty() else {}
 	if not hull.is_empty():
 		out.append([hull.pos, BodyStage3D.GOLD if hull.id in PilotCatalog.LEGENDARY else Color("ff9a4a")])
+	if FieldWork.can_fix(game):
+		out.append([game.pilot.wreck.pos, RunMode.REPAIR_GREEN])
 	if not game.magnets.is_empty():
 		out.append([game.magnets[0], ScrapUI.CYAN])
 	if RunSimulation.surging(game):

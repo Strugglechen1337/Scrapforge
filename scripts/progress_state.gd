@@ -146,6 +146,11 @@ var daily_log := {"day": "", "best": 0, "tries": 0, "won": false, "paid": false}
 var held := {}
 
 
+## The special part in the mech that the ability button fires, "" without one.
+func special() -> String:
+	return ""
+
+
 func on_loan() -> bool:
 	return not held.is_empty()
 

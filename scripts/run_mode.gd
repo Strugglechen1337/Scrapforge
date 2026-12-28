@@ -189,6 +189,8 @@ func pace() -> float:
 ## Whom an enemy is after.
 func prey_of(game, enemy: Dictionary) -> Vector2:
 	var prey: Vector2 = game.allies.prey_of(game, enemy)
+	if game.ability.cloaked() and prey == game.player:
+		return game.ability.last_seen
 	if core.is_empty() or prey != game.player:
 		return prey
 	if enemy.kind in CameraFeedback.BOSS_KINDS:

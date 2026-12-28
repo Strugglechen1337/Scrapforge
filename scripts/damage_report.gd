@@ -5,7 +5,7 @@ extends RefCounted
 ## What is not a module of the build.
 const OTHER := {
 	"stomp": "STAMPFER", "nuke": "ATOMRAKETE", "city": "EINSTURZ", "bomb": "KETTENREAKTION", "wreck": "BOSS-WRACK",
-	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG",
+	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG", "charge": "SPRENGLADUNG", "hacked": "ÜBERNOMMENE MASCHINEN", "emp": "EMP-WELLE", "artillery": "ARTILLERIE",
 	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "overheat": "ÜBERHITZUNG",
 }
 

@@ -366,6 +366,26 @@ func climb_in(game, gun: String, at: Vector2) -> void:
 	game.feedback("stomp")
 
 
+## The own mech runs again, with everything it has learned, but far from whole.
+func climb_back(game, hull: float) -> void:
+	_keep(game)
+	var own: String = wreck.body
+	game.player = wreck.pos
+	phase = SEATED
+	game.progress.worn = "" if own == game.progress.selected_chassis else own
+	body = ""
+	hulls.clear()
+	wreck = {}
+	_wear(game, mech)
+	game.hp = game.max_hp() * hull
+	safe = SAFE
+	SwarmPhysics.knock_area(game.enemies, game.player, 230.0, 480.0)
+	game.world_3d.effects_3d.shock_ring(game.player, 210.0, true)
+	game.world_3d.effects_3d.burst(game.player, "level_up")
+	game.play_sfx(&"level_up", game.player, 0.85)
+	game.feedback("stomp")
+
+
 ## How the player moves on tracks. Returns the way of this step.
 func roll(game, delta: float) -> Vector2:
 	var def := ChassisCatalog.get_def(game.progress.body())

@@ -3,6 +3,7 @@ class_name TouchControls
 
 const RADIUS := 80.0
 const DASH_RADIUS := 66.0
+const ABILITY_RADIUS := 50.0
 const PARTS := 16
 ## Lets desktop tests and screenshots use the phone layout.
 static var simulate_phone := false
@@ -58,6 +59,10 @@ func safe_rect() -> Rect2:
 func dash_center() -> Vector2:
 	return safe_rect().end - Vector2.ONE * (DASH_RADIUS + 36.0)
 
+## The special button, left of the thrusters.
+func ability_center() -> Vector2:
+	return dash_center() + Vector2(-DASH_RADIUS - ABILITY_RADIUS - 26.0, 18.0)
+
 ## Where the stick waits for a thumb, above the module row.
 func rest_center() -> Vector2:
 	var safe := safe_rect()
@@ -99,6 +104,8 @@ func _input(event: InputEvent) -> void:
 			return
 		if event.pressed and event.position.distance_to(dash_center()) < DASH_RADIUS * 1.35:
 			if game.has_method("try_dash"): game.try_dash()
+		elif event.pressed and "ability" in game and RunAbility.kind(game) != "" and event.position.distance_to(ability_center()) < ABILITY_RADIUS * 1.3:
+			game.ability.try_use(game)
 		elif event.pressed and active_id == -1 and event.position.x < size.x * 0.5:
 			active_id = event.index
 			var safe := safe_rect()
@@ -128,6 +135,7 @@ func _draw() -> void:
 	_draw_stick(active_id != -1, origin if active_id != -1 else rest_center(), direction)
 	if aims(): _draw_stick(aim_id != -1, aim_origin if aim_id != -1 else aim_center(), aim)
 	_draw_dash()
+	if "ability" in game: RunAbility.draw_button(self, game, ability_center(), ABILITY_RADIUS, "")
 
 func _draw_stick(held: bool, center: Vector2, way_of: Vector2) -> void:
 	var strength := 1.0 if held else 0.6
