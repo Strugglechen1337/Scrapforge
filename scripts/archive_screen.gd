@@ -2,7 +2,7 @@ class_name ArchiveScreen
 extends RefCounted
 ## Everything there is to look up: goals, numbers of all runs, and what the swarm is made of.
 
-const TABS := [["ziele", "ZIELE"], ["statistik", "STATISTIK"], ["bestiarium", "BESTIARIUM"]]
+const TABS := [["ziele", "ZIELE"], ["statistik", "STATISTIK"], ["bestiarium", "BESTIARIUM"], ["waffen", "WAFFEN"]]
 const CARD := Vector2(220, 176)
 const FOES := [
 	["KRABBLER", "Kommt im Schwarm und beißt sich fest.", 0],
@@ -29,6 +29,8 @@ static func show(game, tab := "statistik") -> void:
 			goals(game)
 		"bestiarium":
 			bestiary(game)
+		"waffen":
+			arsenal(game)
 		_:
 			statistics(game)
 
@@ -154,6 +156,64 @@ static func statistics(game) -> void:
 		bar.shown = bar.value
 		bar.ghost = bar.value
 		wide.add_child(bar)
+
+
+## Mastery of every weapon. Pressing one changes its paint.
+static func arsenal(game, held := "") -> void:
+	game.mode = "arsenal"
+	var chosen := frame(game, "waffen")
+	var progress: ProgressState = game.progress
+	var note := GameHUD._on(game.panel, "SCHADEN MIT EINER WAFFE BRINGT IHR RÄNGE: JE +2 % SCHADEN UND EINE LACKIERUNG  ·  DRÜCKEN WECHSELT SIE", Vector2(74, 74), 16, ScrapUI.CYAN)
+	ScrapUI.anchor_horizontal(note, 0.5)
+	var back: Button = game.panel.find_children("*", "Button", true, false).filter(func(b): return not b.has_meta("tab"))[0]
+	var cards: Array[Button] = []
+	for i in WeaponMastery.WEAPONS.size():
+		var id: String = WeaponMastery.WEAPONS[i]
+		var rank := WeaponMastery.rank(progress, id)
+		var paint := WeaponMastery.paint(progress, id)
+		var tint: Color = WeaponMastery.RANKS[rank - 1].tint if rank > 0 else ScrapUI.BORDER_STEEL
+		var card: Button = game.button("", func():
+			if rank > 0:
+				WeaponMastery.next_paint(progress, id)
+				progress.save()
+			arsenal(game, id)
+		, tint, Vector2(220, 196))
+		card.position = Vector2(60 + (i % 5) * 235, 102 + (i / 5) * 204)
+		card.set_meta("weapon", id)
+		game.panel.add_child(card)
+		ScrapUI.anchor_horizontal(card, 0.5)
+		cards.append(card)
+		var photo := TextureRect.new()
+		photo.texture = ModuleRender.painted(game, id, game.definitions[id], paint)
+		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		photo.position = Vector2(12, 8)
+		photo.size = Vector2(196, 104)
+		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(photo)
+		GameHUD._on(card, game.definitions[id].title.to_upper(), Vector2(14, 112), 18, Color.WHITE)
+		GameHUD._on(card, WeaponMastery.RANKS[rank - 1].title if rank > 0 else "OHNE RANG", Vector2(14, 136), 15, tint if rank > 0 else ScrapUI.TEXT_MUTED)
+		if rank > 0:
+			GameHUD._on(card, "LACK: %s" % (WeaponMastery.RANKS[paint - 1].title if paint > 0 else "MECH"), Vector2(96, 138), 13, Color("c9d3dc"), 110, HORIZONTAL_ALIGNMENT_RIGHT)
+		var bar := ForgeBar.new(tint if rank > 0 else ScrapUI.ORANGE, Vector2(192, 9))
+		bar.position = Vector2(14, 160)
+		bar.size = Vector2(192, 9)
+		bar.max_value = 1.0
+		bar.value = WeaponMastery.way(progress, id)
+		bar.shown = bar.value
+		bar.ghost = bar.value
+		card.add_child(bar)
+		var damage := int(progress.mastery.get(id, 0.0))
+		GameHUD._on(card, "MEISTER" if rank == WeaponMastery.RANKS.size() else "%s / %s" % [DailyRun.grouped(damage), DailyRun.grouped(WeaponMastery.RANKS[rank].need)], Vector2(14, 171), 13, ScrapUI.TEXT_MUTED, 192, HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in cards.size():
+		cards[i].focus_neighbor_left = cards[maxi(i - 1, i / 5 * 5)].get_path()
+		cards[i].focus_neighbor_right = cards[mini(i + 1, i / 5 * 5 + 4)].get_path()
+		cards[i].focus_neighbor_top = chosen.get_path() if i < 5 else cards[i - 5].get_path()
+		cards[i].focus_neighbor_bottom = back.get_path() if i >= 10 else cards[i + 5].get_path()
+	for tab: Button in game.panel.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("tab")):
+		tab.focus_neighbor_bottom = cards[2].get_path()
+	back.focus_neighbor_top = cards[12].get_path()
+	(cards[WeaponMastery.WEAPONS.find(held)] if held != "" else chosen).grab_focus()
 
 
 ## How many of this entry of FOES the player has destroyed.

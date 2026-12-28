@@ -10,6 +10,9 @@ var body_material: ShaderMaterial
 ## Weapon materials in the colours of the skin, plain and evolved.
 var gear := {}
 var evolved_gear := {}
+## Weapon -> number of its paint, see WeaponMastery.
+var paints := {}
+var painted := {}
 ## The mech stands taller in the arena than in the hangar.
 var size := 1.0
 var sockets: Dictionary = {}
@@ -175,7 +178,26 @@ func set_skin(value: Resource) -> void:
 	_wear_livery()
 	gear = ComicLook.gear(skin)
 	evolved_gear = ComicLook.gear(skin, true)
+	painted.clear()
 	signature = ""
+
+
+func set_paints(wanted: Dictionary) -> void:
+	if wanted != paints:
+		paints = wanted
+		signature = ""
+
+
+## Materials of a module: the colours of the mech, or the paint the weapon has earned.
+func gear_of(id: String) -> Dictionary:
+	var evolved := UpgradeState.EVOLUTIONS.has(id)
+	var number := int(paints.get(UpgradeState.EVOLUTIONS[id]["weapon"] if evolved else id, 0))
+	if number == 0:
+		return evolved_gear if evolved else gear
+	var key := number * 2 + int(evolved)
+	if not painted.has(key):
+		painted[key] = WeaponMastery.gear(skin, evolved, number)
+	return painted[key]
 
 ## Paint and what hangs on it. Mechs from the map keep the paint they were found in.
 func _wear_livery() -> void:
@@ -253,7 +275,7 @@ func refresh() -> void:
 		var definition: UpgradeDefinition = definitions[id]
 		var level := state.level(id)
 		if level == 0 or not definition.visual_script or not sockets.has(definition.socket): continue
-		var materials := evolved_gear if UpgradeState.EVOLUTIONS.has(id) else gear
+		var materials := gear_of(id)
 		var module: Node3D = definition.visual_script.new()
 		parts.add_child(module)
 		var socket_name: String = state.arm_socket(id) if (id in state.ARM_WEAPONS or id in state.EVOLVED_ARM_WEAPONS) else definition.socket

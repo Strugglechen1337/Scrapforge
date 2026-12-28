@@ -97,6 +97,15 @@ var hangar_tab := "mech"
 var boss_at := RunSimulation.BOSS_AT
 var bosses_down := 0
 var boss_rush := false
+## Order of the bosses in a rush. Empty: all of them.
+var boss_order: Array = []
+## Mission of the campaign that is being played, "" if none, see Campaign.
+var campaign := ""
+var campaign_pick := ""
+var campaign_result := {}
+## Ranks of weapons reached in this run, as [weapon, rank].
+var new_mastery: Array = []
+var radio := Campaign.Radio.new()
 var foot_start := false
 ## Set when the player fights on after the victory.
 var endless := false
@@ -500,6 +509,10 @@ func show_menu() -> void:
 	GameMenus.show_menu(self)
 
 
+func show_campaign() -> void:
+	CampaignScreen.show(self)
+
+
 func show_credits() -> void:
 	GameMenus.show_credits(self)
 
@@ -576,6 +589,8 @@ func _bank_run(victory: bool) -> void:
 		progress.stats["mode_" + mission.id] += 1
 		if daily.is_empty():
 			new_parts = MechParts.reward(self)
+		if not campaign.is_empty():
+			campaign_result = Campaign.win(self)
 	progress.record_best("best_combo", combo.best)
 	if endless:
 		progress.record_best("best_endless", int(elapsed - endless_from))
@@ -592,7 +607,8 @@ func _bank_run(victory: bool) -> void:
 	new_ranks += progress.raise_rank(ranks)
 	if not daily.is_empty() and daily_result.is_empty():
 		DailyRun.finish(self, victory)
-	booked = {"scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
+	new_mastery.append_array(WeaponMastery.earn(progress, report.dealt, booked.get("dealt", {})))
+	booked = {"dealt": report.dealt.duplicate(), "scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
 	progress.save()
 
 
@@ -804,7 +820,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == "modes":
 			show_mutations()
 			get_viewport().set_input_as_handled()
-		elif mode in ["hangar", "credits", "mutations", "daily", "statistics", "bestiary"]:
+		elif mode in ["hangar", "credits", "mutations", "daily", "statistics", "bestiary", "arsenal", "campaign"]:
 			show_menu()
 			get_viewport().set_input_as_handled()
 
@@ -837,6 +853,7 @@ func start_boss_rush() -> void:
 	hp = max_hp()
 	update_hud()
 	boss_at = 30.0
+	boss_order = []
 	next_boss = CameraFeedback.BOSS_KINDS[0]
 
 
@@ -847,6 +864,8 @@ func start_game() -> void:
 	foot_start = false
 	secured_at = 0.0
 	daily_result = {}
+	campaign_result = {}
+	radio = Campaign.Radio.new()
 	dice = RandomNumberGenerator.new()
 	if daily.is_empty():
 		# From the global generator, so that seed() in a test fixes the whole run.
@@ -876,6 +895,8 @@ func start_game() -> void:
 	motes.clear()
 	nuke = Nuke.new()
 	report = DamageReport.new()
+	report.skill = WeaponMastery.skill(progress)
+	new_mastery.clear()
 	magnets.clear()
 	surge = -1
 	next_magnet = WeaponLogic.MAGNET_FIRST
@@ -1104,6 +1125,7 @@ func _process(delta: float) -> void:
 	ability.update(self, delta)
 	field.update(self, delta)
 	works.update(self, delta)
+	radio.update(self, delta)
 	if mode != "playing":
 		return
 	var foes := delta * ability.foe_pace()

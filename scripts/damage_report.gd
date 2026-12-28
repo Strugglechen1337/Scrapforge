@@ -11,12 +11,15 @@ const OTHER := {
 
 ## Source -> hull taken from enemies in this run. Evolutions count for the weapon they came from.
 var dealt := {}
+## Weapon -> factor from its mastery, see WeaponMastery.
+var skill := {}
 
 
 ## Takes hull from an enemy. What goes beyond its last bit of hull does not count.
 static func hit(game, enemy: Dictionary, amount: float, source: String) -> void:
 	var dealt: Dictionary = game.report.dealt
 	var key: String = UpgradeState.EVOLUTIONS[source]["weapon"] if UpgradeState.EVOLUTIONS.has(source) else source
+	amount *= game.report.skill.get(key, 1.0)
 	amount = game.combos.amplify(game, enemy, amount, key)
 	if amount > 0.0:
 		enemy["died_of"] = Wrecks3D.style_of(key)

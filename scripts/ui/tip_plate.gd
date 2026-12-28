@@ -47,12 +47,16 @@ static func broken(text: String) -> PackedStringArray:
 	return out
 
 
-static func _wrapped(text: String, wide: float) -> PackedStringArray:
+static func fold(text: String, wide: float, px: int) -> PackedStringArray:
+	return _wrapped(text, wide, px)
+
+
+static func _wrapped(text: String, wide: float, px := 19) -> PackedStringArray:
 	var face := ScrapUI.font(600, 0)
 	var out := PackedStringArray([""])
 	for word in text.split(" "):
 		var longer := word if out[-1].is_empty() else out[-1] + " " + word
-		if face.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x > wide and not out[-1].is_empty():
+		if face.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > wide and not out[-1].is_empty():
 			out.append(word)
 		else:
 			out[-1] = longer

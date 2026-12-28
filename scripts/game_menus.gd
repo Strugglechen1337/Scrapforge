@@ -90,17 +90,17 @@ static func show_menu(game) -> void:
 	logo.position = Vector2(44, 76)
 	game.panel.add_child(logo)
 	var box := VBoxContainer.new()
-	box.position = Vector2(108, 336)
-	box.add_theme_constant_override("separation", 11)
+	box.position = Vector2(108, 326)
+	box.add_theme_constant_override("separation", 7)
 	game.panel.add_child(box)
 
 	var open_settings := func():
 		game.resume_mode = "menu"
 		game.show_settings()
 	var focus_controls: Array[Control] = []
-	for entry in [[TranslationServer.translate("SPIELEN"), game.show_mutations], [TranslationServer.translate("TAGESEINSATZ"), game.show_daily], [TranslationServer.translate("HANGAR"), game.show_hangar], [TranslationServer.translate("ARCHIV"), func(): ArchiveScreen.show(game)], [TranslationServer.translate("EINSTELLUNGEN"), open_settings], [TranslationServer.translate(QUIT), game.leave_game]]:
-		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 54))
-		b.add_theme_font_size_override("font_size", 27)
+	for entry in [[TranslationServer.translate("SPIELEN"), game.show_mutations], [TranslationServer.translate("KAMPAGNE"), game.show_campaign], [TranslationServer.translate("TAGESEINSATZ"), game.show_daily], [TranslationServer.translate("HANGAR"), game.show_hangar], [TranslationServer.translate("ARCHIV"), func(): ArchiveScreen.show(game)], [TranslationServer.translate("EINSTELLUNGEN"), open_settings], [TranslationServer.translate(QUIT), game.leave_game]]:
+		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 49))
+		b.add_theme_font_size_override("font_size", 25)
 		b.add_theme_font_override("font", ScrapUI.font(700, 1))
 		b.add_theme_color_override("font_color", Color("dfe3e2"))
 		(b.get_theme_stylebox("focus") as ForgeStyle).pointer = true

@@ -64,11 +64,21 @@ static func reward(game) -> Array[String]:
 			progress.scrap += NOTHING_NEW
 			game.last_banked_scrap += NOTHING_NEW
 			break
-		progress.parts.append(id)
+		put(progress, id)
 		found.append(id)
-		if str(progress.fitted.get(DEFS[id].slot, "")) == "":
-			progress.fitted[DEFS[id].slot] = id
 	return found
+
+
+## Into the store, and straight into the mech if that place is empty.
+static func put(progress: ProgressState, id: String) -> void:
+	progress.parts.append(id)
+	if str(progress.fitted.get(DEFS[id].slot, "")) == "":
+		progress.fitted[DEFS[id].slot] = id
+
+
+static func take(game, id: String) -> void:
+	put(game.progress, id)
+	game.new_parts.append(id)
 
 
 static func picture(id: String) -> Texture2D:

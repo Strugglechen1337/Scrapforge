@@ -90,6 +90,10 @@ static func _pick(game, from: Array) -> Variant:
 	return from[game.dice.randi() % from.size()]
 
 
+static func _order(game) -> Array:
+	return CameraFeedback.BOSS_KINDS if game.boss_order.is_empty() else game.boss_order
+
+
 static func spawn_boss(game) -> void:
 	if game.boss_spawned:
 		return
@@ -102,7 +106,7 @@ static func spawn_boss(game) -> void:
 		b_kind = _pick(game, CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind))
 	var boss := toughen(game, make_enemy(b_kind, game.player + Vector2(215, 25)))
 	boss["intro"] = 1.35
-	RunBanner.say(game, BossAttacks.NAMES[b_kind], "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
+	RunBanner.say(game, Campaign.boss_name(game, b_kind), "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
 	game.enemies.append(boss)
 
 
@@ -334,10 +338,10 @@ static func process_deaths(game) -> void:
 				game.feedback("boss_death")
 				if game.mission.boss_down(game):
 					pass
-				elif game.boss_rush and game.bosses_down < CameraFeedback.BOSS_KINDS.size():
+				elif game.boss_rush and game.bosses_down < _order(game).size():
 					game.boss_spawned = false
 					game.boss_at = game.elapsed + 20.0
-					game.next_boss = CameraFeedback.BOSS_KINDS[game.bosses_down]
+					game.next_boss = _order(game)[game.bosses_down]
 					game.crates.append(enemy.pos + Vector2(110, 60))
 					game.motes.reward(enemy.pos, 50)
 					game.play_music("combat")
@@ -365,7 +369,7 @@ static func update_boss_bar_and_end(game) -> void:
 		if not bosses.is_empty():
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
-			game.boss_label.text = BossAttacks.NAMES[bosses[0].kind]
+			game.boss_label.text = Campaign.boss_name(game, bosses[0].kind)
 	if game.mission.failed and not game.won:
 		game.show_end(false)
 		return

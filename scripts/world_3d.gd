@@ -626,13 +626,16 @@ func update_view() -> void:
 	var chassis_id: String = game.progress.selected_chassis
 	if is_instance_valid(robot):
 		robot.set_chassis(game.pilot.wreck.body if not game.pilot.wreck.is_empty() and not game.pilot.wreck.tank else (game.progress.body() if game.pilot.phase == PilotRun.SEATED else robot.chassis_id))
+	var paints := {} if game.progress.on_loan() else WeaponMastery.paints(game.progress)
 	if is_instance_valid(robot):
+		robot.set_paints(paints)
 		robot.set_kit({} if game.progress.on_loan() or robot.chassis_id != chassis_id else game.progress.fitted)
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
+		hangar_robot.set_paints(paints)
 		hangar_robot.set_kit({} if game.progress.on_loan() else game.progress.fitted)
 	apply_arena(game.progress.selected_arena)
-	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "modes", "campaign"]
+	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "arsenal", "modes", "campaign"]
 	if booting():
 		# Behind the start cover: draw the arena with one of everything, so all pipelines exist
 		# before the first fight and nothing stutters or flashes up later.
@@ -684,7 +687,7 @@ func update_view() -> void:
 		hangar_robot.position = Vector3(0.0, 0.0, -1.7) if backdrop else Vector3.ZERO
 		if backdrop:
 			hangar_robot.rotation.y = -0.30
-		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "modes", "campaign"]:
+		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "arsenal", "modes", "campaign"]:
 			# On the title picture the mech stands turned towards the plate and only sways a little.
 			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)
 		hangar_robot.update_parts()

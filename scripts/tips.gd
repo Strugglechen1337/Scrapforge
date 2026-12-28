@@ -63,7 +63,7 @@ static func text(game, id: String) -> String:
 		"leak":
 			return "Die grünen Wolken ziehen weiter. Gegner darin verlieren schneller Leben als du."
 		"laser":
-			return "Der Strahl kommt zurück! Mit %s springst du unbeschadet hindurch." % InputHints.pick("[UMSCHALT]", "[A]", "dem Schub-Knopf")
+			return "Der Strahl kommt zurück! Mit %s springst du unbeschadet hindurch." % InputHints.pick("[UMSCHALT]", "[X]", "dem Schub-Knopf")
 		"rise":
 			return "Geh aus den Kreisen. Was dort aufsteht, ist halb verrostet und fällt schnell."
 	return ""

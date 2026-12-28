@@ -55,6 +55,8 @@ func run_tests() -> void:
 	boss.hp = 0
 	game._process(0.01)
 	assert(game.mode == "end" and game.won)
+	# A part found in the first run could save the second one.
+	game.progress.fitted.clear()
 	game.start_game()
 	game.hp = 0
 	game._process(0.01)

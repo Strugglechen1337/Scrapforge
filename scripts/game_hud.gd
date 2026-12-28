@@ -39,6 +39,9 @@ static func build(game) -> void:
 	words.game = game
 	game.panel.add_child(words)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var voice := RadioPlate.new()
+	voice.game = game
+	game.panel.add_child(voice)
 	var tip := TipPlate.new()
 	tip.game = game
 	game.panel.add_child(tip)

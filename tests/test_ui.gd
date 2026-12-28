@@ -45,7 +45,7 @@ func run() -> void:
 	# 1. Main menu initial focus & gamepad D-Pad navigation
 	assert(game.mode == "menu")
 	assert(game.panel.theme == theme_res)
-	assert(game.menu_buttons.size() == 8)
+	assert(game.menu_buttons.size() == 9)
 	assert(game.menu_buttons.any(func(button): return button.text == "ARCHIV"))
 	game.progress.stats.total_kills = 1234
 	ArchiveScreen.show(game, "statistik")
