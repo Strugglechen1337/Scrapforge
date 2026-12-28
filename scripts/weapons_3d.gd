@@ -6,7 +6,16 @@ var shield_cooldown := 0.0
 var shield_time := 0.0
 
 func damage(game: Node, amount: float) -> void:
-	if game.dash.active() or game.ride.riding() or game.pilot.untouchable():
+	if game.dash.active():
+		if game.dash.reward_dodge():
+			game.combo.add_heat(game, PlayerDash.DODGE_HEAT)
+			if is_instance_valid(game.world_3d):
+				game.world_3d.effects_3d.shock_ring(game.player, 90.0, true)
+			game.play_sfx(&"dash", game.player, 1.45)
+			if not game.autoplay:
+				RunBanner.say(game, "AUSGEWICHEN!", "Schub halb zurück  ·  +Hitze", ScrapUI.CYAN, false, 1.1)
+		return
+	if game.ride.riding() or game.pilot.untouchable():
 		return
 	amount *= (1.0 + (RunSimulation.threat(game) - 1.0) * 0.35) * Difficulty.bite(game)
 	var level: int = game.state.level("shield")

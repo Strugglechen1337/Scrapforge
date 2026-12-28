@@ -307,7 +307,17 @@ static func update(game) -> void:
 	game.time_label.text = "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60]
 	if game.endless:
 		var left := ceili(game.boss_at - game.elapsed)
+		game.endless_label.add_theme_color_override("font_color", Color("ffc873"))
 		game.endless_label.text = "ENDLOS  ·  BOSS KÄMPFT" if game.boss_spawned else "ENDLOS  ·  BOSS IN %d S" % maxi(0, left)
+	elif not game.boss_spawned and game.boss_at - game.elapsed <= 30.0:
+		var left := maxi(1, ceili(game.boss_at - game.elapsed))
+		game.endless_label.add_theme_color_override("font_color", Color("ff5a36") if left <= 10 else Color("ffc873"))
+		game.endless_label.text = "BOSS IN %d S" % left
+	elif not game.combos.active.is_empty():
+		game.endless_label.add_theme_color_override("font_color", ScrapUI.VIOLET.lightened(0.35))
+		game.endless_label.text = "%d %s AKTIV" % [game.combos.active.size(), "KOMBO" if game.combos.active.size() == 1 else "KOMBOS"]
+	else:
+		game.endless_label.text = ""
 	game.combo_panel.show_combo(game.combo)
 	bump(game.scrap_label, thousands(game.total_scrap))
 	bump(game.kills_label, thousands(game.kills))

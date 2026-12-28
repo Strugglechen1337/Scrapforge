@@ -8,12 +8,16 @@ const SPEED := 760.0
 const COOLDOWN := 2.5
 const SHOVE_RADIUS := 62.0
 const SHOVE_STRENGTH := 330.0
+## Share of cooldown refunded and combo heat gained when dashing through an incoming hit.
+const DODGE_REFUND := 0.5
+const DODGE_HEAT := 0.12
 
 var time_left := 0.0
 var cooldown_left := 0.0
 ## Thrusters shorten this.
 var cooldown := COOLDOWN
 var direction := Vector2.ZERO
+var dodged := false
 
 
 func active() -> bool:
@@ -31,12 +35,22 @@ func try_start(wanted: Vector2) -> bool:
 	direction = wanted.normalized()
 	time_left = DURATION
 	cooldown_left = cooldown
+	dodged = false
+	return true
+
+
+## Rewards a well-timed dash that evaded an attack once per dash.
+func reward_dodge() -> bool:
+	if not active() or dodged:
+		return false
+	dodged = true
+	cooldown_left = maxf(0.0, cooldown_left - cooldown * DODGE_REFUND)
 	return true
 
 
 ## Returns the distance to move in this frame.
-func step(delta: float) -> Vector2:
-	cooldown_left = maxf(0.0, cooldown_left - delta)
+func step(delta: float, recharge_rate := 1.0) -> Vector2:
+	cooldown_left = maxf(0.0, cooldown_left - delta * recharge_rate)
 	var used := minf(delta, time_left)
 	time_left = maxf(0.0, time_left - delta)
 	return direction * SPEED * used

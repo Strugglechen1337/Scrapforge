@@ -114,12 +114,22 @@ func run() -> void:
 	game.select_skin("standard", test_cfg)
 	assert(game.selected_skin == "standard")
 
-	# 3. Upgrade selection (Aufstiegs-Auswahl) gamepad focus navigation & confirmation
+	# 3. Upgrade selection (Aufstiegs-Auswahl) gamepad focus navigation, banish & confirmation
 	game.start_game()
 	game.choose_upgrade(true)
 	await process_frame
 	assert(game.mode == "upgrade")
 	assert(game.upgrade_cards.size() == 3)
+	var banish_btn: Array = game.panel.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("banish"))
+	assert(banish_btn.size() == 1)
+	var to_banish: String = game.upgrade_cards[0].get_meta("upgrade_id")
+	banish_btn[0].pressed.emit()
+	await process_frame
+	assert(game.banishing and game.upgrade_cards[0].get_meta("upgrade_id") == to_banish)
+	game.upgrade_cards[0].pressed.emit()
+	await process_frame
+	assert(not game.banishing and game.mode == "upgrade" and to_banish in game.state.banned and game.banishes == UpgradeScreen.BANISHES - 1)
+	assert(game.upgrade_cards.all(func(c): return c.get_meta("upgrade_id") != to_banish))
 	for card in game.upgrade_cards:
 		assert(card.custom_minimum_size.y >= 48 and card.custom_minimum_size.x >= 48)
 	assert(root.gui_get_focus_owner() == game.upgrade_cards[0])

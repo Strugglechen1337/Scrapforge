@@ -4,6 +4,8 @@ class_name UpgradeState
 var levels: Dictionary = {}
 ## What a pilot or a tank can learn. Empty for a mech, which can carry every module.
 var pool: Array = []
+## Modules banished for the rest of this run.
+var banned: Array[String] = []
 
 func level(id: String) -> int:
 	return int(levels.get(id, 0))
@@ -56,7 +58,16 @@ func arm_socket(id: String) -> String:
 	var index := arms.find(id)
 	return "right_arm" if index == 0 else "left_arm"
 
+func banish(id: String) -> bool:
+	if id in banned or EVOLUTIONS.has(id):
+		return false
+	banned.append(id)
+	return true
+
+
 func can_upgrade(id: String) -> bool:
+	if id in banned:
+		return false
 	if not pool.is_empty():
 		if id not in pool or level(id) >= 5:
 			return false

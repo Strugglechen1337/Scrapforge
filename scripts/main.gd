@@ -196,6 +196,8 @@ var mutation_buttons: Array[Button] = []
 var difficulty_buttons: Array[Button] = []
 var upgrade_cards: Array[Button] = []
 var rerolls := UpgradeScreen.REROLLS
+var banishes := UpgradeScreen.BANISHES
+var banishing := false
 var special := SpecialWeapons.new()
 var xp_rest := 0.0
 var hangar_buttons: Array[Button] = []
@@ -798,6 +800,8 @@ func start_game() -> void:
 	next_magnet = WeaponLogic.MAGNET_FIRST
 	white_flash = 0.0
 	rerolls = UpgradeScreen.rerolls(progress)
+	banishes = UpgradeScreen.BANISHES
+	banishing = false
 	next_elite_at = 28.0
 	events = RunEvents.new()
 	allies = RunAllies.new()
@@ -975,18 +979,19 @@ func _process(delta: float) -> void:
 		facing = move_dir.normalized()
 	Aiming.read(self)
 	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / ChassisCatalog.factor(body, "dash")
+	var dash_rate := ComboMeter.DASH_RECHARGE if combo.hot() else 1.0
 	if dash.active():
-		player += dash.step(delta)
+		player += dash.step(delta, dash_rate)
 		move_vel = dash.direction * base_spd
 		SwarmPhysics.plough(enemies, player, dash.direction, PlayerDash.SHOVE_RADIUS, PlayerDash.SHOVE_STRENGTH)
 		if not dash.active() and (ride.riding() or pilot.phase == PilotRun.SEATED):
 			Stomp.land(self, 1.5 if ride.riding() else 1.0)
 	elif pilot.driving() and not ride.riding():
-		dash.step(delta)
+		dash.step(delta, dash_rate)
 		player += pilot.roll(self, delta)
 		move_vel = pilot.drive.velocity
 	else:
-		dash.step(delta)
+		dash.step(delta, dash_rate)
 		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * city.drag(delta) * (1.0 - LIMP_SLOWS * limp())
 		var wanted := move_dir * speed
 		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE)

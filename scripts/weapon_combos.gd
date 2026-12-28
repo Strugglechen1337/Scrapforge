@@ -3,7 +3,7 @@ extends RefCounted
 ## Two weapons that belong together do more than their sum. A combo needs one part from each side at any
 ## level; evolutions count as the weapon they came from. DamageReport.hit() asks amplify() about every hit.
 
-const IDS := ["napalm", "ion", "marked", "shatter", "thermo", "conductor", "minegrid"]
+const IDS := ["napalm", "ion", "marked", "shatter", "thermo", "conductor", "minegrid", "overcharge", "burnbeam", "shrapnel"]
 const DEFS := {
 	"napalm": {"title": "NAPALM", "a": ["flamethrower"], "b": ["rocket", "mortar"], "text": "Raketen und Mörser setzen den Boden in Brand"},
 	"ion": {"title": "IONISIERT", "a": ["plasma"], "b": ["minigun"], "text": "Plasma macht mürbe: Minigun +50 % Schaden"},
@@ -12,12 +12,23 @@ const DEFS := {
 	"thermo": {"title": "THERMOSCHOCK", "a": ["cryo"], "b": ["flamethrower"], "text": "Feuer auf Gefrorene: Dampfexplosion"},
 	"conductor": {"title": "STROMKLINGEN", "a": ["tesla"], "b": ["saw", "disc"], "text": "Klingen verschießen Blitze ringsum"},
 	"minegrid": {"title": "MINENGITTER", "a": ["tesla"], "b": ["mines"], "text": "Jede Mine schleudert Blitze auf vier Gegner"},
+	"overcharge": {"title": "ÜBERLADUNG", "a": ["plasma"], "b": ["railgun"], "text": "Railgun auf Plasma-Ziele: +45 % & Schockwelle"},
+	"burnbeam": {"title": "BRENNSTRAHL", "a": ["flamethrower"], "b": ["laser"], "text": "Laser auf brennende Gegner: +50 % Schaden"},
+	"shrapnel": {"title": "SCHRAPNELL-STURM", "a": ["autocannon"], "b": ["disc"], "text": "Scheiben sprengen erschütterte Ziele ringsum"},
 }
 ## Seconds that ionised and marked enemies stay that way.
 const LASTS := 4.0
 const ION := 1.5
 const MARKED := 1.6
 const SHATTER := 1.6
+const OVERCHARGE := 1.45
+const OVERCHARGE_RADIUS := 120.0
+const OVERCHARGE_DAMAGE := 32.0
+const OVERCHARGE_EVERY := 0.25
+const BURNBEAM := 1.5
+const SHRAPNEL_RADIUS := 110.0
+const SHRAPNEL_DAMAGE := 24.0
+const SHRAPNEL_EVERY := 0.28
 const SHARD_RADIUS := 105.0
 const SHARD_DAMAGE := 26.0
 const STEAM_RADIUS := 100.0
@@ -145,7 +156,7 @@ func amplify(game, enemy: Dictionary, amount: float, weapon: String) -> float:
 	var now: float = game.elapsed
 	match weapon:
 		"plasma":
-			if has("ion"):
+			if has("ion") or has("overcharge"):
 				enemy["ion_until"] = now + LASTS
 		"minigun":
 			if has("ion") and enemy.get("ion_until", -1.0) > now:
@@ -153,21 +164,61 @@ func amplify(game, enemy: Dictionary, amount: float, weapon: String) -> float:
 		"laser":
 			if has("marked"):
 				enemy["marked_until"] = now + LASTS
+			if has("burnbeam") and enemy.get("burn_until", -1.0) > now:
+				return amount * BURNBEAM
 		"drone", "turret":
 			if has("marked") and enemy.get("marked_until", -1.0) > now:
 				return amount * MARKED
 		"autocannon", "railgun", "mortar":
+			if weapon == "autocannon" and has("shrapnel"):
+				enemy["cracked_until"] = now + LASTS
+			var scale := 1.0
+			if weapon == "railgun" and has("overcharge") and enemy.get("ion_until", -1.0) > now:
+				scale *= OVERCHARGE
+				if _ready_again("overcharge", OVERCHARGE_EVERY):
+					_overcharge(game, enemy)
 			if has("shatter") and enemy.get("chill", 0.0) > 0.0:
-				if enemy.hp <= amount * SHATTER:
+				if enemy.hp <= amount * scale * SHATTER:
 					_shatter(game, enemy)
-				return amount * SHATTER
+				scale *= SHATTER
+			return amount * scale
 		"flamethrower":
+			if has("burnbeam"):
+				enemy["burn_until"] = now + LASTS
 			if has("thermo") and enemy.get("chill", 0.0) > 0.0 and _ready_again("steam", STEAM_EVERY):
 				_steam(game, enemy)
 		"saw", "disc":
+			if weapon == "disc" and has("shrapnel") and enemy.get("cracked_until", -1.0) > now and _ready_again("shrapnel", SHRAPNEL_EVERY):
+				_shrapnel(game, enemy)
 			if has("conductor") and _ready_again("arc", ARC_EVERY):
 				arcs(game, enemy.pos, 0.6, 2, ARC_REACH, ARC_DAMAGE, enemy)
 	return amount
+
+
+func _overcharge(game, enemy: Dictionary) -> void:
+	var hurt: float = OVERCHARGE_DAMAGE * game.progress.damage_multiplier()
+	var r_sq := OVERCHARGE_RADIUS * OVERCHARGE_RADIUS
+	for other in game.enemies:
+		if other.hp > 0.0 and not is_same(other, enemy) and other.pos.distance_squared_to(enemy.pos) < r_sq:
+			strike(game, other, hurt, "plasma")
+			other.flash = 0.15
+	SwarmPhysics.knock_area(game.enemies, enemy.pos, OVERCHARGE_RADIUS, 240.0)
+	if is_instance_valid(game.world_3d):
+		game.world_3d.effects_3d.plasma_impact(enemy.pos, OVERCHARGE_RADIUS)
+	game.play_sfx(&"plasma", enemy.pos, 1.2)
+
+
+func _shrapnel(game, enemy: Dictionary) -> void:
+	var hurt: float = SHRAPNEL_DAMAGE * game.progress.damage_multiplier()
+	var r_sq := SHRAPNEL_RADIUS * SHRAPNEL_RADIUS
+	for other in game.enemies:
+		if other.hp > 0.0 and not is_same(other, enemy) and other.pos.distance_squared_to(enemy.pos) < r_sq:
+			strike(game, other, hurt, "shrapnel")
+			other.flash = 0.15
+	SwarmPhysics.knock_area(game.enemies, enemy.pos, SHRAPNEL_RADIUS, 190.0)
+	if is_instance_valid(game.world_3d):
+		game.world_3d.effects_3d.shock_ring(enemy.pos, SHRAPNEL_RADIUS, false)
+	game.play_sfx(&"explosion", enemy.pos, 1.4)
 
 
 func _shatter(game, enemy: Dictionary) -> void:

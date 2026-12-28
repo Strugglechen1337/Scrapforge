@@ -5,8 +5,8 @@ extends Node3D
 
 const STYLES := ["shot", "blast", "burn", "ice", "shock", "plasma", "cut", "crush"]
 const OF := {
-	"flamethrower": "burn", "napalm": "burn", "metal": "burn",
-	"rocket": "blast", "swarm": "blast", "mortar": "blast", "autocannon": "blast", "mines": "blast", "nuke": "blast", "bomb": "blast", "wreck": "blast", "eject": "blast", "blast": "blast",
+	"flamethrower": "burn", "napalm": "burn", "metal": "burn", "overheat": "burn",
+	"rocket": "blast", "swarm": "blast", "mortar": "blast", "autocannon": "blast", "mines": "blast", "nuke": "blast", "bomb": "blast", "wreck": "blast", "eject": "blast", "blast": "blast", "shrapnel": "blast",
 	"ice": "ice", "cryo": "ice", "tesla": "shock", "plasma": "plasma",
 	"saw": "cut", "disc": "cut",
 	"stomp": "crush", "city": "crush", "crush": "crush", "train": "crush", "spikes": "crush",

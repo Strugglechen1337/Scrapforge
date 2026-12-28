@@ -113,4 +113,26 @@ func run() -> void:
 		game.combos.update(game, 0.5)
 	check(game.combos.fires.is_empty(), "Feuer geht aus")
 
+	build(["plasma", "railgun"])
+	check(game.combos.active == ["overcharge"], "Überladung-Kombo erkannt")
+	enemy = foe(Vector2(300, 0))
+	near = foe(Vector2(340, 0))
+	taken(enemy, "plasma")
+	check(is_equal_approx(taken(enemy, "railgun"), 10.0 * WeaponCombos.OVERCHARGE), "Überladung verstärkt Railgun")
+	check(near.hp < 1000.0 and near.died_of == "plasma", "Überladung trifft Nachbarn mit Plasma")
+
+	build(["flamethrower", "laser"])
+	check(game.combos.active == ["burnbeam"], "Brennstrahl-Kombo erkannt")
+	enemy = foe(Vector2(300, 0))
+	taken(enemy, "flamethrower")
+	check(is_equal_approx(taken(enemy, "laser"), 10.0 * WeaponCombos.BURNBEAM), "Brennstrahl verstärkt Laser auf brennende Gegner")
+
+	build(["autocannon", "disc"])
+	check(game.combos.active == ["shrapnel"], "Schrapnell-Sturm-Kombo erkannt")
+	enemy = foe(Vector2(300, 0))
+	near = foe(Vector2(340, 0))
+	taken(enemy, "autocannon")
+	taken(enemy, "disc")
+	check(near.hp < 1000.0, "Schrapnell-Sturm sprengt erschütterte Gegner ringsum")
+
 	quit(1 if failed else 0)

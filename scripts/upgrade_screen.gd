@@ -3,6 +3,7 @@ extends RefCounted
 
 const CARD_SIZE := Vector2(336, 492)
 const REROLLS := 2
+const BANISHES := 2
 const GAIN := Color("7be06a")
 
 
@@ -10,7 +11,7 @@ static func rerolls(progress: ProgressState) -> int:
 	return REROLLS + int(progress.perk("rerolls")) + progress.level("reserve")
 
 
-static func choose(game, force_show := false) -> void:
+static func choose(game, force_show := false, keep_cards: Array = []) -> void:
 	if game.autoplay and not force_show:
 		var auto_candidates: Array = game.pilot.pool(game).filter(func(id): return game.state.can_upgrade(id) and not (game.state.level("swarm") > 0 and id in ["rocket", "radar"]))
 		if not auto_candidates.is_empty():
@@ -18,15 +19,23 @@ static func choose(game, force_show := false) -> void:
 			game.play_sfx(&"upgrade")
 		return
 	var candidates: Array = game.pilot.pool(game).filter(func(id): return game.state.can_upgrade(id))
-	if not force_show:
-		candidates = _draw_order(game.state, candidates, DailyRun.card_dice(game))
-	for evo_id in game.state.available_evolutions():
-		candidates.push_front(evo_id)
+	if not keep_cards.is_empty():
+		var kept := keep_cards.filter(func(id): return id in candidates or UpgradeState.EVOLUTIONS.has(id))
+		if not kept.is_empty():
+			candidates = kept + candidates.filter(func(id): return id not in kept)
+	else:
+		if not force_show:
+			candidates = _draw_order(game.state, candidates, DailyRun.card_dice(game))
+		for evo_id in game.state.available_evolutions():
+			candidates.push_front(evo_id)
 	if candidates.is_empty():
+		game.banishing = false
 		game.resume_game()
 		return
 
-	var root_box := _begin(game, "AUFSTIEG!", "WÄHLE DEIN UPGRADE", "gold", "STUFE %d" % game.level)
+	var shown_ids: Array = candidates.slice(0, 3)
+	var subtitle := "WÄHLE EINE KARTE ZUM SPERREN" if game.banishing else "WÄHLE DEIN UPGRADE"
+	var root_box := _begin(game, "SPERREN!" if game.banishing else "AUFSTIEG!", subtitle, "gold", "STUFE %d" % game.level)
 	var cards_row := HBoxContainer.new()
 	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards_row.add_theme_constant_override("separation", 42)
@@ -34,11 +43,16 @@ static func choose(game, force_show := false) -> void:
 	_footer(game)
 	if candidates.size() > 3:
 		_reroll_button(game, force_show)
+		_banish_button(game, force_show, shown_ids)
 
-	for id: String in candidates.slice(0, 3):
+	for id: String in shown_ids:
 		var card := _card(game, id, CARD_SIZE)
 		card.pressed.connect(func():
 			game.ui_confirmed.emit(card)
+			if game.banishing and not UpgradeState.EVOLUTIONS.has(id):
+				banish_card(game, id, force_show)
+				return
+			game.banishing = false
 			game.play_sfx(&"upgrade")
 			if UpgradeState.EVOLUTIONS.has(id):
 				game.state.evolve_id(id)
@@ -216,8 +230,46 @@ static func _reroll_button(game, force_show: bool) -> void:
 static func reroll(game, force_show := false) -> void:
 	if game.rerolls <= 0:
 		return
+	game.banishing = false
 	game.rerolls -= 1
 	game.play_sfx(&"upgrade")
+	choose(game, force_show)
+
+
+## Lets the player permanently banish unwanted modules from the current run's pool.
+static func _banish_button(game, force_show: bool, shown_ids: Array) -> void:
+	var words := "ABBRECHEN" if game.banishing else "SPERREN (%d/%d)" % [game.banishes, BANISHES]
+	var accent: Color = ScrapUI.DANGER if game.banishing else ScrapUI.ORANGE
+	var button: Button = game.button(words, func():
+		if game.banishes <= 0 and not game.banishing:
+			return
+		game.banishing = not game.banishing
+		choose(game, force_show, shown_ids)
+	, accent, Vector2(240, 50))
+	InputHints.follow(button, words + "  [X]", words + "  [LB]", words)
+	button.set_meta("banish", true)
+	button.add_theme_font_size_override("font_size", 16)
+	button.disabled = game.banishes <= 0 and not game.banishing
+	button.position = Vector2(20, 736)
+	game.panel.add_child(button)
+	ScrapUI.anchor_horizontal(button, 0.0)
+	var shortcut := Shortcut.new()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_X
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
+	shortcut.events = [key, pad]
+	button.shortcut = shortcut
+	button.shortcut_in_tooltip = false
+
+
+static func banish_card(game, id: String, force_show := false) -> void:
+	if game.banishes <= 0 or not game.state.banish(id):
+		game.banishing = false
+		return
+	game.banishes -= 1
+	game.banishing = false
+	game.play_sfx(&"menu_confirm")
 	choose(game, force_show)
 
 

@@ -66,8 +66,14 @@ func run_tests() -> void:
 	game.move_dir = Vector2.RIGHT
 	check(game.try_dash(), "Schub startet")
 	check(not game.try_dash(), "Schub hat eine Abklingzeit")
+	var cd_before: float = game.dash.cooldown_left
+	var heat_before: float = game.combo.heat
 	game.weapons.damage(game, 50.0)
 	check(game.hp == game.max_hp() and game.weapons.shield_cooldown == 0.0, "Schub schützt, ohne den Schild zu verbrauchen")
+	check(game.dash.cooldown_left < cd_before and game.combo.heat > heat_before, "Perfektes Ausweichen erstattet Schub-Zeit und bringt Hitze")
+	var cd_after_first: float = game.dash.cooldown_left
+	game.weapons.damage(game, 50.0)
+	check(is_equal_approx(game.dash.cooldown_left, cd_after_first), "Ausweich-Bonus gilt nur einmal pro Schub")
 	for i in range(30):
 		game._process(0.01)
 	var leap: float = game.player.x - PlayerDash.SPEED * PlayerDash.DURATION

@@ -122,9 +122,20 @@ func _combo(game: Node) -> void:
 	var before: float = combo.heat
 	combo.kill(game, false)
 	check(combo.heat == before, "Die Atomrakete heizt nicht auf")
+	var nova_foe := add(game, 1, Vector2(90, 0))
+	var nova_hp: float = nova_foe.hp
 	while not combo.hot():
 		combo.kill(game)
+	check(nova_foe.hp < nova_hp and nova_foe.get("knock", Vector2.ZERO).x > 0.0, "Überhitzen zündet eine Druckwelle")
 	check(combo.rate() == ComboMeter.FIRE_RATE, "Überhitzte Waffen feuern schneller")
+	# While overheated, the dash cools down twice as fast.
+	game.dash.cooldown_left = 2.0
+	game._process(0.5)
+	check(game.dash.cooldown_left <= 1.05, "Überhitzung beschleunigt die Schub-Abklingzeit")
+	# HUD displays a boss countdown within the last 30 seconds before the boss.
+	game.elapsed = game.boss_at - 15.0
+	game.update_hud()
+	check(game.endless_label.text.contains("BOSS IN"), "HUD zeigt Boss-Countdown an")
 	# The rate really reaches the weapons.
 	game.state.levels = {"minigun": 1}
 	add(game, 1, Vector2(300, 0)).hp = 1e9
