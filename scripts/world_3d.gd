@@ -36,6 +36,7 @@ var wrecks: Wrecks3D
 var hazards_view: Hazards3D
 var nuke_view: Nuke3D
 var allies_view: Allies3D
+var modes_view: Modes3D
 var collection_ring: MeshInstance3D
 var hangar_stage: Node3D
 var hangar_robot: Robot3D
@@ -209,6 +210,9 @@ func _ready() -> void:
 	add_child(markers)
 	allies_view = Allies3D.new()
 	add_child(allies_view)
+	modes_view = Modes3D.new()
+	modes_view.world = self
+	add_child(modes_view)
 
 	# Pre-allocate object pools for projectiles and crystals so combat never stalls on allocations.
 	if ComicLook.lite():
@@ -625,7 +629,7 @@ func update_view() -> void:
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
 	apply_arena(game.progress.selected_arena)
-	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations", "daily"]
+	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "modes", "campaign"]
 	if booting():
 		# Behind the start cover: draw the arena with one of everything, so all pipelines exist
 		# before the first fight and nothing stutters or flashes up later.
@@ -656,6 +660,7 @@ func update_view() -> void:
 	wrecks.visible = not in_hangar
 	hazards_view.visible = not in_hangar
 	allies_view.visible = not in_hangar and not last_look
+	modes_view.visible = not in_hangar and not last_look
 	if city_view:
 		city_view.visible = not in_hangar
 	markers.visible = not in_hangar and not last_look
@@ -676,7 +681,7 @@ func update_view() -> void:
 		hangar_robot.position = Vector3(0.0, 0.0, -1.7) if backdrop else Vector3.ZERO
 		if backdrop:
 			hangar_robot.rotation.y = -0.30
-		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations", "daily"]:
+		if game.mode in ["menu", "settings", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "modes", "campaign"]:
 			# On the title picture the mech stands turned towards the plate and only sways a little.
 			hangar_robot.rotation.y = -0.42 + 0.10 * sin(Time.get_ticks_msec() * 0.0005)
 		hangar_robot.update_parts()
@@ -756,6 +761,7 @@ func update_view() -> void:
 	if prewarm_frames == 0:
 		markers.update(game)
 		allies_view.update(game, delta)
+		modes_view.update(game, delta)
 		stage.gadgets.update(game, delta)
 	if ComicLook.lite():
 		update_plain_projectiles()

@@ -188,6 +188,8 @@ func _update_towers(game, delta: float) -> void:
 			if off.length_squared() < 2500.0 and enemy.kind not in CameraFeedback.BOSS_KINDS:
 				enemy.pos = tower.pos + (off.normalized() if off.length_squared() > 0.01 else Vector2.RIGHT) * 50.0
 		tower.wait -= delta
+		if tower.get("down", false):
+			continue
 		if tower.ours:
 			if tower.wait > 0.0:
 				continue

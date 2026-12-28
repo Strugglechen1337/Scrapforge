@@ -5,7 +5,7 @@ extends Node3D
 ## In pale winter gear, so nobody loses sight of them on the brown ground.
 const LOOKS := [["m", "arctic", "carbine"], ["f", "arctic", "smg"], ["m", "arctic", "carbine"]]
 const SOLDIER_SIZE := 0.84
-const MAX_TOWERS := 6
+const MAX_TOWERS := 7
 const TOWER_SIZE := 1.12
 const TURRET_AT := Vector3(0, 1.33, 0)
 const GUN_AT := Vector3(0, 0.24, 0.30)
@@ -175,7 +175,10 @@ func _show_tower(shown: Dictionary, tower: Dictionary, delta: float) -> void:
 	shown.kick = move_toward(shown.kick, 0.0, delta * 7.0)
 	var gun: Node3D = shown.gun
 	gun.position = GUN_AT - Vector3(0, 0, 0.09 * shown.kick)
-	gun.rotation.x = 0.13
+	# A tower that is out of order hangs its head.
+	var down: bool = tower.get("down", false)
+	gun.rotation.x = move_toward(gun.rotation.x, 0.62 if down else 0.13, delta * 1.6)
+	(shown.rim as MeshInstance3D).visible = not down or fmod(tower.age, 0.7) < 0.35
 
 
 func _show_post(game, allies: RunAllies) -> void:

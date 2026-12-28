@@ -75,6 +75,8 @@ var ride := WreckRide.new()
 ## What weapons do together, what the arena throws at everyone, what newcomers are told.
 var combos := WeaponCombos.new()
 var hazards := ArenaHazards.new()
+## What this run is about, see RunMode.
+var mission := RunMode.new()
 var tips := Tips.new()
 ## Decides about cards, waves and the boss. In the daily mission it rolls the same for everybody.
 var dice := RandomNumberGenerator.new()
@@ -551,6 +553,8 @@ func _bank_run(victory: bool) -> void:
 		progress.scrap += victory_bonus
 	last_banked_scrap += gained + victory_bonus * int(booked.is_empty())
 	progress.unfinished = 0
+	if victory and booked.is_empty():
+		progress.stats["mode_" + mission.id] += 1
 	progress.record_best("best_combo", combo.best)
 	if endless:
 		progress.record_best("best_endless", int(elapsed - endless_from))
@@ -772,6 +776,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == "unlocks":
 			leave_unlocks()
 			get_viewport().set_input_as_handled()
+		elif mode == "modes":
+			show_mutations()
+			get_viewport().set_input_as_handled()
 		elif mode in ["hangar", "credits", "mutations", "daily", "statistics", "bestiary"]:
 			show_menu()
 			get_viewport().set_input_as_handled()
@@ -788,6 +795,7 @@ func capture_demo(name: String) -> void:
 func start_foot_mission() -> void:
 	start_game()
 	foot_start = true
+	mission.id = "foot"
 	pilot.start_on_foot(self)
 	world_3d.update_view()
 
@@ -795,6 +803,7 @@ func start_foot_mission() -> void:
 func start_boss_rush() -> void:
 	start_game()
 	boss_rush = true
+	mission.id = "boss_rush"
 	var weapon := ChassisCatalog.start_weapon(progress.selected_chassis)
 	for i in 3:
 		state.upgrade(weapon)
@@ -856,6 +865,7 @@ func start_game() -> void:
 	ride = WreckRide.new()
 	combos = WeaponCombos.new()
 	hazards = ArenaHazards.new()
+	mission = RunMode.new()
 	tips = Tips.new()
 	if not daily.is_empty():
 		next_boss = int(daily.boss)
@@ -1053,6 +1063,7 @@ func _process(delta: float) -> void:
 		city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
 	if not pilot.falling() and pilot.leap <= 0.0 and not ride.riding():
 		player = allies.outside(self, player, 17.0 if pilot.on_foot() else CityBlocks.MECH_REACH)
+		player = mission.outside(player, 17.0 if pilot.on_foot() else CityBlocks.MECH_REACH)
 	pilot.update(self, delta)
 	if pilot.driving() and not ride.riding():
 		pilot.crush(self, delta)
@@ -1060,6 +1071,7 @@ func _process(delta: float) -> void:
 	if not autoplay:
 		events.update(self, delta)
 		hazards.update(self, delta)
+	mission.update(self, delta)
 	combos.update(self, delta)
 	allies.update(self, delta)
 	AudioManager.set_listener(player)

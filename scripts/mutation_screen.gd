@@ -25,6 +25,17 @@ static func show(game, focus_on := -1) -> void:
 	game.panel.add_child(head)
 	ScrapUI.anchor_horizontal(head, 0.5)
 
+	var kind: Button = game.button("", func(): ModeScreen.show(game), ScrapUI.CYAN, Vector2(300, 54))
+	kind.set_meta("mode_choice", true)
+	kind.position = Vector2(60, 12)
+	game.panel.add_child(kind)
+	ScrapUI.anchor_horizontal(kind, 0.5)
+	GameHUD._on(kind, "EINSATZART", Vector2(18, 5), 12, ScrapUI.CYAN)
+	GameHUD._on(kind, RunMode.info(game.progress.selected_mode).title, Vector2(18, 19), 22, Color.WHITE)
+	GameHUD._on(kind, "WECHSELN  »", Vector2(160, 17), 15, Color("ffc873"), 122, HORIZONTAL_ALIGNMENT_RIGHT)
+	for label in kind.get_children():
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	game.panel.add_child(_crew(game))
 	ScrapUI.anchor_horizontal(game.panel.get_child(-1), 0.5)
 
@@ -80,7 +91,7 @@ static func show(game, focus_on := -1) -> void:
 	bonus.add_theme_font_override("font", ScrapUI.font(700, 1))
 	game.panel.add_child(bonus)
 	ScrapUI.anchor_horizontal(bonus, 0.5)
-	var start: Button = game.button("EINSATZ STARTEN", game.start_game, ScrapUI.ORANGE, Vector2(428, 66))
+	var start: Button = game.button("EINSATZ STARTEN", func(): RunMode.start(game, game.progress.selected_mode), ScrapUI.ORANGE, Vector2(428, 66))
 	start.set_meta("start", true)
 	start.add_theme_font_size_override("font_size", 28)
 	start.add_theme_font_override("font", ScrapUI.font(700, 1))

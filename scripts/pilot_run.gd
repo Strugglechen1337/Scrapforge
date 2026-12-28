@@ -231,7 +231,8 @@ func update(game, delta: float) -> void:
 		return
 	if phase != FOOT and phase != TANK:
 		return
-	_scatter(game, delta)
+	if not game.mission.hulls_wait():
+		_scatter(game, delta)
 	if game.ride.riding():
 		return
 	for hull in hulls:
@@ -340,6 +341,28 @@ func board(game, hull: Dictionary) -> void:
 		game.world_3d.effects_3d.blow(game.player, "shock", 2.6, 0.9)
 	game.world_3d.effects_3d.burst(game.player, "level_up")
 	game.play_sfx(&"level_up", game.player, 0.85)
+	game.feedback("stomp")
+
+
+## The mech that was put together on the map: the chosen one from the hangar with a gun that was found.
+func climb_in(game, gun: String, at: Vector2) -> void:
+	_keep(game)
+	var state := UpgradeState.new()
+	for i in 3:
+		state.upgrade(gun)
+	state.upgrade("armor")
+	mech = {"state": state, "level": 1, "xp": 0}
+	phase = SEATED
+	game.progress.worn = ""
+	game.player = at
+	hulls.clear()
+	_wear(game, mech)
+	game.hp = game.max_hp()
+	safe = SAFE
+	SwarmPhysics.knock_area(game.enemies, at, 260.0, 520.0)
+	game.world_3d.effects_3d.shock_ring(at, 230.0, true)
+	game.world_3d.effects_3d.burst(at, "level_up")
+	game.play_sfx(&"level_up", at, 0.85)
 	game.feedback("stomp")
 
 

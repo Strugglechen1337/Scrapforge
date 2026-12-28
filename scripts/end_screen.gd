@@ -46,6 +46,8 @@ static func show(game, victory: bool) -> void:
 
 	var gave_up: bool = not victory and game.hp > 0
 	var title := "ENDLOSKAMPF BEENDET" if game.endless else "ARENA GESICHERT" if victory else ("EINSATZ ABGEBROCHEN" if gave_up else "PILOT GEFALLEN")
+	if not game.endless and not game.mission.title(victory).is_empty():
+		title = game.mission.title(victory)
 	var kicker := "SIEG" if victory else "EINSATZ BEENDET"
 	if game.endless:
 		var lasted := int(game.elapsed - game.endless_from)
@@ -117,7 +119,7 @@ static func show(game, victory: bool) -> void:
 		caption.add_child(GameMenus.heading(other, 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
 
 	var module_scroll := ScrollContainer.new()
-	var may_go_on: bool = victory and not game.endless and today.is_empty()
+	var may_go_on: bool = victory and not game.endless and today.is_empty() and game.mission.may_go_on()
 	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0) + (0 if today.is_empty() else 2 if today.reward > 0 else 1)
 	module_scroll.custom_minimum_size = Vector2(0, maxf(124.0, (262 if may_go_on else 326) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -138,7 +140,7 @@ static func show(game, victory: bool) -> void:
 			saved.text = DailyRun.COPIED
 		, ScrapUI.CYAN, Vector2(302, 50))
 		btn_save.set_meta("copy", true)
-	var retry: Callable = game.start_boss_rush if game.boss_rush else game.start_foot_mission if game.foot_start else game.start_game
+	var retry: Callable = RunMode.start.bind(game, game.mission.id)
 	var btn_retry := GameMenus.button(game, "NOCHMAL SPIELEN", retry, ScrapUI.ORANGE, Vector2(614, 54))
 	var btn_menu := GameMenus.button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
 	var btn_leave := GameMenus.button(game, GameMenus.QUIT, game.leave_game, ScrapUI.ORANGE, Vector2(198, 50))

@@ -4,7 +4,7 @@ extends Node3D
 ## Red means danger, cyan means reward. Also carries the crate of the current event.
 
 const HAULER_SIZE := 1.05
-const MAX_MARKS := 24
+const MAX_MARKS := 32
 const DANGER := Color("ff2a2a")
 const AIM := Color("1f8f9c")
 const REPAIR := Color("2f9e4a")
@@ -107,6 +107,7 @@ func update(game) -> void:
 		cargo.position = Vector3(events.target.x / 50.0, 0.08, events.target.y / 50.0)
 		cargo.rotation.y = 0.4
 	_mark_allies(game)
+	game.mission.mark(game, self)
 	if game.ride.offered():
 		circle(game.ride.at, WreckRide.REACH, game.ride.entering, ScrapUI.CYAN)
 	elif game.ride.riding():

@@ -73,6 +73,8 @@ var rescued := 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
 var selected_arena: String = "ruins"
+## Kind of mission for the next run, see RunMode.
+var selected_mode := ""
 ## What the player sits in right now, if it is not the mech from the hangar. Never saved.
 var worn := ""
 ## Extra share of damage from the modules of the current run. Never saved.
@@ -107,6 +109,7 @@ var stats: Dictionary = {
 	"enemy_0": 0, "enemy_1": 0, "enemy_2": 0, "enemy_3": 0, "enemy_4": 0,
 	"enemy_5": 0, "enemy_6": 0, "enemy_7": 0, "enemy_8": 0, "enemy_9": 0,
 	"enemy_10": 0, "enemy_11": 0, "enemy_12": 0,
+	"mode_": 0, "mode_fortress": 0, "mode_salvage": 0, "mode_convoy": 0, "mode_scrapyard": 0, "mode_boss_rush": 0, "mode_foot": 0,
 }
 ## What was really paid for the steps the player owns, so a reset gives back exactly that.
 var paid := {}
@@ -493,6 +496,7 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "chassis", _own("chassis", selected_chassis))
 	cfg.set_value("progress", "arena", _own("arena", selected_arena))
 	cfg.set_value("progress", "pilot", _own("pilot", selected_pilot))
+	cfg.set_value("progress", "mode", selected_mode)
 	for id: String in PilotCatalog.IDS:
 		cfg.set_value("outfits", id, str(outfits.get(id, "standard")))
 	for id: String in PILOT_UPGRADE_IDS:
@@ -531,6 +535,8 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	if not cfg.has_section_key("progress", "city_known"):
 		loaded_arena = "ruins"
 	selected_arena = loaded_arena if loaded_arena in ArenaCatalog.ARENA_IDS else "ruins"
+	var loaded_mode := str(cfg.get_value("progress", "mode", ""))
+	selected_mode = loaded_mode if loaded_mode in RunMode.IDS else ""
 	var loaded_pilot := str(cfg.get_value("progress", "pilot", "rex"))
 	selected_pilot = loaded_pilot if loaded_pilot in PilotCatalog.IDS else "rex"
 	for id: String in PilotCatalog.IDS:

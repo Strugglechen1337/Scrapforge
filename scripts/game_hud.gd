@@ -32,6 +32,9 @@ static func build(game) -> void:
 	make_boss_bar(game)
 	make_event_panel(game)
 	_build_combo(game)
+	var goal := MissionPanel.new()
+	goal.game = game
+	game.panel.add_child(goal)
 	var words := RunBanner.new()
 	words.game = game
 	game.panel.add_child(words)

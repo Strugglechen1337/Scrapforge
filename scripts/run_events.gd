@@ -67,9 +67,11 @@ func update(game, delta: float) -> void:
 			_clear(game)
 		return
 	if not active():
+		if game.mission.quiet():
+			return
 		if game.elapsed >= next_at and game.elapsed <= game.boss_at - BOSS_REST:
 			if bag.is_empty():
-				bag = TYPES.duplicate()
+				bag = game.mission.tasks().duplicate()
 				var rng: RandomNumberGenerator = game.dice
 				for i in range(bag.size() - 1, 0, -1):
 					var j := rng.randi_range(0, i)
