@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.6.0 (28.12.2026)
+
+- **Überhitzen-Druckwelle & Schub-Turbo:** Bei voller Kombo-Hitze zündet der Mech eine feurige Stoßwelle gegen nahe Gegner, und der Schub lädt während der Überhitzung doppelt so schnell.
+- **Perfektes Ausweichen:** Wer im Schub einem gegnerischen Treffer oder Schuss ausweicht, erhält einmal pro Schub die halbe Abklingzeit zurück und zusätzliche Kombo-Hitze.
+- **3 neue Waffen-Kombos (jetzt 10):** *Überladung* (Plasma + Railgun), *Brennstrahl* (Flammenwerfer + Laser) und *Schrapnell-Sturm* (Autokanone + Scheibenwerfer).
+- **Karten sperren:** Beim Aufstieg lassen sich zweimal pro Einsatz unerwünschte Module für den Rest der Runde aus dem Pool verbannen (`[X]` / `[LB]` / Touch).
+- **HUD & Bedienung:** Boss-Countdown in den letzten 30 Sekunden vor jedem Boss, Anzeige aktiver Kombos, und erste DE/EN-Sprachumschaltung in den Einstellungen.
+- **Deterministischer Tageseinsatz & Bugfixes:** Wellen, Zwischenaufträge und Arena-Gefahren folgen im Tageseinsatz demselben Seed; Sandsturm drückt Piloten zu Fuß nicht mehr in Häuser; Updater akzeptiert auch `HTTP 200`-Vollantworten.
+- **Performance & deutlich kleinere Downloads:** Spatial Grid für Projektil- und Explosionsabfragen, ~180 MB ungenutzte Altlasten entfernt, optimierte Textur-Import-Limits für Sculpt-Assets, Android jetzt als Release-APK und automatischer Linux-x86-64-Build in CI.
+
 ## 0.5.0
 
 - **Tageseinsatz:** Jeden Tag eine Runde mit fester Arena, festem Mech, zwei Startwaffen, zwei Sonderregeln und festem Boss. Alle spielen dasselbe, Hangar-Upgrades zählen nicht. Das Ergebnis lässt sich kopieren und an Freunde schicken; beim ersten Versuch über eine Minute gibt es 150 Schrott.
