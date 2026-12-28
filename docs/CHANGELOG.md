@@ -3,7 +3,7 @@
 ## 0.7.0 (28.12.2026)
 
 - **Kampagne:** 14 Einsätze auf einer Weltkarte, mit zwei Wegen und zwei Nebeneinsätzen. Rex und Nova melden sich im Kampf über Funk, und am Ende wartet PROMETHEUS in drei Körpern. Jeder erste Sieg bringt Schrott, viele auch ein Bauteil, und öffnet die Karte für freie Einsätze. Die Härte steigt langsam an.
-- **Mech-Baukasten:** 18 Bauteile für Beine, Reaktor, Schultern, Panzerung und Spezialplatz, vier davon legendär. Man sieht sie am Mech: Ketten, Spinnenbeine, Sprungdüsen, Raketenbatterie, Zeus-Spule und mehr. Es gibt sie nach Siegen oder gegen Schrott im neuen Hangar-Reiter TEILE.
+- **Mech-Baukasten:** 18 Bauteile für Beine, Reaktor, Schultern, Panzerung und Spezialplatz, drei davon legendär. Man sieht sie am Mech: Ketten, Spinnenbeine, Sprungdüsen, Raketenbatterie, Zeus-Spule und mehr. Es gibt sie nach Siegen oder gegen Schrott im neuen Hangar-Reiter TEILE.
 - **Fünf neue Karten:** Militärbasis mit Luftangriffen, Mech-Friedhof mit erwachenden Wracks, Eiswüste mit Blizzard und rutschigem Boden, Atomkraftwerk mit Strahlungswolken, Untergrund-Fabrik mit Schneidelasern.
 - **Neue Einsatzarten:** Festung, Bergung, Konvoi, Schrottplatz, Boss-Rush und Einsatz zu Fuß.
 - **Waffenmeisterschaften:** Jede der 15 Waffen sammelt über alle Runden Schaden und steigt in fünf Rängen auf. Jeder Rang gibt 2 % mehr Schaden und eine Lackierung für diese Waffe. Zu sehen und zu wechseln im Archiv unter WAFFEN.
