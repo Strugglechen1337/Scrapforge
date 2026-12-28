@@ -13,6 +13,10 @@ var streams: Array[MeshInstance3D] = []
 var sand: MeshInstance3D
 var glow: OmniLight3D
 var fogged := false
+var clouds: Array[MeshInstance3D] = []
+var beam: MeshInstance3D
+var beam_glow: OmniLight3D
+const GAS_LAYERS := 3
 
 
 func _ready() -> void:
@@ -36,6 +40,12 @@ func _ready() -> void:
 	for i in ArenaHazards.POURS:
 		pools.append(_glowing(disc, "molten", {"falling": false, "seed": i * 0.37}))
 		streams.append(_glowing(pipe, "molten", {"falling": true, "seed": i * 0.37}))
+	for i in ArenaHazards.CLOUDS * GAS_LAYERS:
+		clouds.append(_glowing(disc, "gas", {"seed": i * 0.31}))
+	var wall := QuadMesh.new()
+	wall.size = Vector2(50.0, 2.2)
+	beam = _glowing(wall, "laser_wall", {})
+	beam.rotation.y = PI * 0.5
 	var sheet := QuadMesh.new()
 	sheet.size = Vector2(2, 2)
 	sand = MeshInstance3D.new()
@@ -53,6 +63,12 @@ func _ready() -> void:
 		glow.light_energy = 0.0
 		glow.visible = false
 		add_child(glow)
+		beam_glow = OmniLight3D.new()
+		beam_glow.light_color = Color("ff3a20")
+		beam_glow.omni_range = 6.0
+		beam_glow.light_energy = 2.6
+		beam_glow.visible = false
+		add_child(beam_glow)
 
 
 func _car(model: String, paint: Material) -> Node3D:
@@ -85,7 +101,7 @@ func update(game, _delta: float) -> void:
 		train.rotation.y = 0.0 if hazards.way > 0.0 else PI
 	var brightest := 0.0
 	for i in pools.size():
-		var pool: Dictionary = hazards.pools[i] if i < hazards.pools.size() else {}
+		var pool: Dictionary = hazards.pools[i] if i < hazards.pools.size() and kind == "metal" else {}
 		var heat := 0.0 if pool.is_empty() else ArenaHazards.pool_heat(pool)
 		pools[i].visible = heat > 0.0
 		var pouring := 0.0 if pool.is_empty() else smoothstep(ArenaHazards.POUR_WARN - 0.22, ArenaHazards.POUR_WARN, pool.age) * (1.0 - smoothstep(ArenaHazards.POUR_WARN + 0.6, ArenaHazards.POUR_WARN + 1.0, pool.age))
@@ -109,6 +125,22 @@ func update(game, _delta: float) -> void:
 	if glow:
 		glow.visible = brightest > 0.0
 		glow.light_energy = brightest * 3.4
+	for i in clouds.size():
+		var id := i / GAS_LAYERS
+		var thick := ArenaHazards.gas(hazards.pools[id]) if kind == "leak" and id < hazards.pools.size() else 0.0
+		clouds[i].visible = thick > 0.0
+		if thick > 0.0:
+			var at: Vector2 = hazards.pools[id].pos / 50.0
+			clouds[i].position = Vector3(at.x, 0.12 + (i % GAS_LAYERS) * 0.55 + id * 0.01, at.y)
+			clouds[i].scale = Vector3.ONE * ArenaHazards.GAS_RADIUS / 25.0 * (1.12 - 0.12 * (i % GAS_LAYERS))
+			clouds[i].material_override.set_shader_parameter("amount", thick)
+	beam.visible = kind == "laser" and hazards.warned()
+	if beam.visible:
+		beam.position = Vector3(hazards.beam / 50.0, 1.1, 0.0)
+		beam.material_override.set_shader_parameter("power", 1.0 if hazards.running() else 0.25)
+	if beam_glow:
+		beam_glow.visible = beam.visible and hazards.running()
+		beam_glow.position = Vector3(hazards.beam / 50.0, 1.4, game.player.y / 50.0)
 	_blow(hazards)
 
 
@@ -118,6 +150,9 @@ func _blow(hazards: ArenaHazards) -> void:
 	if sand.visible:
 		sand.material_override.set_shader_parameter("haze", hazards.haze)
 		sand.material_override.set_shader_parameter("wind", hazards.wind)
+		var snow := hazards.kind() == "frost"
+		sand.material_override.set_shader_parameter("dark", Vector3(0.40, 0.50, 0.62) if snow else Vector3(0.42, 0.27, 0.13))
+		sand.material_override.set_shader_parameter("light", Vector3(0.90, 0.95, 1.0) if snow else Vector3(0.72, 0.52, 0.30))
 	if not fogged and hazards.haze <= 0.0:
 		return
 	fogged = hazards.haze > 0.0

@@ -84,7 +84,7 @@ func _choose(game) -> float:
 	if game.city.active():
 		for id: int in game.city.houses.size():
 			var house: Dictionary = game.city.houses[id]
-			if house.standing and house.type in CityBlocks.HOUSES and not searched.has(id) and CityBlocks.gap_to(house, game.player) < SEARCH_REACH:
+			if house.standing and house.type in CityBlocks.ROOMS and not searched.has(id) and CityBlocks.gap_to(house, game.player) < SEARCH_REACH:
 				task = "search"
 				goal = id
 				at = house.pos

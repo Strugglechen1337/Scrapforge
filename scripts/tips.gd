@@ -6,13 +6,13 @@ extends RefCounted
 const TIME := 6.5
 const GAP := 7.0
 ## In this order they get their turn when several fit.
-const IDS := ["foot", "ability", "hack", "wreck", "falling", "low", "train", "metal", "storm", "event", "surrounded", "xp", "houses", "evolution", "hull", "nuke", "reroll"]
+const IDS := ["foot", "ability", "hack", "wreck", "falling", "low", "train", "metal", "storm", "frost", "strike", "leak", "laser", "rise", "event", "surrounded", "xp", "houses", "evolution", "hull", "nuke", "reroll"]
 ## What somebody with a few finished runs has long found out.
 const BASICS := ["surrounded", "xp", "houses", "low", "event", "nuke", "reroll"]
 const TITLES := {
 	"surrounded": "EINGEKREIST?", "xp": "ERFAHRUNG", "houses": "HÄUSER", "low": "HÜLLE FAST WEG", "falling": "RAUS DA!",
 	"foot": "ZU FUSS", "event": "ZWISCHENAUFTRAG", "evolution": "EVOLUTION", "hull": "VERLASSENE MASCHINE", "nuke": "SPRENGKOPF",
-	"reroll": "NICHTS DABEI?", "ability": "FÄHIGKEIT", "hack": "FEINDLICHE MASCHINE", "wreck": "DEIN WRACK", "train": "ZUG KOMMT", "metal": "FLÜSSIGES METALL", "storm": "SANDSTURM",
+	"reroll": "NICHTS DABEI?", "ability": "FÄHIGKEIT", "hack": "FEINDLICHE MASCHINE", "wreck": "DEIN WRACK", "train": "ZUG KOMMT", "metal": "FLÜSSIGES METALL", "storm": "SANDSTURM", "frost": "BLIZZARD", "strike": "LUFTANGRIFF", "leak": "STRAHLUNG", "laser": "SCHNEIDELASER", "rise": "UNTOTER SCHROTT",
 }
 
 var now := ""
@@ -56,6 +56,16 @@ static func text(game, id: String) -> String:
 			return "Raus aus den roten Kreisen! Gegner verbrennen darin genauso wie du."
 		"storm":
 			return "Der Wind schiebt alles in eine Richtung und bremst den Schwarm. Lauf mit ihm, nicht dagegen."
+		"frost":
+			return "Die Kälte lähmt den Schwarm noch stärker als dich. Jetzt ist die Zeit zum Zurückschlagen."
+		"strike":
+			return "Die Bomben fallen der Reihe nach. Lauf quer zur Schneise hinaus und locke den Schwarm hinein."
+		"leak":
+			return "Die grünen Wolken ziehen weiter. Gegner darin verlieren schneller Leben als du."
+		"laser":
+			return "Der Strahl kommt zurück! Mit %s springst du unbeschadet hindurch." % InputHints.pick("[UMSCHALT]", "[A]", "dem Schub-Knopf")
+		"rise":
+			return "Geh aus den Kreisen. Was dort aufsteht, ist halb verrostet und fällt schnell."
 	return ""
 
 
@@ -92,7 +102,7 @@ static func _fits(game, id: String) -> bool:
 			return not game.nuke.pickups.is_empty()
 		"reroll":
 			return game.level >= 4 and game.rerolls > 0
-		"train", "metal", "storm":
+		"train", "metal", "storm", "frost", "strike", "leak", "laser", "rise":
 			return game.hazards.kind() == id and game.hazards.warned()
 	return false
 

@@ -228,10 +228,12 @@ static func _mech_choice(game, box: VBoxContainer, focus_controls: Array[Control
 		focus_controls.append(cb)
 
 	box.add_child(GameMenus.heading("ARENA", 13, ScrapUI.CYAN))
-	var arena_row := HBoxContainer.new()
-	arena_row.add_theme_constant_override("separation", 6)
+	var arena_row := GridContainer.new()
+	arena_row.columns = 4
+	arena_row.add_theme_constant_override("h_separation", 6)
+	arena_row.add_theme_constant_override("v_separation", 6)
 	box.add_child(arena_row)
-	var arena_w := (310 - 6 * (ArenaCatalog.ARENA_IDS.size() - 1)) / ArenaCatalog.ARENA_IDS.size()
+	var arena_w := (310 - 6 * 3) / 4
 	for aid: String in ArenaCatalog.ARENA_IDS:
 		var adef: Dictionary = ArenaCatalog.get_def(aid)
 		var unlocked_a: bool = game.progress.is_arena_unlocked(aid)
@@ -243,7 +245,7 @@ static func _mech_choice(game, box: VBoxContainer, focus_controls: Array[Control
 				game.progress.save()
 				game.show_hangar()
 		, ScrapUI.CYAN if is_sel_a else (ScrapUI.ORANGE if unlocked_a else ScrapUI.BORDER_STEEL), Vector2(arena_w, 38))
-		ab.add_theme_font_size_override("font_size", 15)
+		ab.add_theme_font_size_override("font_size", 12)
 		GameMenus._tight(ab)
 		GameMenus._mark_selected(ab, is_sel_a)
 		ab.clip_text = true

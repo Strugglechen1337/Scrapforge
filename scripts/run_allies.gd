@@ -21,7 +21,7 @@ const TOWER_BODY := 42.0
 const TOWER_PAUSE := 2.3
 
 ## Buildings worth a flag, whatever arena they stand in.
-const BUILDINGS := ["house_a", "house_b", "house_c", "house_d", "house_e", "cont_a", "cont_d", "crane", "generator", "stand"]
+const BUILDINGS := ["house_a", "house_b", "house_c", "house_d", "house_e", "cont_a", "cont_d", "crane", "generator", "stand", "barracks", "transformer", "reactor_pod", "ice_hut", "ice_dish", "press", "vat", "dead_torso"]
 ## How far the ring reaches beyond the walls, and the share of the hull repaired there per second.
 const POST_ROOM := 105.0
 const POST_HEAL := 0.03

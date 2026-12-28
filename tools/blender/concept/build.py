@@ -1,6 +1,6 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses titans parts loot mechs squad weapons arsenal gadgets rounds city grounds hangar camp fort stations modes mechkit noise"""
+Groups: swarm bosses titans parts loot mechs squad weapons arsenal gadgets rounds city grounds hangar camp fort stations modes mechkit sites noise"""
 import os
 import sys
 
@@ -18,6 +18,7 @@ import mechs
 import modes
 import parts
 import rounds
+import sites
 import squad
 import titans
 import numpy as np
@@ -150,6 +151,12 @@ def main():
         for name, make in modes.ALL.items():
             if not wanted or name in wanted:
                 single(name, make(), distance=.5, strength=.9)
+
+    if "sites" in groups:
+        wanted = [g for g in groups if g in sites.FIELD or g in sites.EDGE]
+        for name, make in {**sites.FIELD, **sites.EDGE}.items():
+            if not wanted or name in wanted:
+                single(name, make(), distance=.7, strength=.8 if name in sites.FIELD else .5)
 
     if "mechkit" in groups:
         wanted = [g for g in groups if g in mechkit.ALL]

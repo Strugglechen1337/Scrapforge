@@ -1078,9 +1078,9 @@ func _process(delta: float) -> void:
 		move_vel = pilot.drive.velocity
 	else:
 		dash.step(delta, dash_rate)
-		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * (maxf(city.drag(delta), progress.part_sum("surefoot"))) * (1.0 - LIMP_SLOWS * limp())
+		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * (maxf(city.drag(delta), progress.part_sum("surefoot"))) * (1.0 - LIMP_SLOWS * limp()) * hazards.mech_drag()
 		var wanted := move_dir * speed
-		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE)
+		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE) * (hazards.grip() if progress.part_sum("surefoot") <= 0.0 else 1.0)
 		var fade := exp(-grip * delta)
 		player += wanted * delta + (move_vel - wanted) * (1.0 - fade) / grip
 		move_vel = wanted + (move_vel - wanted) * fade

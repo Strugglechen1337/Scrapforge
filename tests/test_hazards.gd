@@ -95,6 +95,90 @@ func run() -> void:
 		hazards.update(game, 0.016)
 	check(hazards.haze == 0.0 and is_equal_approx(hazards.drag(), 1.0), "Sand legt sich wieder")
 
+	# Blizzard
+	hazards = begin("icewaste")
+	var frozen := foe(Vector2(300, 0))
+	slowest = 1.0
+	var mech_slowest := 1.0
+	for i in 1500:
+		hazards.update(game, 0.016)
+		game.world_3d.hazards_view.update(game, 0.016)
+		slowest = minf(slowest, hazards.drag())
+		mech_slowest = minf(mech_slowest, hazards.mech_drag())
+		if not hazards.warned():
+			break
+	check(slowest < mech_slowest and mech_slowest < 1.0 and frozen.hp == 40.0, "Kälte bremst beide, den Schwarm mehr")
+	check(hazards.grip() < 1.0, "auf dem Eis rutscht der Mech")
+	begin("ruins")
+	check(game.hazards.grip() == 1.0, "anderswo nicht")
+
+	# Bombs
+	hazards = begin("base")
+	check(hazards.pools.size() == ArenaHazards.BOMBS and not hazards.running(), "Bomben werden angekündigt")
+	var below := foe(hazards.pools[7].pos)
+	game.player = hazards.pools[7].pos
+	full = game.hp
+	for i in 80:
+		hazards.update(game, 0.016)
+	check(game.hp == full, "erst die Warnung")
+	for i in 400:
+		if not hazards.warned():
+			break
+		hazards.update(game, 0.016)
+	check(below.hp <= 0.0 and game.hp < full and not hazards.warned(), "Bomben treffen beide Seiten")
+
+	# Gas
+	hazards = begin("reactor")
+	var choking := foe(hazards.pools[1].pos, 4000.0)
+	game.player = hazards.pools[0].pos
+	full = game.hp
+	for i in 320:
+		hazards.update(game, 0.016)
+		game.world_3d.hazards_view.update(game, 0.016)
+	check(choking.hp < 4000.0 and game.hp < full, "Strahlung schadet beiden")
+	for i in 900:
+		if not hazards.warned():
+			break
+		hazards.update(game, 0.016)
+	check(not hazards.warned(), "die Wolken verziehen sich")
+
+	# Cutting beam: the dash goes through it.
+	for jump: bool in [false, true]:
+		hazards = begin("factory")
+		game.player = Vector2.ZERO
+		hazards.beam_mid = 0.0
+		hazards.beam = -hazards.way * ArenaHazards.BEAM_FROM
+		var cut := foe(Vector2(100, 0), 4000.0)
+		full = game.hp
+		var hits := 0
+		for i in 1300:
+			game.dash.time_left = 0.2 if jump else 0.0
+			var was: float = cut.hp
+			hazards.update(game, 0.016)
+			game.world_3d.hazards_view.update(game, 0.016)
+			if cut.hp < was:
+				hits += 1
+			if not hazards.warned():
+				break
+		check(hits == 2 and not hazards.warned(), "der Strahl fährt hin und zurück")
+		check((game.hp == full) == jump, "mit Schub unversehrt, ohne nicht")
+
+	# Scrap that gets up again
+	hazards = begin("graveyard")
+	game.elapsed = 130.0
+	for i in 300:
+		if not hazards.warned():
+			break
+		hazards.update(game, 0.016)
+	check(game.enemies.size() == ArenaHazards.GRAVES * ArenaHazards.RISEN and not hazards.warned(), "aus jedem Haufen steigen Gegner")
+
+	for arena: String in ArenaCatalog.ARENA_IDS:
+		game.progress.selected_arena = arena
+		game.start_game()
+		check(game.city.houses.size() > 25, arena + " ist gefüllt: %d" % game.city.houses.size())
+		check(game.city.houses.all(func(h): return ComicLook.mesh(h.type) != null), arena + " hat alle Modelle")
+		check(load("res://assets/ui/arena_%s.webp" % arena) != null, arena + " hat ein Bild")
+
 	# On-foot pilot pushed by sandstorm must never end up inside a standing house.
 	hazards = begin("ruins")
 	var house: Dictionary = game.city.houses.filter(func(h): return h.standing)[0]

@@ -236,7 +236,8 @@ func _wreck(game: Node) -> void:
 		check(crushed.hp < 1e7, "Boss %d walzt Gegner nieder" % kind)
 		check(target.hp < 1e7, "Boss %d trifft auf Abstand" % kind)
 		game.weapons.damage(game, 50.0)
-		check(game.hp == hull and game.hit_flash == 0.0, "In der Maschine ist man unverwundbar")
+		# A repairing plate may have added some.
+		check(game.hp >= hull and game.hit_flash == 0.0, "In der Maschine ist man unverwundbar")
 		var ring := add(game, 0, game.player + Vector2(WreckRide.FINALE_RADIUS - 30.0, 0))
 		ring.hp = 1e7
 		ring.speed = 0.0

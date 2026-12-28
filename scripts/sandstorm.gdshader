@@ -5,6 +5,8 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shad
 uniform sampler2D grunge : filter_linear_mipmap, repeat_enable;
 uniform float haze = 0.0;
 uniform vec2 wind = vec2(1.0, 0.0);
+uniform vec3 dark = vec3(0.42, 0.27, 0.13);
+uniform vec3 light = vec3(0.72, 0.52, 0.30);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -22,6 +24,6 @@ void fragment() {
 	float veil = smoothstep(0.35, 0.85, big * 0.6 + mid * 0.4);
 	float streak = smoothstep(0.62, 0.95, fine) * smoothstep(0.35, 0.7, mid);
 	float rim = smoothstep(0.18, 0.72, length(p * vec2(0.72, 1.0)));
-	ALBEDO = mix(vec3(0.42, 0.27, 0.13), vec3(0.72, 0.52, 0.30), veil) * 0.75;
+	ALBEDO = mix(dark, light, veil) * 0.75;
 	ALPHA = haze * clamp(0.05 + veil * mix(0.16, 0.46, rim) + streak * 0.22 + rim * 0.22, 0.0, 0.72);
 }

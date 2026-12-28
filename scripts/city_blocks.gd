@@ -35,11 +35,32 @@ const TYPES := {
 	"robot_arm": Vector2(0.85, 1.9),
 	"gripper": Vector2(3.5, 0.95),
 	"desk": Vector2(2.0, 0.6),
+	"drums": Vector2(1.9, 1.05),
+	"pump": Vector2(2.5, 1.5),
+	"transformer": Vector2(2.7, 1.8),
+	"reactor_pod": Vector2(3.1, 3.0),
+	"ice_block": Vector2(2.4, 1.5),
+	"ice_hut": Vector2(3.1, 2.0),
+	"ice_dish": Vector2(1.95, 1.95),
+	"sandbags": Vector2(2.7, 1.2),
+	"barracks": Vector2(3.9, 2.5),
+	"fuel_truck": Vector2(3.2, 1.15),
+	"army_tank": Vector2(2.9, 1.8),
+	"press": Vector2(2.5, 1.8),
+	"belt": Vector2(4.5, 1.1),
+	"vat": Vector2(2.4, 1.9),
+	"dead_torso": Vector2(3.0, 1.6),
+	"dead_head": Vector2(1.9, 1.6),
+	"dead_hand": Vector2(1.7, 1.3),
+	"dead_leg": Vector2(3.2, 1.0),
+	"scrap_heap": Vector2(2.3, 1.5),
 }
 ## These burst without slowing the mech down.
-const VEHICLES := ["car_a", "car_b", "jeep", "bus", "forklift"]
-const SMALL := ["car_a", "car_b", "jeep", "crates", "forklift", "lamp", "cases_b", "desk"]
+const VEHICLES := ["car_a", "car_b", "jeep", "bus", "forklift", "fuel_truck", "army_tank"]
+const SMALL := ["car_a", "car_b", "jeep", "crates", "forklift", "lamp", "cases_b", "desk", "drums", "sandbags", "scrap_heap"]
 const HOUSES := ["house_a", "house_b", "house_c", "house_d", "house_e"]
+## What a pilot can walk into and search.
+const ROOMS := ["house_a", "house_b", "house_c", "house_d", "house_e", "barracks", "ice_hut"]
 const CARS := 24
 const GAP := 0.8
 const START_CLEAR := 3.4
@@ -56,12 +77,12 @@ const CRUSH_RADIUS := 70.0
 const TOUGHNESS := Vector2(150.0, 55.0)
 const TOUGHNESS_SMALL := 45.0
 ## Sheet metal bends and burns for a while before it falls apart.
-const TOUGHNESS_CAR := {"car_a": 110.0, "car_b": 120.0, "jeep": 170.0, "bus": 300.0}
+const TOUGHNESS_CAR := {"car_a": 110.0, "car_b": 120.0, "jeep": 170.0, "bus": 300.0, "fuel_truck": 200.0, "army_tank": 420.0}
 ## Stage 1 shows holes and burns, from stage 2 on pieces fall off. Must match ruin.gdshader.
 const STAGES := 6
 const BLAST_WEAR := 1.6
 ## Heights in metres where a shot flies past above.
-const LOW := {"car_a": 0.62, "car_b": 0.7, "jeep": 0.75, "bus": 0.95, "house_e": 1.1, "crates": 0.9, "forklift": 1.2, "cases_a": 0.9, "cases_b": 0.7, "desk": 0.8, "cont_b": 1.15, "cont_c": 1.15, "wagon": 0.7, "stand": 1.4}
+const LOW := {"car_a": 0.62, "car_b": 0.7, "jeep": 0.75, "bus": 0.95, "house_e": 1.1, "crates": 0.9, "forklift": 1.2, "cases_a": 0.9, "cases_b": 0.7, "desk": 0.8, "cont_b": 1.15, "cont_c": 1.15, "wagon": 0.7, "stand": 1.4, "drums": 1.3, "sandbags": 0.8, "army_tank": 1.2, "belt": 0.8, "scrap_heap": 0.8, "dead_leg": 1.0, "fuel_truck": 1.5, "barracks": 1.45, "ice_hut": 1.6}
 const HEIGHT := 2.4
 const SLOW_TIME := 0.28
 const SLOW := 0.55

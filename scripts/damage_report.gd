@@ -6,7 +6,7 @@ extends RefCounted
 const OTHER := {
 	"stomp": "STAMPFER", "nuke": "ATOMRAKETE", "city": "EINSTURZ", "bomb": "KETTENREAKTION", "wreck": "BOSS-WRACK",
 	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG", "charge": "SPRENGLADUNG", "rack": "RAKETENBATTERIE", "wasp": "DROHNENNEST", "zeus": "ZEUS-SPULE", "reactive": "REAKTIVPANZER", "phoenix": "PHÖNIX-REAKTOR", "hacked": "ÜBERNOMMENE MASCHINEN", "emp": "EMP-WELLE", "artillery": "ARTILLERIE",
-	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "overheat": "ÜBERHITZUNG",
+	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "strike": "LUFTANGRIFF", "gas": "STRAHLUNG", "beam": "SCHNEIDELASER", "overheat": "ÜBERHITZUNG",
 }
 
 ## Source -> hull taken from enemies in this run. Evolutions count for the weapon they came from.

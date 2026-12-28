@@ -316,9 +316,7 @@ func is_chassis_unlocked(id: String) -> bool:
 
 
 func is_arena_unlocked(id: String) -> bool:
-	if id == "rainyard":
-		return "arena_rainyard" in unlocked_goals
-	return true
+	return not UnlockCatalog.GOALS.has("arena_" + id) or "arena_" + id in unlocked_goals
 
 
 ## What a run brought after its victory was already recorded.
