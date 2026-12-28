@@ -143,7 +143,7 @@ func start(game, which: String) -> void:
 			for i in RunAllies.TOWERS:
 				var spot := middle + Vector2.from_angle(TAU * i / RunAllies.TOWERS + 0.4) * 235.0
 				spots.append(_clearing(game, spot, 85.0))
-			game.allies.raise_towers(spots)
+			game.allies.raise_towers(game, spots)
 			target = middle
 		"outpost":
 			var id: int = game.allies.pick_house(game)

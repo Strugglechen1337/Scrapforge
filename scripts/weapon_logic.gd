@@ -100,7 +100,7 @@ static func launch(game, id: String, level: int, dir: Vector2, spread: float, sp
 			"life": 2.0,
 			"damage": damage,
 			"by": id,
-			"crit": ModuleStats.roll_crit(game.state),
+			"crit": ModuleStats.roll_crit(game.state, game.dice),
 			"pierce": ModuleStats.pierce(id, level),
 			"rocket_radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state),
 		}
@@ -409,12 +409,12 @@ static func next_pickup_pitch(game) -> float:
 static func drop_kit(game, at: Vector2, chance: float) -> void:
 	if Mutations.has(game, "rust"):
 		return
-	if game.kits.size() < MAX_KITS and game.hp < game.max_hp() and randf() < chance:
+	if game.kits.size() < MAX_KITS and game.hp < game.max_hp() and game.dice.randf() < chance:
 		game.kits.append(at)
 
 
 static func drop_magnet(game, at: Vector2) -> void:
-	if game.elapsed < game.next_magnet or not game.magnets.is_empty() or game.motes.size() < MAGNET_LITTER or randf() > MAGNET_CHANCE:
+	if game.elapsed < game.next_magnet or not game.magnets.is_empty() or game.motes.size() < MAGNET_LITTER or game.dice.randf() > MAGNET_CHANCE:
 		return
 	game.magnets.append(at)
 	game.next_magnet = game.elapsed + MAGNET_EVERY

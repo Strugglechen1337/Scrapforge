@@ -36,6 +36,10 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 | 🤖 **5 Mechs, 2 Piloten** | Jeder Mech mit eigener Startwaffe und eigenem Tempo. Rex und Nova haben je fünf Outfits. |
 | 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution, und zehn Paare ergeben eine Kombo. |
 | 📅 **Tageseinsatz** | Jeden Tag eine Runde mit Sonderregeln, für alle gleich. Ergebnis kopieren und vergleichen. |
+| ⚔️ **Boss-Rush** | Kämpfe mit verstärkter Startwaffe und Panzerung gegen alle fünf Bosse hintereinander. Zwischen den Kämpfen bleibt Zeit, Beute einzusammeln. |
+| 🧑‍🚀 **Zu Fuß** | Beginne den Einsatz als Pilot und suche in den Ruinen nach einem Fahrzeug. |
+| 📊 **Einsatzstatistik** | Einsätze, Abschüsse, Evolutionen und persönliche Bestwerte im Überblick. |
+| 📖 **Bestiarium** | Besiegte Gegner schalten Informationen über ihre Taktiken frei. |
 | 💥 **Alles geht kaputt** | Häuser, Autos und Container stürzen ein und brennen. Auch dein Mech zeigt jeden Treffer. |
 | ☢️ **Atomrakete** | Elitegegner tragen ab und zu einen Sprengkopf. Einsammeln, zurücklehnen. |
 | 🛡️ **3 Panzer** | Auf der Karte verteilt: Einsteigen und selbst fahren. |

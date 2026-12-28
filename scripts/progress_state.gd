@@ -104,6 +104,9 @@ var stats: Dictionary = {
 	"wins_0": 0,
 	"wins_1": 0,
 	"wins_2": 0,
+	"enemy_0": 0, "enemy_1": 0, "enemy_2": 0, "enemy_3": 0, "enemy_4": 0,
+	"enemy_5": 0, "enemy_6": 0, "enemy_7": 0, "enemy_8": 0, "enemy_9": 0,
+	"enemy_10": 0, "enemy_11": 0, "enemy_12": 0,
 }
 ## What was really paid for the steps the player owns, so a reset gives back exactly that.
 var paid := {}

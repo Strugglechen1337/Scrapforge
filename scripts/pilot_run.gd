@@ -63,6 +63,16 @@ func falling() -> bool:
 	return phase == FALLING
 
 
+## Begin an operation on foot without destroying a mech first.
+func start_on_foot(game) -> void:
+	foot = _recruit(game)
+	phase = FOOT
+	_wear(game, foot)
+	game.hp = game.max_hp()
+	next_hull = FIRST_HULL
+	game.build_hud()
+
+
 func untouchable() -> bool:
 	return phase == FALLING or safe > 0.0 or leap > 0.0
 
@@ -189,7 +199,7 @@ func _recruit(game) -> Dictionary:
 	for i in mini(tricks, 9):
 		var known: Array = PilotCatalog.FOOT_POOL.filter(func(id): return state.can_upgrade(id) and (state.level(id) > 0 or id not in PilotCatalog.GUNS))
 		if not known.is_empty():
-			state.upgrade(known.pick_random())
+			state.upgrade(known[game.dice.randi_range(0, known.size() - 1)])
 	game.progress.worn = "pilot"
 	game.state = state
 	return {"state": state, "level": 1, "xp": 0, "hp": game.max_hp()}
@@ -240,7 +250,7 @@ func _scatter(game, delta: float) -> void:
 	next_hull -= delta * (1.0 if phase == FOOT else 0.35)
 	if next_hull > 0.0:
 		return
-	next_hull = randf_range(NEXT_HULL.x, NEXT_HULL.y) * (1.0 - 0.07 * game.progress.pilot_level("salvage"))
+	next_hull = game.dice.randf_range(NEXT_HULL.x, NEXT_HULL.y) * (1.0 - 0.07 * game.progress.pilot_level("salvage"))
 	if hulls.size() >= MAX_HULLS:
 		# The one that is furthest away gives its place up, but never a legend.
 		var far := {}
@@ -250,7 +260,7 @@ func _scatter(game, delta: float) -> void:
 		if far.is_empty():
 			return
 		hulls.erase(far)
-	var id := PilotCatalog.draw_hull(game.progress.pilot_level("salvage") * 2.0, -1.0, tank_rest <= 0.0 and phase == FOOT)
+	var id := PilotCatalog.draw_hull(game.progress.pilot_level("salvage") * 2.0, game.dice.randf(), tank_rest <= 0.0 and phase == FOOT)
 	if PilotCatalog.is_tank(id):
 		tank_rest = TANK_REST
 	place(game, id)
@@ -260,14 +270,14 @@ func place(game, id: String, at := Vector2.INF) -> Dictionary:
 	if not at.is_finite():
 		at = game.player + Vector2(HULL_NEAR, 0)
 		for i in 40:
-			var spot: Vector2 = game.player + Vector2.from_angle(randf() * TAU) * randf_range(HULL_NEAR, HULL_FAR)
+			var spot: Vector2 = game.player + Vector2.from_angle(game.dice.randf() * TAU) * game.dice.randf_range(HULL_NEAR, HULL_FAR)
 			if absf(spot.x) > 1650.0 or absf(spot.y) > 1050.0 or game.city.near(spot) >= 0:
 				continue
 			if hulls.any(func(hull): return hull.pos.distance_to(spot) < 320.0):
 				continue
 			at = spot
 			break
-	var hull := {"id": id, "pos": at.clamp(Vector2(-1650, -1050), Vector2(1650, 1050)), "yaw": randf() * TAU, "entering": 0.0}
+	var hull := {"id": id, "pos": at.clamp(Vector2(-1650, -1050), Vector2(1650, 1050)), "yaw": game.dice.randf() * TAU, "entering": 0.0}
 	hulls.append(hull)
 	if id in PilotCatalog.LEGENDARY:
 		game.play_sfx(&"level_up", hull.pos, 0.7)

@@ -51,9 +51,9 @@ static func interval(id: String, state: UpgradeState) -> float:
 static func crit_chance(state: UpgradeState) -> float:
 	return state.level("radar") * CRIT_STEP
 
-static func roll_crit(state: UpgradeState) -> bool:
+static func roll_crit(state: UpgradeState, rng: RandomNumberGenerator = null) -> bool:
 	var chance := crit_chance(state)
-	return chance > 0.0 and randf() < chance
+	return chance > 0.0 and (rng.randf() if rng != null else randf()) < chance
 
 ## Scales the range and the blast size of every weapon.
 static func reach(state: UpgradeState) -> float:

@@ -114,7 +114,7 @@ static func show_menu(game) -> void:
 	small.position = Vector2(108, 722)
 	small.add_theme_constant_override("separation", 10)
 	game.panel.add_child(small)
-	for entry in [[TranslationServer.translate("UPDATES"), func(): game.updater.check(true)], [TranslationServer.translate("MITWIRKENDE"), game.show_credits]]:
+	for entry in [["BOSS-RUSH", game.start_boss_rush], ["ZU FUSS", game.start_foot_mission], ["STATISTIK", func(): show_statistics(game)], ["BESTIARIUM", func(): show_bestiary(game)], [TranslationServer.translate("UPDATES"), func(): game.updater.check(true)], [TranslationServer.translate("MITWIRKENDE"), game.show_credits]]:
 		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(154, 48))
 		b.add_theme_font_size_override("font_size", 15)
 		_tight(b)
@@ -212,6 +212,79 @@ static func show_credits(game) -> void:
 
 static func show_hangar(game) -> void:
 	HangarScreen.show(game)
+
+
+const BESTIARY := [
+	["KRABBLER", "Kleine Maschinen greifen im Schwarm an."],
+	["SCHWERER LÄUFER", "Ein robuster Gegner für den Nahkampf."],
+	["GESCHÜTZLÄUFER", "Bleibt auf Abstand und feuert auf dich."],
+	["APOCALYPSE", "Ein Koloss mit verheerendem Nahkampfangriff."],
+	["DROHNE", "Eine schnelle fliegende Maschine."],
+	["TITAN-GOLIATH", "Ein schwer gepanzerter Boss."],
+	["RAMMER", "Kündigt seine geradlinige Attacke an."],
+	["SPRENGLÄUFER", "Explodiert, sobald er nahe genug ist."],
+	["SCHILDTRÄGER", "Sein Schild schützt die Vorderseite."],
+	["SCHROTT-TRANSPORTER", "Flieht mit einer wertvollen Ladung."],
+	["VOID REAPER", "Kündigt seinen Railgun-Schuss an."],
+	["HELLBRINGER", "Setzt die Umgebung in Brand."],
+	["IRON SWARM", "Startet Drohnen aus seinem Hangar."],
+]
+
+
+static func show_bestiary(game) -> void:
+	game.mode = "bestiary"
+	game.clear_ui()
+	MutationScreen._backdrop(game)
+	var title := ForgeTitle.new("BESTIARIUM", 54, "steel")
+	title.position = Vector2(240, 14)
+	title.size = Vector2(800, 64)
+	game.panel.add_child(title)
+	ScrapUI.anchor_horizontal(title, 0.5)
+	for i in BESTIARY.size():
+		var count: int = game.progress.stats.get("enemy_%d" % i, 0)
+		var text: String = "%s  ·  %d BESIEGT\n%s" % [BESTIARY[i][0], count, BESTIARY[i][1]] if count > 0 else "UNBEKANNT\nBesiege diesen Gegner, um ihn freizuschalten."
+		var line := heading(text, 18, ScrapUI.CYAN if count > 0 else ScrapUI.TEXT_MUTED)
+		line.position = Vector2(110 + (i % 2) * 550, 93 + (i / 2) * 84)
+		line.custom_minimum_size = Vector2(520, 65)
+		game.panel.add_child(line)
+		ScrapUI.anchor_horizontal(line, 0.5)
+	var back := button(game, "ZURÜCK", game.show_menu, ScrapUI.ORANGE, Vector2(300, 58))
+	back.position = Vector2(490, 690)
+	game.panel.add_child(back)
+	ScrapUI.anchor_horizontal(back, 0.5)
+	back.grab_focus()
+	game.queue_redraw()
+
+
+static func show_statistics(game) -> void:
+	game.mode = "statistics"
+	game.clear_ui()
+	MutationScreen._backdrop(game)
+	var title := ForgeTitle.new("EINSATZSTATISTIK", 54, "steel")
+	title.position = Vector2(240, 24)
+	title.size = Vector2(800, 70)
+	game.panel.add_child(title)
+	ScrapUI.anchor_horizontal(title, 0.5)
+	var stats: Dictionary = game.progress.stats
+	var rows := [
+		["EINSÄTZE", stats.runs_completed], ["ABSCHÜSSE", stats.total_kills],
+		["BOSSE BESIEGT", stats.bosses_defeated], ["EVOLUTIONEN", stats.evolutions_unlocked],
+		["BESTE KOMBO", stats.best_combo], ["ENDLOSKAMPF (SEKUNDEN)", stats.best_endless],
+		["MUTATIONS-SIEGE", stats.mutation_wins], ["AUSSTIEGE", stats.ejections],
+		["FAHRZEUGE GEFUNDEN", stats.hulls], ["LEGENDÄRE FAHRZEUGE", stats.legends],
+	]
+	for i in rows.size():
+		var line := heading("%s    %s" % [rows[i][0], DailyRun.grouped(int(rows[i][1]))], 24, ScrapUI.CYAN if i % 2 == 0 else ScrapUI.TEXT_MUTED)
+		line.position = Vector2(190 + (i % 2) * 500, 140 + (i / 2) * 94)
+		line.custom_minimum_size = Vector2(460, 42)
+		game.panel.add_child(line)
+		ScrapUI.anchor_horizontal(line, 0.5)
+	var back := button(game, "ZURÜCK", game.show_menu, ScrapUI.ORANGE, Vector2(300, 60))
+	back.position = Vector2(490, 690)
+	game.panel.add_child(back)
+	ScrapUI.anchor_horizontal(back, 0.5)
+	back.grab_focus()
+	game.queue_redraw()
 
 
 static func show_unlocks(game) -> void:

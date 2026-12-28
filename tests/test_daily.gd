@@ -83,6 +83,18 @@ func run() -> void:
 	game.hazards.start(game)
 	var second_hazard: Array = [game.hazards.way, game.hazards.wind, game.hazards.pools.size()]
 	check(first_spawn == second_spawn and first_hazard == second_hazard, "Wellen und Gefahren folgen im Tageseinsatz demselben Seed")
+	game.start_game()
+	game.pilot.hulls.clear()
+	game.pilot.next_hull = 0.0
+	game.pilot._scatter(game, 0.1)
+	var first_hull: Dictionary = game.pilot.hulls[0].duplicate()
+	var first_wait: float = game.pilot.next_hull
+	seed(12345)
+	game.start_game()
+	game.pilot.hulls.clear()
+	game.pilot.next_hull = 0.0
+	game.pilot._scatter(game, 0.1)
+	check(first_hull == game.pilot.hulls[0] and first_wait == game.pilot.next_hull, "Ersatzfahrzeuge folgen dem Einsatz-Seed")
 	DailyRun.leave(game)
 	DailyRun.launch(game)
 	mission = game.daily
@@ -105,6 +117,7 @@ func run() -> void:
 	check(DailyRun.grouped(game.daily_result.points) in words and DailyRun.written(mission.day) in words, "Text nennt Tag und Punkte")
 	check(progress.record_daily(mission.day, 10, false, true).reward == 0 and progress.daily_log.best > 10, "Belohnung nur einmal, Bestwert bleibt")
 	check(DailyRun.points(100, 300.0, 1, 20, true) > DailyRun.points(100, 300.0, 1, 20, false), "ein schneller Sieg lohnt sich")
+	check(DailyRun.points(100, 300.0, 1, 20, true) > DailyRun.points(100, 500.0, 1, 20, true), "ein früherer Sieg bringt mehr Punkte")
 
 	game.show_menu()
 	check(not progress.on_loan() and game.daily.is_empty() and is_equal_approx(progress.damage_multiplier(), strong), "danach zählt der eigene Hangar")

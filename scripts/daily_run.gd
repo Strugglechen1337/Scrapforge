@@ -15,7 +15,7 @@ const PER_BOSS := 2000
 const PER_COMBO := 5
 ## A boss that falls before this many seconds are over pays for every second.
 const FAST := 600.0
-const PER_SAVED := 5
+const PER_SAVED := 10
 const COPIED := "ERGEBNIS KOPIERT"
 
 

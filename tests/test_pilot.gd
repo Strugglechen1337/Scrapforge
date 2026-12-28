@@ -34,6 +34,12 @@ func run() -> void:
 	game.progress = ProgressState.new()
 	var progress: ProgressState = game.progress
 	var run: PilotRun
+	game.start_foot_mission()
+	check(game.foot_start and game.pilot.on_foot() and game.progress.worn == "pilot", "Fußeinsatz beginnt als Pilot")
+	check(game.state.level(PilotCatalog.get_def(game.progress.selected_pilot).start_weapon) > 0 and game.hp == game.max_hp(), "Pilot startet mit Waffe und voller Gesundheit")
+	check(game.pilot.next_hull == PilotRun.FIRST_HULL, "Ein Fahrzeug erscheint nach kurzer Zeit")
+	game.show_menu()
+	check(not game.foot_start, "Fußeinsatz endet beim Verlassen")
 
 	# Nobody presses the button: the run is over.
 	fresh()

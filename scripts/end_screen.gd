@@ -138,7 +138,8 @@ static func show(game, victory: bool) -> void:
 			saved.text = DailyRun.COPIED
 		, ScrapUI.CYAN, Vector2(302, 50))
 		btn_save.set_meta("copy", true)
-	var btn_retry := GameMenus.button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(614, 54))
+	var retry: Callable = game.start_boss_rush if game.boss_rush else game.start_foot_mission if game.foot_start else game.start_game
+	var btn_retry := GameMenus.button(game, "NOCHMAL SPIELEN", retry, ScrapUI.ORANGE, Vector2(614, 54))
 	var btn_menu := GameMenus.button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
 	var btn_leave := GameMenus.button(game, GameMenus.QUIT, game.leave_game, ScrapUI.ORANGE, Vector2(198, 50))
 	btn_leave.set_meta("quit", true)

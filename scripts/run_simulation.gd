@@ -312,10 +312,13 @@ static func process_deaths(game) -> void:
 	break_armor(game)
 	for enemy in game.enemies:
 		if enemy.hp <= 0:
+			if not game.autoplay:
+				var stat_key := "enemy_%d" % enemy.kind
+				game.progress.stats[stat_key] = int(game.progress.stats.get(stat_key, 0)) + 1
 			game.motes.drop(enemy.pos, enemy.kind == CameraFeedback.KIND_BRUTE, enemy.get("elite", false))
 			if enemy.get("elite", false):
 				game.crates.append(enemy.pos)
-				game.nuke.elite_died(enemy.pos)
+				game.nuke.elite_died(enemy.pos, game.dice)
 			WeaponLogic.drop_magnet(game, enemy.pos)
 			game.kills += 1
 			game.combo.kill(game, not enemy.get("nuked", false))
@@ -325,7 +328,14 @@ static func process_deaths(game) -> void:
 				game.bosses_down += 1
 				game.ride.leave_wreck(enemy)
 				game.feedback("boss_death")
-				if game.endless:
+				if game.boss_rush and game.bosses_down < CameraFeedback.BOSS_KINDS.size():
+					game.boss_spawned = false
+					game.boss_at = game.elapsed + 20.0
+					game.next_boss = CameraFeedback.BOSS_KINDS[game.bosses_down]
+					game.crates.append(enemy.pos + Vector2(110, 60))
+					game.motes.reward(enemy.pos, 50)
+					game.play_music("combat")
+				elif game.endless:
 					game.boss_spawned = false
 					game.boss_at = game.elapsed + ENDLESS_GAP
 					game.crates.append(enemy.pos + Vector2(110, 60))

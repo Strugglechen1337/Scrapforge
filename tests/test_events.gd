@@ -47,6 +47,7 @@ func _test_rescue(game: Node) -> void:
 	check(allies.soldiers.size() == 3 and game.enemies.size() >= 7, "Drei Soldaten sind umstellt")
 	check(game.city.houses.all(func(house): return not house.standing or CityBlocks.gap_to(house, allies.camp) > 60.0), "Die Stellung liegt im Freien")
 	var foe: Dictionary = game.enemies[0]
+	game.player = allies.camp + Vector2(1000, 0)
 	advance(game, 0.5)
 	check(foe.has("siege") and foe.pos.distance_to(allies.camp) > 90.0, "Die Belagerer bleiben an der Stellung")
 	check(game.events.progress == 0.0, "Aus der Ferne wird niemand gerettet")
@@ -59,7 +60,7 @@ func _test_rescue(game: Node) -> void:
 	check(game.events.success and allies.with_player() == 3 and game.crates.size() == 1, "Die Soldaten sind frei")
 	check(game.event_hint.visible and "Seite" in game.event_hint.text, "Die Anzeige sagt, was man davon hat")
 	game.crates.clear()
-	game.player += Vector2(500, 0)
+	game.player = game.city.outside(game.player + Vector2(500, 0), 30.0)
 	advance(game, 7.0)
 	check(allies.soldiers.all(func(man): return man.pos.distance_to(game.player) < 190.0), "Sie bleiben beim Spieler")
 	add(game, 1, game.player + Vector2(250, 0))
@@ -153,6 +154,11 @@ func _test_outpost(game: Node) -> void:
 	game.hp = 20.0
 	advance(game, 2.0)
 	check(game.hp > 20.0 + game.max_hp() * RunAllies.POST_HEAL * 1.8, "Es repariert den Mech: %.1f" % game.hp)
+	game.progress.mutations.append("rust")
+	game.hp = 20.0
+	game.allies._update_post(game, 2.0)
+	check(game.hp == 20.0, "Ersatzteilmangel verhindert Reparatur am Stützpunkt")
+	game.progress.mutations.erase("rust")
 	game.player = Vector2.ZERO
 	game.hp = 20.0
 	advance(game, 1.0)
@@ -163,9 +169,10 @@ func _test_outpost(game: Node) -> void:
 
 
 func run_tests() -> void:
-	seed(11)
 	var game: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
+	# Main._ready() randomizes the global generator; seed after adding the scene.
+	seed(11)
 	game.set_process(false)
 	game.progress = ProgressState.new()
 

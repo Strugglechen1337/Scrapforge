@@ -88,6 +88,8 @@ var hangar_tab := "mech"
 ## When the next boss arrives.
 var boss_at := RunSimulation.BOSS_AT
 var bosses_down := 0
+var boss_rush := false
+var foot_start := false
 ## Set when the player fights on after the victory.
 var endless := false
 var endless_from := 0.0
@@ -469,6 +471,10 @@ func wire_horizontal_focus(buttons: Array[Button]) -> void:
 
 
 func show_menu() -> void:
+	if boss_rush:
+		next_boss = -1
+		boss_rush = false
+	foot_start = false
 	DailyRun.leave(self)
 	GameMenus.show_menu(self)
 
@@ -632,6 +638,9 @@ func _go_back() -> void:
 
 ## The victory is banked; the same run goes on until the mech falls.
 func go_endless() -> void:
+	if boss_rush:
+		boss_rush = false
+		next_boss = -1
 	progress.worn = pilot.body
 	won = false
 	endless = true
@@ -763,7 +772,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == "unlocks":
 			leave_unlocks()
 			get_viewport().set_input_as_handled()
-		elif mode in ["hangar", "credits", "mutations", "daily"]:
+		elif mode in ["hangar", "credits", "mutations", "daily", "statistics", "bestiary"]:
 			show_menu()
 			get_viewport().set_input_as_handled()
 
@@ -776,7 +785,32 @@ func capture_demo(name: String) -> void:
 	DemoHarness.capture_demo(self, name)
 
 
+func start_foot_mission() -> void:
+	start_game()
+	foot_start = true
+	pilot.start_on_foot(self)
+	world_3d.update_view()
+
+
+func start_boss_rush() -> void:
+	start_game()
+	boss_rush = true
+	var weapon := ChassisCatalog.start_weapon(progress.selected_chassis)
+	for i in 3:
+		state.upgrade(weapon)
+	for i in 2:
+		state.upgrade("armor")
+	hp = max_hp()
+	update_hud()
+	boss_at = 30.0
+	next_boss = CameraFeedback.BOSS_KINDS[0]
+
+
 func start_game() -> void:
+	if boss_rush:
+		next_boss = -1
+	boss_rush = false
+	foot_start = false
 	secured_at = 0.0
 	daily_result = {}
 	dice = RandomNumberGenerator.new()

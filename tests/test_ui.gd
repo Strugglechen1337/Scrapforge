@@ -45,7 +45,21 @@ func run() -> void:
 	# 1. Main menu initial focus & gamepad D-Pad navigation
 	assert(game.mode == "menu")
 	assert(game.panel.theme == theme_res)
-	assert(game.menu_buttons.size() == 8)
+	assert(game.menu_buttons.size() == 12)
+	assert(game.menu_buttons.any(func(button): return button.text == "BOSS-RUSH"))
+	game.progress.stats.total_kills = 1234
+	GameMenus.show_statistics(game)
+	assert(game.mode == "statistics")
+	assert(game.panel.find_children("*", "Label", true, false).any(func(label): return "1.234" in label.text))
+	game.show_menu()
+	await process_frame
+	game.progress.stats.enemy_7 = 1
+	GameMenus.show_bestiary(game)
+	assert(game.mode == "bestiary")
+	assert(game.panel.find_children("*", "Label", true, false).any(func(label): return "SPRENGLÄUFER" in label.text))
+	assert(game.panel.find_children("*", "Label", true, false).any(func(label): return "UNBEKANNT" in label.text))
+	game.show_menu()
+	await process_frame
 	assert(game.menu_buttons[0].text == "SPIELEN")
 	TranslationServer.set_locale("en")
 	game.show_menu()

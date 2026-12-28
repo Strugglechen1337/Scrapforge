@@ -45,9 +45,9 @@ func since_impact() -> float:
 	return time - CLIMB - DIVE
 
 
-func elite_died(at: Vector2) -> void:
+func elite_died(at: Vector2, rng: RandomNumberGenerator = null) -> void:
 	luck += LUCK_STEP
-	if pickups.is_empty() and randf() < luck:
+	if pickups.is_empty() and (rng.randf() if rng != null else randf()) < luck:
 		luck = 0.0
 		pickups.append(at + Vector2(0, 46))
 

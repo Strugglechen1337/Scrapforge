@@ -123,7 +123,7 @@ func _strike(game, id: String, level: int, damage: float) -> bool:
 		if next.is_empty():
 			break
 		var from: Vector3 = _kick(game, id, (next.pos - game.player).normalized()) if bolt == 0 else game.world_3d.robot.weapon_muzzle_world(id, game.player, Vector2.RIGHT)
-		var hit := damage * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state) else 1.0)
+		var hit := damage * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state, game.dice) else 1.0)
 		for jump in ModuleStats.jumps(id, level):
 			struck.append(next)
 			DamageReport.hit(game, next, hit, "tesla")
@@ -168,7 +168,7 @@ func _freeze(game, id: String, level: int, damage: float) -> bool:
 	frost_way = dir
 	frost = ModuleStats.interval(id, game.state) + 0.12
 	game.play_sfx(&"frost", game.player)
-	var hit := damage * COLD_SHARE * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state) else 1.0)
+	var hit := damage * COLD_SHARE * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state, game.dice) else 1.0)
 	var opening := 0.45 if frost_wide else CONE
 	for enemy in game.enemies:
 		var offset: Vector2 = enemy.pos - game.player
@@ -201,8 +201,8 @@ func _lay(game, id: String, level: int, damage: float) -> bool:
 	for i in count:
 		var spot: Vector2 = game.player
 		if count > 1:
-			spot += Vector2.from_angle(TAU * i / count + randf() * 0.6) * (95.0 if id == "minefield" else 34.0)
-		mines.append({"by": "mines", "pos": spot, "from": game.player, "age": 0.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state)})
+			spot += Vector2.from_angle(TAU * i / count + game.dice.randf() * 0.6) * (95.0 if id == "minefield" else 34.0)
+		mines.append({"by": "mines", "pos": spot, "from": game.player, "age": 0.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state, game.dice), "radius": ModuleStats.blast_radius(id, level) * ModuleStats.reach(game.state)})
 	while mines.size() > MOST_MINES:
 		mines.pop_front()
 	game.play_sfx(&"mine", game.player)
@@ -218,6 +218,6 @@ func _throw(game, id: String, level: int, damage: float) -> bool:
 	var count := ModuleStats.salvo(id, level)
 	for i in count:
 		var way := dir.rotated(TAU * i / count if id == "buzzstorm" else (i - (count - 1) * 0.5) * 0.35)
-		discs.append({"pos": game.player + way * 30.0, "dir": way, "age": 0.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "reach": ModuleStats.reach(game.state), "width": 34.0 if id == "buzzstorm" else 24.0, "cut": []})
+		discs.append({"pos": game.player + way * 30.0, "dir": way, "age": 0.0, "damage": damage, "crit": ModuleStats.roll_crit(game.state, game.dice), "reach": ModuleStats.reach(game.state), "width": 34.0 if id == "buzzstorm" else 24.0, "cut": []})
 	game.play_sfx(&"disc", game.player)
 	return true

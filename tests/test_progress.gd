@@ -85,11 +85,13 @@ func run_tests() -> void:
 	# Persistence save/load
 	var test_path := "user://test_progress_phase9b.cfg"
 	p.buy("scrap")
+	p.stats.enemy_7 = 3
 	p.save(test_path)
 	var loaded := ProgressState.new()
 	loaded.load_from(test_path)
 	assert(loaded.scrap == p.scrap and loaded.level("scrap") == 1)
 	assert(is_equal_approx(loaded.scrap_multiplier(), 1.20))
+	assert(loaded.stats.enemy_7 == 3 and loaded.stats.enemy_8 == 0)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
 
 	# Integration with main scene: scrap banking on run end, max_hp on start, hangar UI
