@@ -11,6 +11,16 @@ static func available() -> bool:
 	return RenderingServer.get_rendering_device() != null and DisplayServer.get_name() != "headless"
 
 
+## A weapon in one of its paints, see WeaponMastery. Made when it is first asked for.
+static func painted(parent: Node, id: String, definition: UpgradeDefinition, number: int) -> Texture2D:
+	if number == 0 or not available():
+		return texture(id)
+	var key := "%s*%d" % [id, number]
+	if not is_instance_valid(views.get(key)):
+		_build(parent, id, definition, _studio(), number)
+	return texture(key)
+
+
 static func texture(id: String) -> Texture2D:
 	var view: SubViewport = views.get(id)
 	return view.get_texture() if is_instance_valid(view) else null
@@ -108,7 +118,7 @@ static func portrait(parent: Node, chassis: String, skin: Resource, progress: Pr
 	return view.get_texture()
 
 
-static func _build(parent: Node, id: String, definition: UpgradeDefinition, env: Environment) -> void:
+static func _build(parent: Node, id: String, definition: UpgradeDefinition, env: Environment, paint := 0) -> void:
 	if not definition.visual_script:
 		return
 	var view := SubViewport.new()
@@ -129,7 +139,7 @@ static func _build(parent: Node, id: String, definition: UpgradeDefinition, env:
 	var module: Node3D = definition.visual_script.new()
 	view.add_child(module)
 	parent.add_child(view)
-	module.build(id, 1, ComicLook.gear(null, UpgradeState.EVOLUTIONS.has(id)))
+	module.build(id, 1, WeaponMastery.gear(null, UpgradeState.EVOLUTIONS.has(id), paint))
 	module.set_process(false)
 	# Drones pose above their dock instead of circling out of the picture.
 	for i in module.orbiters.size():
@@ -151,4 +161,4 @@ static func _build(parent: Node, id: String, definition: UpgradeDefinition, env:
 	camera.near = 0.01
 	camera.position = center + Vector3(0.95, 0.62, 0.85).normalized() * radius / sin(deg_to_rad(12.0)) * 0.66
 	camera.look_at(center)
-	views[id] = view
+	views[id if paint == 0 else "%s*%d" % [id, paint]] = view

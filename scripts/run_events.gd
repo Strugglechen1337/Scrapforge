@@ -67,9 +67,11 @@ func update(game, delta: float) -> void:
 			_clear(game)
 		return
 	if not active():
+		if game.mission.quiet():
+			return
 		if game.elapsed >= next_at and game.elapsed <= game.boss_at - BOSS_REST:
 			if bag.is_empty():
-				bag = TYPES.duplicate()
+				bag = game.mission.tasks().duplicate()
 				var rng: RandomNumberGenerator = game.dice
 				for i in range(bag.size() - 1, 0, -1):
 					var j := rng.randi_range(0, i)
@@ -143,7 +145,7 @@ func start(game, which: String) -> void:
 			for i in RunAllies.TOWERS:
 				var spot := middle + Vector2.from_angle(TAU * i / RunAllies.TOWERS + 0.4) * 235.0
 				spots.append(_clearing(game, spot, 85.0))
-			game.allies.raise_towers(spots)
+			game.allies.raise_towers(game, spots)
 			target = middle
 		"outpost":
 			var id: int = game.allies.pick_house(game)

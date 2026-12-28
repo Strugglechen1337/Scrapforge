@@ -23,7 +23,7 @@ static func show(game, victory: bool) -> void:
 		lb_box.add_child(GameMenus.heading(who.title, 30, Color.WHITE))
 		lb_box.add_child(GameMenus.heading(who.role, 15, ScrapUI.TEXT_MUTED))
 	else:
-		lb_box.add_child(GameMenus.heading("TAGESEINSATZ" if game.progress.on_loan() else "DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
+		lb_box.add_child(GameMenus.heading(("WOCHENEINSATZ" if game.daily.has("week") else "TAGESEINSATZ") if game.progress.on_loan() else "DEIN MECH  ·  RANG %d" % game.progress.rank, 30, Color.WHITE))
 		var skin_res: SkinDefinition = game.get_selected_skin_resource()
 		lb_box.add_child(GameMenus.heading("LACKIERUNG  " + (skin_res.title.to_upper() if skin_res else "STANDARD"), 15, ScrapUI.TEXT_MUTED))
 
@@ -46,6 +46,8 @@ static func show(game, victory: bool) -> void:
 
 	var gave_up: bool = not victory and game.hp > 0
 	var title := "ENDLOSKAMPF BEENDET" if game.endless else "ARENA GESICHERT" if victory else ("EINSATZ ABGEBROCHEN" if gave_up else "PILOT GEFALLEN")
+	if not game.endless and not game.mission.title(victory).is_empty():
+		title = game.mission.title(victory)
 	var kicker := "SIEG" if victory else "EINSATZ BEENDET"
 	if game.endless:
 		var lasted := int(game.elapsed - game.endless_from)
@@ -84,11 +86,22 @@ static func show(game, victory: bool) -> void:
 
 	var today: Dictionary = game.daily_result
 	if not today.is_empty():
-		var words := "TAGESEINSATZ  ·  %s PUNKTE" % DailyRun.grouped(today.points)
+		var words := ("WOCHENEINSATZ  ·  %s PUNKTE" if game.daily.has("week") else "TAGESEINSATZ  ·  %s PUNKTE") % DailyRun.grouped(today.points)
 		words += "  ·  NEUER BESTWERT" if today.record else "  ·  BESTWERT %s" % DailyRun.grouped(today.best)
 		box.add_child(GameMenus.heading(words, 21, Color("ffc873")))
 		if today.reward > 0:
-			box.add_child(GameMenus.heading("+%d SCHROTT FÜR DEN EINSATZ DES TAGES" % today.reward, 15, ScrapUI.CYAN))
+			box.add_child(GameMenus.heading(("+%d SCHROTT FÜR DEN EINSATZ DER WOCHE" if game.daily.has("week") else "+%d SCHROTT FÜR DEN EINSATZ DES TAGES") % today.reward, 15, ScrapUI.CYAN))
+	var chapter := Campaign.node(game.campaign)
+	if not chapter.is_empty() and victory:
+		var first: bool = game.campaign_result.get("first", false)
+		box.add_child(GameMenus.heading("KAMPAGNE  ·  %s%s" % [chapter.title, "  ·  +%d SCHROTT" % chapter.pay if first else ""], 21, Color("ffc873")))
+		var words := GameMenus.heading("%s:  „%s“" % [Campaign.WHO[chapter.won[0]][0], chapter.won[1]], 16, Campaign.WHO[chapter.won[0]][1])
+		words.add_theme_font_override("font", ScrapUI.font(600, 0))
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.custom_minimum_size = Vector2(610, 0)
+		box.add_child(words)
+		if game.campaign_result.get("arena", "") != "":
+			box.add_child(GameMenus.heading("ARENA FREIGESCHALTET: %s" % game.campaign_result.arena, 17, UpgradeScreen.GAIN))
 	if game.last_banked_scrap > 0:
 		var bonus: float = Mutations.scrap_bonus(game.progress.mutations)
 		var gained := "+%d SCHROTT AUFS KONTO" % game.last_banked_scrap
@@ -99,6 +112,11 @@ static func show(game, victory: bool) -> void:
 		box.add_child(GameMenus.heading(gained, 15, ScrapUI.CYAN))
 	if game.new_ranks > 0:
 		box.add_child(GameMenus.heading("MECH-RANG %d ERREICHT  ·  DAUERHAFT +%d HÜLLE, +%d %% SCHADEN" % [game.progress.rank, roundi(game.new_ranks * ProgressState.RANK_HULL), roundi(game.new_ranks * ProgressState.RANK_DAMAGE * 100.0)], 17, Color("ffc873")))
+	for id: String in game.new_parts:
+		box.add_child(GameMenus.heading("BAUTEIL GEFUNDEN: %s%s" % [MechParts.DEFS[id].title, "  ·  EINGEBAUT" if game.progress.fitted.get(MechParts.DEFS[id].slot, "") == id else "  ·  IM HANGAR EINBAUEN"], 17, MechParts.GOLD))
+	for got: Array in game.new_mastery.slice(0, 2):
+		var step: Dictionary = WeaponMastery.RANKS[got[1] - 1]
+		box.add_child(GameMenus.heading("%s: MEISTERSCHAFT %s  ·  +%d %% SCHADEN  ·  NEUE LACKIERUNG" % [game.definitions[got[0]].title.to_upper(), step.title, roundi(got[1] * WeaponMastery.PER_RANK * 100.0)], 16, step.tint))
 	if game.opened_step > 0:
 		box.add_child(GameMenus.heading("STUFE %d IST JETZT IM HANGAR ZU HABEN" % game.opened_step, 17, UpgradeScreen.GAIN))
 	for gid: String in game.new_goals.slice(0, 2):
@@ -117,8 +135,8 @@ static func show(game, victory: bool) -> void:
 		caption.add_child(GameMenus.heading(other, 14, ScrapUI.TEXT_MUTED, HORIZONTAL_ALIGNMENT_RIGHT))
 
 	var module_scroll := ScrollContainer.new()
-	var may_go_on: bool = victory and not game.endless and today.is_empty()
-	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0) + (0 if today.is_empty() else 2 if today.reward > 0 else 1)
+	var may_go_on: bool = victory and not game.endless and today.is_empty() and game.campaign.is_empty() and game.mission.may_go_on()
+	var news: int = mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0) + game.new_parts.size() + mini(2, game.new_mastery.size()) + (0 if chapter.is_empty() or not victory else 3) + (0 if today.is_empty() else 2 if today.reward > 0 else 1)
 	module_scroll.custom_minimum_size = Vector2(0, maxf(124.0, (262 if may_go_on else 326) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	module_scroll.add_child(BuildList.grid(game, levels, 2, 298.0, false))
@@ -138,7 +156,12 @@ static func show(game, victory: bool) -> void:
 			saved.text = DailyRun.COPIED
 		, ScrapUI.CYAN, Vector2(302, 50))
 		btn_save.set_meta("copy", true)
-	var btn_retry := GameMenus.button(game, "NOCHMAL SPIELEN", game.start_game, ScrapUI.ORANGE, Vector2(614, 54))
+	var retry: Callable = RunMode.start.bind(game, game.mission.id)
+	var again := "NOCHMAL SPIELEN"
+	if not chapter.is_empty():
+		retry = CampaignScreen.show.bind(game) if victory else Campaign.launch.bind(game, game.campaign)
+		again = "WEITER ZUR KARTE" if victory else again
+	var btn_retry := GameMenus.button(game, again, retry, ScrapUI.ORANGE, Vector2(614, 54))
 	var btn_menu := GameMenus.button(game, "HAUPTMENÜ", game.show_menu, ScrapUI.CYAN, Vector2(302, 50))
 	var btn_leave := GameMenus.button(game, GameMenus.QUIT, game.leave_game, ScrapUI.ORANGE, Vector2(198, 50))
 	btn_leave.set_meta("quit", true)

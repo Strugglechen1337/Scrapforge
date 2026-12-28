@@ -75,6 +75,14 @@ var ride := WreckRide.new()
 ## What weapons do together, what the arena throws at everyone, what newcomers are told.
 var combos := WeaponCombos.new()
 var hazards := ArenaHazards.new()
+## What this run is about, see RunMode.
+var mission := RunMode.new()
+var ability := RunAbility.new()
+var field := FieldWork.new()
+var works := PartWorks.new()
+## Parts this run brought home.
+var new_parts: Array[String] = []
+var parts_slot := "legs"
 var tips := Tips.new()
 ## Decides about cards, waves and the boss. In the daily mission it rolls the same for everybody.
 var dice := RandomNumberGenerator.new()
@@ -88,6 +96,17 @@ var hangar_tab := "mech"
 ## When the next boss arrives.
 var boss_at := RunSimulation.BOSS_AT
 var bosses_down := 0
+var boss_rush := false
+## Order of the bosses in a rush. Empty: all of them.
+var boss_order: Array = []
+## Mission of the campaign that is being played, "" if none, see Campaign.
+var campaign := ""
+var campaign_pick := ""
+var campaign_result := {}
+## Ranks of weapons reached in this run, as [weapon, rank].
+var new_mastery: Array = []
+var radio := Campaign.Radio.new()
+var foot_start := false
 ## Set when the player fights on after the victory.
 var endless := false
 var endless_from := 0.0
@@ -282,6 +301,7 @@ func _ready() -> void:
 		InputMap.action_add_event(joy_bind[0], jb)
 	setup_dash_action()
 	setup_eject_action()
+	setup_ability_action()
 	autoplay = "--autoplay" in OS.get_cmdline_user_args()
 	shot_menu = "--shot-menu" in OS.get_cmdline_user_args()
 	if "--arena-overview" in OS.get_cmdline_user_args():
@@ -316,6 +336,18 @@ func setup_eject_action() -> void:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = joy_button
 		InputMap.action_add_event("eject", jb)
+
+
+func setup_ability_action() -> void:
+	if InputMap.has_action("ability"):
+		return
+	InputMap.add_action("ability")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_Q
+	InputMap.action_add_event("ability", key)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_Y
+	InputMap.action_add_event("ability", pad)
 
 
 ## Out of the burning mech. Returns whether there was anything to get out of.
@@ -469,8 +501,16 @@ func wire_horizontal_focus(buttons: Array[Button]) -> void:
 
 
 func show_menu() -> void:
+	if boss_rush:
+		next_boss = -1
+		boss_rush = false
+	foot_start = false
 	DailyRun.leave(self)
 	GameMenus.show_menu(self)
+
+
+func show_campaign() -> void:
+	CampaignScreen.show(self)
 
 
 func show_credits() -> void:
@@ -545,6 +585,12 @@ func _bank_run(victory: bool) -> void:
 		progress.scrap += victory_bonus
 	last_banked_scrap += gained + victory_bonus * int(booked.is_empty())
 	progress.unfinished = 0
+	if victory and booked.is_empty():
+		progress.stats["mode_" + mission.id] += 1
+		if daily.is_empty():
+			new_parts = MechParts.reward(self)
+		if not campaign.is_empty():
+			campaign_result = Campaign.win(self)
 	progress.record_best("best_combo", combo.best)
 	if endless:
 		progress.record_best("best_endless", int(elapsed - endless_from))
@@ -561,7 +607,8 @@ func _bank_run(victory: bool) -> void:
 	new_ranks += progress.raise_rank(ranks)
 	if not daily.is_empty() and daily_result.is_empty():
 		DailyRun.finish(self, victory)
-	booked = {"scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
+	new_mastery.append_array(WeaponMastery.earn(progress, report.dealt, booked.get("dealt", {})))
+	booked = {"dealt": report.dealt.duplicate(), "scrap": total_scrap, "kills": kills, "bosses": bosses_down, "evos": evo_count}
 	progress.save()
 
 
@@ -632,6 +679,9 @@ func _go_back() -> void:
 
 ## The victory is banked; the same run goes on until the mech falls.
 func go_endless() -> void:
+	if boss_rush:
+		boss_rush = false
+		next_boss = -1
 	progress.worn = pilot.body
 	won = false
 	endless = true
@@ -743,6 +793,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		play_sfx(&"menu_confirm")
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("ability") and mode == "playing":
+		ability.try_use(self)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("dash") and mode == "playing":
 		try_dash()
 		get_viewport().set_input_as_handled()
@@ -763,7 +817,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mode == "unlocks":
 			leave_unlocks()
 			get_viewport().set_input_as_handled()
-		elif mode in ["hangar", "credits", "mutations", "daily"]:
+		elif mode == "modes":
+			show_mutations()
+			get_viewport().set_input_as_handled()
+		elif mode in ["hangar", "credits", "mutations", "daily", "statistics", "bestiary", "arsenal", "campaign"]:
 			show_menu()
 			get_viewport().set_input_as_handled()
 
@@ -776,9 +833,39 @@ func capture_demo(name: String) -> void:
 	DemoHarness.capture_demo(self, name)
 
 
+func start_foot_mission() -> void:
+	start_game()
+	foot_start = true
+	mission.id = "foot"
+	pilot.start_on_foot(self)
+	world_3d.update_view()
+
+
+func start_boss_rush() -> void:
+	start_game()
+	boss_rush = true
+	mission.id = "boss_rush"
+	var weapon := ChassisCatalog.start_weapon(progress.selected_chassis)
+	for i in 3:
+		state.upgrade(weapon)
+	for i in 2:
+		state.upgrade("armor")
+	hp = max_hp()
+	update_hud()
+	boss_at = 30.0
+	boss_order = []
+	next_boss = CameraFeedback.BOSS_KINDS[0]
+
+
 func start_game() -> void:
+	if boss_rush:
+		next_boss = -1
+	boss_rush = false
+	foot_start = false
 	secured_at = 0.0
 	daily_result = {}
+	campaign_result = {}
+	radio = Campaign.Radio.new()
 	dice = RandomNumberGenerator.new()
 	if daily.is_empty():
 		# From the global generator, so that seed() in a test fixes the whole run.
@@ -808,6 +895,8 @@ func start_game() -> void:
 	motes.clear()
 	nuke = Nuke.new()
 	report = DamageReport.new()
+	report.skill = WeaponMastery.skill(progress)
+	new_mastery.clear()
 	magnets.clear()
 	surge = -1
 	next_magnet = WeaponLogic.MAGNET_FIRST
@@ -822,6 +911,11 @@ func start_game() -> void:
 	ride = WreckRide.new()
 	combos = WeaponCombos.new()
 	hazards = ArenaHazards.new()
+	mission = RunMode.new()
+	ability = RunAbility.new()
+	field = FieldWork.new()
+	works = PartWorks.new()
+	new_parts.clear()
 	tips = Tips.new()
 	if not daily.is_empty():
 		next_boss = int(daily.boss)
@@ -991,7 +1085,7 @@ func _process(delta: float) -> void:
 	if move_dir.length_squared() > 0.01:
 		facing = move_dir.normalized()
 	Aiming.read(self)
-	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / ChassisCatalog.factor(body, "dash")
+	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / (ChassisCatalog.factor(body, "dash") + progress.part_sum("dash"))
 	var dash_rate := ComboMeter.DASH_RECHARGE if combo.hot() else 1.0
 	if dash.active():
 		player += dash.step(delta, dash_rate)
@@ -1005,9 +1099,9 @@ func _process(delta: float) -> void:
 		move_vel = pilot.drive.velocity
 	else:
 		dash.step(delta, dash_rate)
-		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * city.drag(delta) * (1.0 - LIMP_SLOWS * limp())
+		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * (maxf(city.drag(delta), progress.part_sum("surefoot"))) * (1.0 - LIMP_SLOWS * limp()) * hazards.mech_drag()
 		var wanted := move_dir * speed
-		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE)
+		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE) * (hazards.grip() if progress.part_sum("surefoot") <= 0.0 else 1.0)
 		var fade := exp(-grip * delta)
 		player += wanted * delta + (move_vel - wanted) * (1.0 - fade) / grip
 		move_vel = wanted + (move_vel - wanted) * fade
@@ -1019,6 +1113,7 @@ func _process(delta: float) -> void:
 		city.trample(self, player, RunSimulation.BOSS_REACH if ride.riding() else CityBlocks.MECH_REACH, true)
 	if not pilot.falling() and pilot.leap <= 0.0 and not ride.riding():
 		player = allies.outside(self, player, 17.0 if pilot.on_foot() else CityBlocks.MECH_REACH)
+		player = mission.outside(player, 17.0 if pilot.on_foot() else CityBlocks.MECH_REACH)
 	pilot.update(self, delta)
 	if pilot.driving() and not ride.riding():
 		pilot.crush(self, delta)
@@ -1026,6 +1121,14 @@ func _process(delta: float) -> void:
 	if not autoplay:
 		events.update(self, delta)
 		hazards.update(self, delta)
+	mission.update(self, delta)
+	ability.update(self, delta)
+	field.update(self, delta)
+	works.update(self, delta)
+	radio.update(self, delta)
+	if mode != "playing":
+		return
+	var foes := delta * ability.foe_pace()
 	combos.update(self, delta)
 	allies.update(self, delta)
 	AudioManager.set_listener(player)
@@ -1033,10 +1136,10 @@ func _process(delta: float) -> void:
 	ride.update(self, delta)
 	if not ride.riding() and not pilot.falling():
 		WeaponLogic.update_player_fire(self, delta)
-	RunSimulation.update_enemies(self, delta)
+	RunSimulation.update_enemies(self, foes)
 	WeaponLogic.update_bullets(self, delta)
 	special.step(self, delta)
-	WeaponLogic.update_enemy_shots(self, delta)
+	WeaponLogic.update_enemy_shots(self, foes)
 	BossAttacks.update_fires(self, delta)
 	nuke.update(self, delta)
 	if ride.riding():

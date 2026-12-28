@@ -7,12 +7,14 @@ const TANKS := ["tank_recon", "tank_siege", "tank_hover"]
 const PILOTS := {
 	"rex": {
 		"title": "REX", "role": "FRONTKÄMPFER", "model": "m", "start_weapon": "carbine",
-		"desc": "Zäher Veteran: +15 Leben. Steigt mit dem Karabiner aus.",
+		"ability": "charge",
+		"desc": "Zäher Veteran: +15 Leben, Karabiner. Fähigkeit: Sprengladung.",
 		"hp": 15.0, "speed": 0.0,
 	},
 	"nova": {
 		"title": "NOVA", "role": "SPÄHERIN", "model": "f", "start_weapon": "smg",
-		"desc": "Schnell auf den Beinen: +10 % Tempo. Steigt mit der Maschinenpistole aus.",
+		"ability": "cloak",
+		"desc": "Schnell: +10 % Tempo, Maschinenpistole. Fähigkeit: Tarnfeld.",
 		"hp": 0.0, "speed": 0.10,
 	},
 }

@@ -1,6 +1,6 @@
 """Builds every model of the comic look:
   blender -b --factory-startup -P tools/blender/concept/build.py -- <group> [<group> ...]
-Groups: swarm bosses titans parts loot mechs squad weapons arsenal gadgets rounds city grounds hangar camp fort stations noise"""
+Groups: swarm bosses titans parts loot mechs squad weapons arsenal gadgets rounds city grounds hangar camp fort stations modes mechkit sites noise"""
 import os
 import sys
 
@@ -13,9 +13,12 @@ import gadgets
 import grounds
 import hangar
 import houses
+import mechkit
 import mechs
+import modes
 import parts
 import rounds
+import sites
 import squad
 import titans
 import numpy as np
@@ -142,6 +145,24 @@ def main():
     if "hangar" in groups:
         for name in ("arm", "rail", "wall", "cabinet", "gantry", "deck", "tile", "truss", "catwalk", "bench", "chain", "grate"):
             single("hangar_" + name, getattr(hangar, name)(), distance=.6, ground=name not in ("gantry", "tile", "grate", "truss", "chain"))
+
+    if "modes" in groups:
+        wanted = [g for g in groups if g in modes.ALL]
+        for name, make in modes.ALL.items():
+            if not wanted or name in wanted:
+                single(name, make(), distance=.5, strength=.9)
+
+    if "sites" in groups:
+        wanted = [g for g in groups if g in sites.FIELD or g in sites.EDGE]
+        for name, make in {**sites.FIELD, **sites.EDGE}.items():
+            if not wanted or name in wanted:
+                single(name, make(), distance=.7, strength=.8 if name in sites.FIELD else .5)
+
+    if "mechkit" in groups:
+        wanted = [g for g in groups if g in mechkit.ALL]
+        for name, make in mechkit.ALL.items():
+            if not wanted or name in wanted:
+                single(name, make(), distance=.2, ground=False, strength=.8)
 
     for group, names in (("camp", base.CAMP), ("fort", base.FORT), ("stations", base.STATIONS)):
         if group in groups:

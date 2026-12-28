@@ -15,7 +15,7 @@ const WALL_LAYER := 8
 ## Seconds the remains of something that was shot down keep burning.
 const EMBERS := 15.0
 const FIRE_REACH := 17.0
-const COLD := ["lamp", "crane", "stand"]
+const COLD := ["lamp", "crane", "stand", "ice_block", "ice_dish", "sandbags", "scrap_heap", "dead_hand", "belt", "vat"]
 ## Place as a share of the footprint (height in metres), width of the flames, stage of damage from
 ## which they burn, width of the smoke above.
 const HOUSE_FIRES := [
@@ -25,7 +25,7 @@ const HOUSE_FIRES := [
 	[Vector3(0.62, 0.5, -0.62), 1.05, 4, 1.7],
 	[Vector3(-0.35, 0.1, -0.55), 1.35, 5, 0.0]]
 ## Closed boxes burn on their lid, not inside. Heights in metres.
-const LIDS := {"cont_a": 2.15, "cont_b": 1.1, "cont_c": 1.1, "cont_d": 2.15, "wagon": 0.5, "wagon_load": 1.35, "crates": 0.75, "cases_a": 0.75, "cases_b": 0.55, "generator": 1.1, "robot_arm": 0.5, "gripper": 0.5, "desk": 0.6}
+const LIDS := {"cont_a": 2.15, "cont_b": 1.1, "cont_c": 1.1, "cont_d": 2.15, "wagon": 0.5, "wagon_load": 1.35, "crates": 0.75, "cases_a": 0.75, "cases_b": 0.55, "generator": 1.1, "robot_arm": 0.5, "gripper": 0.5, "desk": 0.6, "drums": 0.7, "pump": 1.3, "transformer": 1.5, "barracks": 1.4, "ice_hut": 1.45, "press": 1.5, "dead_torso": 1.4, "dead_head": 1.3, "dead_leg": 0.8, "reactor_pod": 1.4}
 const CAR_FIRES := {
 	"forklift": [[Vector3(-0.3, 0.75, 0.0), 0.7, 1, 1.1], [Vector3(0.2, 0.4, 0.2), 0.5, 3, 0.0]],
 	"car_a": [[Vector3(0.62, 0.36, 0.0), 0.62, 1, 0.9], [Vector3(-0.08, 0.50, 0.0), 0.85, 3, 1.5]],
@@ -33,10 +33,13 @@ const CAR_FIRES := {
 	"bus": [[Vector3(-0.25, 0.80, 0.0), 1.0, 1, 1.6], [Vector3(0.45, 0.45, 0.5), 0.75, 2, 0.0], [Vector3(-0.72, 0.45, 0.4), 0.8, 3, 1.4], [Vector3(0.75, 0.80, -0.1), 0.8, 4, 0.0]]}
 const EDGE_SEED := 515
 ## Colour of what settles on roofs and boxes, and how thick it lies.
-const DUST_LOOK := {"ruins": [Color(0.255, 0.215, 0.165), 0.45], "yard": [Color(0.205, 0.192, 0.170), 0.24], "hall": [Color(0.120, 0.118, 0.112), 0.20]}
-const PUFF := {"ruins": [Color(0.66, 0.54, 0.40, 0.95), Color(0.50, 0.41, 0.31, 0.6)], "yard": [Color(0.56, 0.53, 0.48, 0.95), Color(0.40, 0.38, 0.35, 0.6)], "hall": [Color(0.42, 0.42, 0.42, 0.95), Color(0.28, 0.28, 0.29, 0.6)]}
+const DUST_LOOK := {"ruins": [Color(0.255, 0.215, 0.165), 0.45], "yard": [Color(0.205, 0.192, 0.170), 0.24], "hall": [Color(0.120, 0.118, 0.112), 0.20],
+	"reactor": [Color(0.200, 0.205, 0.180), 0.24], "ice": [Color(0.70, 0.76, 0.82), 0.85], "base": [Color(0.230, 0.200, 0.140), 0.28], "factory": [Color(0.085, 0.075, 0.070), 0.25], "graveyard": [Color(0.200, 0.130, 0.080), 0.40]}
+const PUFF := {"ruins": [Color(0.66, 0.54, 0.40, 0.95), Color(0.50, 0.41, 0.31, 0.6)], "yard": [Color(0.56, 0.53, 0.48, 0.95), Color(0.40, 0.38, 0.35, 0.6)], "hall": [Color(0.42, 0.42, 0.42, 0.95), Color(0.28, 0.28, 0.29, 0.6)],
+	"reactor": [Color(0.54, 0.56, 0.48, 0.95), Color(0.38, 0.40, 0.34, 0.6)], "ice": [Color(0.86, 0.92, 0.97, 0.95), Color(0.66, 0.75, 0.84, 0.6)], "base": [Color(0.58, 0.52, 0.40, 0.95), Color(0.42, 0.38, 0.30, 0.6)],
+	"factory": [Color(0.36, 0.33, 0.31, 0.95), Color(0.24, 0.22, 0.21, 0.6)], "graveyard": [Color(0.56, 0.40, 0.27, 0.95), Color(0.40, 0.28, 0.20, 0.6)]}
 ## Machines that are still running, and where they weld (metres, model space).
-const WELDERS := {"robot_arm": Vector3(0, 0.75, 0.68), "stand": Vector3(-0.55, 1.35, 0.45), "gripper": Vector3(0.1, 0.65, 0.3)}
+const WELDERS := {"robot_arm": Vector3(0, 0.75, 0.68), "stand": Vector3(-0.55, 1.35, 0.45), "gripper": Vector3(0.1, 0.65, 0.3), "press": Vector3(0.0, 0.7, 0.5)}
 
 var site := "ruins"
 var city: CityBlocks
@@ -282,7 +285,7 @@ func _build_ambience() -> void:
 		var quad := QuadMesh.new()
 		quad.material = ComicLook.shader_material("puff", {"opacity": 0.6})
 		steam.append(_emitter(proc, quad, 14, 3.0))
-	if site != "hall":
+	if site not in ["hall", "factory"]:
 		return
 	for i in 2:
 		var proc := ParticleProcessMaterial.new()

@@ -159,7 +159,7 @@ func _fire(game, delta: float) -> void:
 				game.play_sfx(&"minigun", at, 0.8)
 		BossAttacks.GOLIATH:
 			if _due("gun", 0.12, delta):
-				_round(game, aim.rotated(randf_range(-0.07, 0.07)), at + aim * 62.0, 26.0, {"pierce": 2})
+				_round(game, aim.rotated(game.dice.randf_range(-0.07, 0.07)), at + aim * 62.0, 26.0, {"pierce": 2})
 				game.play_sfx(&"minigun", at, 0.7)
 			if _due("ring", 1.5, delta):
 				for i in range(8):
@@ -185,9 +185,9 @@ func _fire(game, delta: float) -> void:
 
 func _shells(game, count: int, damage: float) -> void:
 	for i in range(count):
-		var spot: Vector2 = game.enemies.pick_random().pos
+		var spot: Vector2 = game.enemies[game.dice.randi_range(0, game.enemies.size() - 1)].pos
 		if spot.distance_to(at) > 520.0:
-			spot = at + (spot - at).normalized() * randf_range(240.0, 480.0)
+			spot = at + (spot - at).normalized() * game.dice.randf_range(240.0, 480.0)
 		WeaponLogic.lob(game, at, 3.4, spot, 0.8 + i * 0.12, {"damage": damage * power(game), "crit": false, "radius": 95.0, "by": "wreck"})
 	game.play_sfx(&"mortar", at, 0.75)
 

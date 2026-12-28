@@ -4,7 +4,7 @@ extends Node3D
 ## Red means danger, cyan means reward. Also carries the crate of the current event.
 
 const HAULER_SIZE := 1.05
-const MAX_MARKS := 24
+const MAX_MARKS := 40
 const DANGER := Color("ff2a2a")
 const AIM := Color("1f8f9c")
 const REPAIR := Color("2f9e4a")
@@ -107,6 +107,8 @@ func update(game) -> void:
 		cargo.position = Vector3(events.target.x / 50.0, 0.08, events.target.y / 50.0)
 		cargo.rotation.y = 0.4
 	_mark_allies(game)
+	game.mission.mark(game, self)
+	game.field.mark(game, self)
 	if game.ride.offered():
 		circle(game.ride.at, WreckRide.REACH, game.ride.entering, ScrapUI.CYAN)
 	elif game.ride.riding():
@@ -122,7 +124,7 @@ func update(game) -> void:
 	for enemy in game.enemies:
 		if enemy.kind in CameraFeedback.BOSS_KINDS:
 			_mark_boss(enemy)
-	_mark_hazards(game.hazards)
+	_mark_hazards(game.hazards, game.player.y)
 	for enemy in game.enemies:
 		match enemy.kind:
 			EnemyTraits.RAMMER:
@@ -145,7 +147,7 @@ func update(game) -> void:
 		marks[i].visible = false
 
 
-func _mark_hazards(hazards: ArenaHazards) -> void:
+func _mark_hazards(hazards: ArenaHazards, game_y: float) -> void:
 	if not hazards.warned():
 		return
 	match hazards.kind():
@@ -156,6 +158,21 @@ func _mark_hazards(hazards: ArenaHazards) -> void:
 			for pool in hazards.pools:
 				if pool.age > 0.0 and pool.age < ArenaHazards.POUR_WARN:
 					circle(pool.pos, ArenaHazards.POUR_RADIUS, pool.age / ArenaHazards.POUR_WARN, DANGER)
+		"strike":
+			for pool in hazards.pools:
+				if not pool.blown and pool.age > -0.9:
+					circle(pool.pos, ArenaHazards.BOMB_RADIUS, clampf(pool.age / ArenaHazards.BOMB_WARN, 0.0, 1.0), DANGER)
+		"rise":
+			for pool in hazards.pools:
+				if not pool.blown and pool.age > 0.0:
+					circle(pool.pos, ArenaHazards.GRAVE_RADIUS, pool.age / ArenaHazards.GRAVE_WARN, DANGER)
+		"leak":
+			for pool in hazards.pools:
+				if pool.age > 0.0 and pool.age < ArenaHazards.GAS_WARN:
+					circle(pool.pos, ArenaHazards.GAS_RADIUS, pool.age / ArenaHazards.GAS_WARN, DANGER)
+		"laser":
+			if not hazards.running():
+				lane(Vector2(hazards.beam, game_y - 700.0), Vector2.DOWN, 1400.0, ArenaHazards.BEAM_WIDE * 3.0, clampf(hazards.time / ArenaHazards.BEAM_WARN, 0.0, 1.0))
 
 
 func _mark_allies(game) -> void:

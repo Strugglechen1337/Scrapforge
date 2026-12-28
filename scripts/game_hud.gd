@@ -32,10 +32,16 @@ static func build(game) -> void:
 	make_boss_bar(game)
 	make_event_panel(game)
 	_build_combo(game)
+	var goal := MissionPanel.new()
+	goal.game = game
+	game.panel.add_child(goal)
 	var words := RunBanner.new()
 	words.game = game
 	game.panel.add_child(words)
 	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var voice := RadioPlate.new()
+	voice.game = game
+	game.panel.add_child(voice)
 	var tip := TipPlate.new()
 	tip.game = game
 	game.panel.add_child(tip)
@@ -179,6 +185,11 @@ static func make_dash_panel(game) -> void:
 	game.dash_bar = HudParts.DashGauge.new()
 	game.dash_bar.position = Vector2(982, 624)
 	game.panel.add_child(game.dash_bar)
+	var gauge := RunAbility.Gauge.new(game)
+	gauge.position = Vector2(1010, 540)
+	game.panel.add_child(gauge)
+	ScrapUI.anchor_horizontal(gauge, 1.0)
+	game.panel.add_child(FieldWork.Hint.new(game))
 	ScrapUI.anchor_horizontal(game.dash_bar, 1.0)
 	_on(game.dash_bar, dash_word(game), Vector2(42, 41), 22, Color("ffc873"), 84, HORIZONTAL_ALIGNMENT_CENTER)
 	var runner := ScrapUI.Glyph.new("run", Color("ffb45c"), 32)

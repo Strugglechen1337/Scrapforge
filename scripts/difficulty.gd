@@ -27,9 +27,9 @@ static func _minutes(game) -> float:
 
 static func toughness(game, boss: bool) -> float:
 	if boss:
-		return of(game).boss * BOSS_HULL * pow(maxf(game.progress.damage_multiplier() / (1.0 + game.progress.boost), 1.0), BOSS_ANSWER)
-	return of(game).hp * (1.0 + GROWTH * _minutes(game))
+		return of(game).boss * Campaign.factor(game, "hull") * BOSS_HULL * pow(maxf(game.progress.damage_multiplier() / (1.0 + game.progress.boost), 1.0), BOSS_ANSWER)
+	return of(game).hp * Campaign.factor(game, "foes") * (1.0 + GROWTH * _minutes(game))
 
 
 static func bite(game) -> float:
-	return of(game).bite * (1.0 + BITE_GROWTH * _minutes(game))
+	return of(game).bite * Campaign.factor(game, "foes") * (1.0 + BITE_GROWTH * _minutes(game))

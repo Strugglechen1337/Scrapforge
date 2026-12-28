@@ -59,7 +59,7 @@ static func _fire(game, id: String, level: int) -> bool:
 			WeaponLogic.launch(game, id, level, dir, 0.05, 760.0, {}, target)
 			game.play_sfx(&"rifle", game.player)
 		"smg":
-			WeaponLogic.launch(game, id, level, dir.rotated(randf_range(-0.06, 0.06)), 0.10, 700.0, {"visual": "spark", "life": 0.6}, target)
+			WeaponLogic.launch(game, id, level, dir.rotated(game.dice.randf_range(-0.06, 0.06)), 0.10, 700.0, {"visual": "spark", "life": 0.6}, target)
 			game.play_sfx(&"smg", game.player)
 		"sniper":
 			dir = game.weapons.best_line(game, dir, 900.0, 26.0)
@@ -67,7 +67,7 @@ static func _fire(game, id: String, level: int) -> bool:
 			game.play_sfx(&"sniper", game.player)
 		"shotgun":
 			for shot in ModuleStats.salvo(id, level):
-				WeaponLogic.launch(game, id, level, dir.rotated(randf_range(-0.30, 0.30)), 0.0, randf_range(560.0, 760.0), {"visual": "spark", "life": 0.42, "quiet": shot > 0, "one": true}, target)
+				WeaponLogic.launch(game, id, level, dir.rotated(game.dice.randf_range(-0.30, 0.30)), 0.0, game.dice.randf_range(560.0, 760.0), {"visual": "spark", "life": 0.42, "quiet": shot > 0, "one": true}, target)
 			game.play_sfx(&"shotgun", game.player)
 		"launcher":
 			WeaponLogic.launch(game, id, level, dir, 0.16, 560.0, {"rocket": true}, target)
@@ -77,7 +77,7 @@ static func _fire(game, id: String, level: int) -> bool:
 		"grenade":
 			var radius := ModuleStats.blast_radius(id, level) * reach
 			var spot: Vector2 = game.weapons.densest_spot(game, RANGE[id] * reach, radius)
-			WeaponLogic.lob(game, game.player, 0.8, spot, 0.75, {"damage": _damage(game, id, level), "crit": ModuleStats.roll_crit(game.state), "radius": radius, "visual": "grenade", "by": id})
+			WeaponLogic.lob(game, game.player, 0.8, spot, 0.75, {"damage": _damage(game, id, level), "crit": ModuleStats.roll_crit(game.state, game.dice), "radius": radius, "visual": "grenade", "by": id})
 			game.play_sfx(&"mortar", game.player, 1.5)
 			game.world_3d.actor().throw_something()
 		"knife":
@@ -95,7 +95,7 @@ static func _fire(game, id: String, level: int) -> bool:
 			WeaponLogic.launch(game, id, level, dir, 0.16, 520.0, {"plasma": true, "splash_radius": splash, "rocket_radius": 0.0}, target)
 			game.play_sfx(&"plasma", game.player)
 		"coax":
-			WeaponLogic.launch(game, id, level, dir.rotated(randf_range(-0.05, 0.05)), 0.06, 700.0, {}, target)
+			WeaponLogic.launch(game, id, level, dir.rotated(game.dice.randf_range(-0.05, 0.05)), 0.06, 700.0, {}, target)
 			game.play_sfx(&"rifle", game.player, 0.85)
 	return true
 
@@ -106,7 +106,7 @@ static func _damage(game, id: String, level: int) -> float:
 
 ## Lightning jumps from one enemy to the next.
 static func _arc(game, level: int, target: Dictionary) -> void:
-	var damage := _damage(game, "arc_pistol", level) * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state) else 1.0)
+	var damage := _damage(game, "arc_pistol", level) * (ModuleStats.CRIT_DAMAGE if ModuleStats.roll_crit(game.state, game.dice) else 1.0)
 	var reach := ModuleStats.weapon_range("arc_pistol", level) * ModuleStats.reach(game.state)
 	var struck: Array = []
 	var from: Vector2 = game.player
@@ -143,7 +143,7 @@ static func _arc(game, level: int, target: Dictionary) -> void:
 
 ## A blade through everything in front of the player. `ahead` is the cosine of half its arc.
 static func _cut(game, dir: Vector2, reach: float, damage: float, ahead: float, source := "legend") -> void:
-	var crit := ModuleStats.roll_crit(game.state)
+	var crit := ModuleStats.roll_crit(game.state, game.dice)
 	var shown := 0
 	for enemy in game.enemies:
 		var offset: Vector2 = enemy.pos - game.player
@@ -181,7 +181,7 @@ static func _from(game, point: String) -> Vector3:
 static func _shot(game, at: Vector3, dir: Vector2, speed: float, damage: float, target: Dictionary, extra := {}) -> void:
 	var pos := Vector2(at.x, at.z) * 50.0
 	var way := WeaponLogic.aim(pos, target.pos, dir)
-	var bullet := {"pos": pos, "y": at.y, "vel": way.rotated(extra.get("off", 0.0)) * speed, "from": game.player, "aimed": dir, "life": 1.8, "damage": damage, "crit": ModuleStats.roll_crit(game.state), "pierce": 1, "by": "legend"}
+	var bullet := {"pos": pos, "y": at.y, "vel": way.rotated(extra.get("off", 0.0)) * speed, "from": game.player, "aimed": dir, "life": 1.8, "damage": damage, "crit": ModuleStats.roll_crit(game.state, game.dice), "pierce": 1, "by": "legend"}
 	bullet.merge(extra, true)
 	WeaponLogic.guide(bullet, target)
 	game.bullets.append(bullet)
@@ -199,7 +199,7 @@ static func _prototype(game, delta: float) -> void:
 		game.pilot.clocks["side"] = 0 if game.pilot.clocks.get("side", 0) else 1
 	if _ready_to(game, "hyper", HYPER_EVERY, delta):
 		var at := _from(game, "right")
-		_shot(game, at, dir, 820.0, HYPER_DAMAGE * _power(game), target, {"off": randf_range(-0.05, 0.05)})
+		_shot(game, at, dir, 820.0, HYPER_DAMAGE * _power(game), target, {"off": game.dice.randf_range(-0.05, 0.05)})
 		game.play_sfx(&"minigun", game.player, 1.25)
 		game.world_3d.effects_3d.muzzle(Vector2(at.x, at.z) * 50.0, dir, "minigun", at, Vector3(game.move_vel.x, 0, game.move_vel.y) / 50.0)
 	if _ready_to(game, "volley", 2.4, delta):

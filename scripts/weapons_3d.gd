@@ -21,11 +21,15 @@ func damage(game: Node, amount: float) -> void:
 	var level: int = game.state.level("shield")
 	if shield_time > 0.0:
 		return
+	if game.works.blocks(game):
+		shield_time = 0.6
+		return
 	if level > 0 and shield_cooldown <= 0:
 		shield_cooldown = ModuleStats.shield_recharge(level)
 		shield_time = ModuleStats.shield_time(level)
 		return
-	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body()))) * (1.0 - game.progress.level("plates") * 0.02)
+	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body()) + game.progress.part_sum("armor"))) * (1.0 - game.progress.level("plates") * 0.02)
+	game.works.was_hit(game)
 	AudioManager.play(&"player_hit", game.player)
 
 func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF, tint := "orange") -> void:
@@ -97,7 +101,7 @@ static func best_line(game: Node, direction: Vector2, reach: float, width: float
 		return best
 	var most := in_line(game, direction, reach, width).size()
 	for i in range(7):
-		var way: Vector2 = (game.enemies.pick_random().pos - game.player).normalized()
+		var way: Vector2 = (game.enemies[game.dice.randi_range(0, game.enemies.size() - 1)].pos - game.player).normalized()
 		if way.dot(direction) < 0.4:
 			continue
 		var count := in_line(game, way, reach, width).size()
@@ -111,7 +115,7 @@ static func densest_spot(game: Node, reach: float, radius: float) -> Vector2:
 	var best: Vector2 = EnemyTraits.pick_target(game).pos
 	var most := -1
 	for i in range(10):
-		var enemy: Dictionary = game.enemies.pick_random()
+		var enemy: Dictionary = game.enemies[game.dice.randi_range(0, game.enemies.size() - 1)]
 		if enemy.pos.distance_to(game.player) > reach or not Aiming.allows(game, enemy.pos):
 			continue
 		var count := 0
@@ -162,7 +166,7 @@ func update(game: Node, delta: float) -> void:
 		var damage: float = game.definitions[active_id].values[level - 1] * game.progress.damage_multiplier()
 		var weapon_range: float = ModuleStats.weapon_range(active_id, level) * reach_scale
 		# Beams and flames roll once per shot, projectiles once each.
-		var struck := damage * (ModuleStats.CRIT_DAMAGE if id in ["laser", "flamethrower", "railgun"] and ModuleStats.roll_crit(game.state) else 1.0)
+		var struck := damage * (ModuleStats.CRIT_DAMAGE if id in ["laser", "flamethrower", "railgun"] and ModuleStats.roll_crit(game.state, game.dice) else 1.0)
 		var muzzle_world := Vector3(game.player.x / 50.0 + direction.x * 0.40, 0.85, game.player.y / 50.0 + direction.y * 0.40)
 		if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
 			muzzle_world = game.world_3d.robot.weapon_muzzle_world(active_id, game.player, direction)
@@ -216,13 +220,13 @@ func update(game: Node, delta: float) -> void:
 			var aim := densest_spot(game, 480.0 * reach_scale, radius)
 			var shells := ModuleStats.salvo(active_id, level)
 			for i in range(shells):
-				var spot := aim if i == 0 else aim + Vector2.from_angle(randf() * TAU) * radius * randf_range(0.6, 1.25)
-				WeaponLogic.lob(game, muzzle_2d, muzzle_world.y, spot, 0.85 + i * 0.11, {"damage": damage, "crit": ModuleStats.roll_crit(game.state), "radius": radius, "by": id})
+				var spot: Vector2 = aim if i == 0 else aim + Vector2.from_angle(game.dice.randf() * TAU) * radius * game.dice.randf_range(0.6, 1.25)
+				WeaponLogic.lob(game, muzzle_2d, muzzle_world.y, spot, 0.85 + i * 0.11, {"damage": damage, "crit": ModuleStats.roll_crit(game.state, game.dice), "radius": radius, "by": id})
 		elif id == "autocannon":
 			AudioManager.play(&"autocannon", game.player)
 			var rounds := ModuleStats.salvo(active_id, level)
 			for i in range(rounds):
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": way.rotated((i - (rounds - 1) * 0.5) * 0.09) * 620, "from": game.player, "aimed": direction, "life": 1.6, "damage": damage, "by": id, "crit": ModuleStats.roll_crit(game.state), "rocket_radius": ModuleStats.blast_radius(active_id, level) * reach_scale, "visual": "cannon"})
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": way.rotated((i - (rounds - 1) * 0.5) * 0.09) * 620, "from": game.player, "aimed": direction, "life": 1.6, "damage": damage, "by": id, "crit": ModuleStats.roll_crit(game.state, game.dice), "rocket_radius": ModuleStats.blast_radius(active_id, level) * reach_scale, "visual": "cannon"})
 		elif id == "flamethrower":
 			AudioManager.flame_active()
 			show_flames(game, way, muzzle_world)
@@ -248,7 +252,7 @@ func update(game: Node, delta: float) -> void:
 					"life": 2.0,
 					"damage": damage,
 					"by": id,
-					"crit": ModuleStats.roll_crit(game.state),
+					"crit": ModuleStats.roll_crit(game.state, game.dice),
 					"plasma": true,
 					"singularity": is_evo,
 					"splash_radius": splash_r,
@@ -257,7 +261,7 @@ func update(game: Node, delta: float) -> void:
 			AudioManager.play(&"turret", game.player)
 			var barrels := ModuleStats.salvo(active_id, level)
 			for i in range(barrels):
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": way.rotated((i - (barrels - 1) * 0.5) * 0.1) * 580, "from": game.player, "aimed": direction, "life": 2.0, "damage": damage, "by": id, "crit": ModuleStats.roll_crit(game.state), "pierce": ModuleStats.pierce(active_id, level), "visual": "turret"})
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": way.rotated((i - (barrels - 1) * 0.5) * 0.1) * 580, "from": game.player, "aimed": direction, "life": 2.0, "damage": damage, "by": id, "crit": ModuleStats.roll_crit(game.state, game.dice), "pierce": ModuleStats.pierce(active_id, level), "visual": "turret"})
 		else:
 			AudioManager.play(&"drone", game.player)
 			var targets: Array = game.enemies.duplicate()
@@ -266,7 +270,7 @@ func update(game: Node, delta: float) -> void:
 			for i in range(ModuleStats.salvo(active_id, level)):
 				var prey: Vector2 = targets[i % targets.size()].pos
 				var tdir: Vector2 = (prey - game.player).normalized()
-				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": WeaponLogic.aim(muzzle_2d, prey, tdir).rotated((i / targets.size()) * 0.04) * 580, "from": game.player, "aimed": tdir, "life": 2.0, "damage": damage, "by": id, "crit": ModuleStats.roll_crit(game.state), "visual": "drone"})
+				game.bullets.append({"pos": muzzle_2d, "y": muzzle_world.y, "vel": WeaponLogic.aim(muzzle_2d, prey, tdir).rotated((i / targets.size()) * 0.04) * 580, "from": game.player, "aimed": tdir, "life": 2.0, "damage": damage, "by": id, "crit": ModuleStats.roll_crit(game.state, game.dice), "visual": "drone"})
 		if id in ["autocannon", "plasma", "turret"]:
 			for i in range(first_shot, game.bullets.size()):
 				WeaponLogic.guide(game.bullets[i], nearest)

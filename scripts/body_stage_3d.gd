@@ -164,6 +164,7 @@ func update(delta: float) -> void:
 		pilot.visible = run.on_foot() and not riding
 		pilot.position = at
 		pilot.state = game.state
+		pilot.veil(game.ability.cloaked())
 	if tank:
 		tank.visible = not riding
 		tank.position = at

@@ -63,6 +63,16 @@ func falling() -> bool:
 	return phase == FALLING
 
 
+## Begin an operation on foot without destroying a mech first.
+func start_on_foot(game) -> void:
+	foot = _recruit(game)
+	phase = FOOT
+	_wear(game, foot)
+	game.hp = game.max_hp()
+	next_hull = FIRST_HULL
+	game.build_hud()
+
+
 func untouchable() -> bool:
 	return phase == FALLING or safe > 0.0 or leap > 0.0
 
@@ -92,7 +102,7 @@ func fall(game) -> void:
 	if phase == FOOT:
 		game.show_end(false)
 		return
-	if phase == FALLING:
+	if phase == FALLING or game.works.rise(game):
 		return
 	_keep(game)
 	if not mech.has("state"):
@@ -189,7 +199,7 @@ func _recruit(game) -> Dictionary:
 	for i in mini(tricks, 9):
 		var known: Array = PilotCatalog.FOOT_POOL.filter(func(id): return state.can_upgrade(id) and (state.level(id) > 0 or id not in PilotCatalog.GUNS))
 		if not known.is_empty():
-			state.upgrade(known.pick_random())
+			state.upgrade(known[game.dice.randi_range(0, known.size() - 1)])
 	game.progress.worn = "pilot"
 	game.state = state
 	return {"state": state, "level": 1, "xp": 0, "hp": game.max_hp()}
@@ -221,7 +231,8 @@ func update(game, delta: float) -> void:
 		return
 	if phase != FOOT and phase != TANK:
 		return
-	_scatter(game, delta)
+	if not game.mission.hulls_wait():
+		_scatter(game, delta)
 	if game.ride.riding():
 		return
 	for hull in hulls:
@@ -240,7 +251,7 @@ func _scatter(game, delta: float) -> void:
 	next_hull -= delta * (1.0 if phase == FOOT else 0.35)
 	if next_hull > 0.0:
 		return
-	next_hull = randf_range(NEXT_HULL.x, NEXT_HULL.y) * (1.0 - 0.07 * game.progress.pilot_level("salvage"))
+	next_hull = game.dice.randf_range(NEXT_HULL.x, NEXT_HULL.y) * (1.0 - 0.07 * game.progress.pilot_level("salvage"))
 	if hulls.size() >= MAX_HULLS:
 		# The one that is furthest away gives its place up, but never a legend.
 		var far := {}
@@ -250,7 +261,7 @@ func _scatter(game, delta: float) -> void:
 		if far.is_empty():
 			return
 		hulls.erase(far)
-	var id := PilotCatalog.draw_hull(game.progress.pilot_level("salvage") * 2.0, -1.0, tank_rest <= 0.0 and phase == FOOT)
+	var id := PilotCatalog.draw_hull(game.progress.pilot_level("salvage") * 2.0, game.dice.randf(), tank_rest <= 0.0 and phase == FOOT)
 	if PilotCatalog.is_tank(id):
 		tank_rest = TANK_REST
 	place(game, id)
@@ -260,14 +271,14 @@ func place(game, id: String, at := Vector2.INF) -> Dictionary:
 	if not at.is_finite():
 		at = game.player + Vector2(HULL_NEAR, 0)
 		for i in 40:
-			var spot: Vector2 = game.player + Vector2.from_angle(randf() * TAU) * randf_range(HULL_NEAR, HULL_FAR)
+			var spot: Vector2 = game.player + Vector2.from_angle(game.dice.randf() * TAU) * game.dice.randf_range(HULL_NEAR, HULL_FAR)
 			if absf(spot.x) > 1650.0 or absf(spot.y) > 1050.0 or game.city.near(spot) >= 0:
 				continue
 			if hulls.any(func(hull): return hull.pos.distance_to(spot) < 320.0):
 				continue
 			at = spot
 			break
-	var hull := {"id": id, "pos": at.clamp(Vector2(-1650, -1050), Vector2(1650, 1050)), "yaw": randf() * TAU, "entering": 0.0}
+	var hull := {"id": id, "pos": at.clamp(Vector2(-1650, -1050), Vector2(1650, 1050)), "yaw": game.dice.randf() * TAU, "entering": 0.0}
 	hulls.append(hull)
 	if id in PilotCatalog.LEGENDARY:
 		game.play_sfx(&"level_up", hull.pos, 0.7)
@@ -328,6 +339,48 @@ func board(game, hull: Dictionary) -> void:
 	game.world_3d.effects_3d.shock_ring(game.player, 190.0, true)
 	if not ComicLook.lite():
 		game.world_3d.effects_3d.blow(game.player, "shock", 2.6, 0.9)
+	game.world_3d.effects_3d.burst(game.player, "level_up")
+	game.play_sfx(&"level_up", game.player, 0.85)
+	game.feedback("stomp")
+
+
+## The mech that was put together on the map: the chosen one from the hangar with a gun that was found.
+func climb_in(game, gun: String, at: Vector2) -> void:
+	_keep(game)
+	var state := UpgradeState.new()
+	for i in 3:
+		state.upgrade(gun)
+	state.upgrade("armor")
+	mech = {"state": state, "level": 1, "xp": 0}
+	phase = SEATED
+	game.progress.worn = ""
+	game.player = at
+	hulls.clear()
+	_wear(game, mech)
+	game.hp = game.max_hp()
+	safe = SAFE
+	SwarmPhysics.knock_area(game.enemies, at, 260.0, 520.0)
+	game.world_3d.effects_3d.shock_ring(at, 230.0, true)
+	game.world_3d.effects_3d.burst(at, "level_up")
+	game.play_sfx(&"level_up", at, 0.85)
+	game.feedback("stomp")
+
+
+## The own mech runs again, with everything it has learned, but far from whole.
+func climb_back(game, hull: float) -> void:
+	_keep(game)
+	var own: String = wreck.body
+	game.player = wreck.pos
+	phase = SEATED
+	game.progress.worn = "" if own == game.progress.selected_chassis else own
+	body = ""
+	hulls.clear()
+	wreck = {}
+	_wear(game, mech)
+	game.hp = game.max_hp() * hull
+	safe = SAFE
+	SwarmPhysics.knock_area(game.enemies, game.player, 230.0, 480.0)
+	game.world_3d.effects_3d.shock_ring(game.player, 210.0, true)
 	game.world_3d.effects_3d.burst(game.player, "level_up")
 	game.play_sfx(&"level_up", game.player, 0.85)
 	game.feedback("stomp")

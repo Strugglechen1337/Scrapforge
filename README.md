@@ -35,18 +35,30 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 |---|---|
 | 🤖 **5 Mechs, 2 Piloten** | Jeder Mech mit eigener Startwaffe und eigenem Tempo. Rex und Nova haben je fünf Outfits. |
 | 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution, und zehn Paare ergeben eine Kombo. |
-| 📅 **Tageseinsatz** | Jeden Tag eine Runde mit Sonderregeln, für alle gleich. Ergebnis kopieren und vergleichen. |
+| 🗺️ **Kampagne** | 14 Einsätze auf einer Weltkarte. Rex und Nova melden sich über Funk, am Ende wartet PROMETHEUS in drei Körpern. |
+| 🦿 **Mech-Baukasten** | 18 Bauteile für Beine, Reaktor, Schultern, Panzerung und Spezialplatz. Du siehst jedes davon am Mech. |
+| 📅 **Tages- und Wocheneinsatz** | Runden mit Sonderregeln, für alle gleich. Ergebnis kopieren und vergleichen. |
+| 🏅 **Waffenmeisterschaften** | Wer viel mit einer Waffe kämpft, macht sie stärker und schaltet fünf Lackierungen frei. |
+| 🏰 **Festung, Bergung, Konvoi, Schrottplatz** | Einen Reaktor halten, Bauteile ausgraben, einen Transporter begleiten oder sich zu Fuß einen Mech zusammenbauen. |
+| ⚔️ **Boss-Rush** | Kämpfe mit verstärkter Startwaffe und Panzerung gegen alle fünf Bosse hintereinander. Zwischen den Kämpfen bleibt Zeit, Beute einzusammeln. |
+| 🧑‍🚀 **Zu Fuß** | Beginne den Einsatz als Pilot und suche in den Ruinen nach einem Fahrzeug. |
+| 📊 **Einsatzstatistik** | Einsätze, Abschüsse, Evolutionen und persönliche Bestwerte im Überblick. |
+| 📖 **Bestiarium** | Besiegte Gegner schalten Informationen über ihre Taktiken frei. |
 | 💥 **Alles geht kaputt** | Häuser, Autos und Container stürzen ein und brennen. Auch dein Mech zeigt jeden Treffer. |
 | ☢️ **Atomrakete** | Elitegegner tragen ab und zu einen Sprengkopf. Einsammeln, zurücklehnen. |
 | 🛡️ **3 Panzer** | Auf der Karte verteilt: Einsteigen und selbst fahren. |
 | 🎯 **6 Zwischenaufträge** | Transporter jagen, Soldaten befreien, Türme und Stützpunkte erobern. |
-| 👹 **5 Bosse, 3 Karten** | Ruinenstadt, Schrott-Halle und Verladehof, jede mit eigenem Aufbau, eigenen Bossen und eigener Gefahr: Sandsturm, flüssiges Metall, Güterzug. |
+| 👹 **5 Bosse, 8 Karten** | Ruinenstadt, Schrott-Halle, Verladehof, Militärbasis, Mech-Friedhof, Eiswüste, Atomkraftwerk und Untergrund-Fabrik, jede mit eigener Gefahr vom Sandsturm bis zum Schneidelaser. |
 | 🔧 **Hangar** | Schrott bleibt dir auch nach einer Niederlage. Damit werden Mech, Pilot und Basis dauerhaft stärker. |
 
 ## Bilder
 
-| Schwarm in der Ruinenstadt | Bosskampf: Apocalypse |
+| Kampagne | Mech-Baukasten |
 |:---:|:---:|
+| ![Weltkarte der Kampagne mit Einweisung von Nova](docs/screenshots/kampagne.jpg) | ![Mech mit Spinnenbeinen im Hangar](docs/screenshots/baukasten.jpg) |
+| **Eiswüste** | **Atomkraftwerk** |
+| ![Kampf auf dem Eis zwischen Kristallen](docs/screenshots/eiswueste.jpg) | ![Schwarm auf dem Gelände des Kraftwerks](docs/screenshots/kraftwerk.jpg) |
+| **Schwarm in der Ruinenstadt** | **Bosskampf: Apocalypse** |
 | ![Der Mech im Maschinenschwarm zwischen brennenden Ruinen](docs/screenshots/schwarm.jpg) | ![Kampf gegen den Boss Apocalypse](docs/screenshots/boss.jpg) |
 | **Atomrakete** | **Im Panzer mit befreiten Soldaten** |
 | ![Atompilz über der Ruinenstadt](docs/screenshots/atompilz.jpg) | ![Belagerungspanzer mit Soldaten vor feindlichen Türmen](docs/screenshots/panzer.jpg) |

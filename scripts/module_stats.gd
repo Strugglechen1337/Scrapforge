@@ -51,9 +51,9 @@ static func interval(id: String, state: UpgradeState) -> float:
 static func crit_chance(state: UpgradeState) -> float:
 	return state.level("radar") * CRIT_STEP
 
-static func roll_crit(state: UpgradeState) -> bool:
+static func roll_crit(state: UpgradeState, rng: RandomNumberGenerator = null) -> bool:
 	var chance := crit_chance(state)
-	return chance > 0.0 and randf() < chance
+	return chance > 0.0 and (rng.randf() if rng != null else randf()) < chance
 
 ## Scales the range and the blast size of every weapon.
 static func reach(state: UpgradeState) -> float:
@@ -84,7 +84,7 @@ static func boss_bonus(state: UpgradeState, progress: ProgressState) -> float:
 static func repair_rate(game) -> float:
 	if Mutations.has(game, "rust"):
 		return 0.0
-	return game.state.level("repair") * REPAIR_STEP + game.progress.level("nanobots") * 0.12
+	return game.state.level("repair") * REPAIR_STEP + game.progress.part_sum("repair") + game.progress.level("nanobots") * 0.12
 
 static func shield_time(level: int) -> float:
 	return 0.4 + level * 0.12

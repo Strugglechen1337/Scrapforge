@@ -5,18 +5,21 @@ extends RefCounted
 ## What is not a module of the build.
 const OTHER := {
 	"stomp": "STAMPFER", "nuke": "ATOMRAKETE", "city": "EINSTURZ", "bomb": "KETTENREAKTION", "wreck": "BOSS-WRACK",
-	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG",
-	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "overheat": "ÜBERHITZUNG",
+	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG", "charge": "SPRENGLADUNG", "rack": "RAKETENBATTERIE", "wasp": "DROHNENNEST", "zeus": "ZEUS-SPULE", "reactive": "REAKTIVPANZER", "phoenix": "PHÖNIX-REAKTOR", "hacked": "ÜBERNOMMENE MASCHINEN", "emp": "EMP-WELLE", "artillery": "ARTILLERIE",
+	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "strike": "LUFTANGRIFF", "gas": "STRAHLUNG", "beam": "SCHNEIDELASER", "overheat": "ÜBERHITZUNG",
 }
 
 ## Source -> hull taken from enemies in this run. Evolutions count for the weapon they came from.
 var dealt := {}
+## Weapon -> factor from its mastery, see WeaponMastery.
+var skill := {}
 
 
 ## Takes hull from an enemy. What goes beyond its last bit of hull does not count.
 static func hit(game, enemy: Dictionary, amount: float, source: String) -> void:
 	var dealt: Dictionary = game.report.dealt
 	var key: String = UpgradeState.EVOLUTIONS[source]["weapon"] if UpgradeState.EVOLUTIONS.has(source) else source
+	amount *= game.report.skill.get(key, 1.0)
 	amount = game.combos.amplify(game, enemy, amount, key)
 	if amount > 0.0:
 		enemy["died_of"] = Wrecks3D.style_of(key)

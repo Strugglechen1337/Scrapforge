@@ -10,6 +10,9 @@ var body_material: ShaderMaterial
 ## Weapon materials in the colours of the skin, plain and evolved.
 var gear := {}
 var evolved_gear := {}
+## Weapon -> number of its paint, see WeaponMastery.
+var paints := {}
+var painted := {}
 ## The mech stands taller in the arena than in the hangar.
 var size := 1.0
 var sockets: Dictionary = {}
@@ -66,6 +69,8 @@ var aim_point := Vector3.INF
 ## Guns that are part of the body: the legendary mechs carry them on the shoulders.
 var built_in := {}
 var extras: Array[Node3D] = []
+## Parts from the kit in the hangar: place -> id, see MechParts.
+var kit := MechKit3D.new()
 var last_position := Vector3.ZERO
 var velocity := Vector3.ZERO
 var tilt := Vector3.ZERO
@@ -173,7 +178,26 @@ func set_skin(value: Resource) -> void:
 	_wear_livery()
 	gear = ComicLook.gear(skin)
 	evolved_gear = ComicLook.gear(skin, true)
+	painted.clear()
 	signature = ""
+
+
+func set_paints(wanted: Dictionary) -> void:
+	if wanted != paints:
+		paints = wanted
+		signature = ""
+
+
+## Materials of a module: the colours of the mech, or the paint the weapon has earned.
+func gear_of(id: String) -> Dictionary:
+	var evolved := UpgradeState.EVOLUTIONS.has(id)
+	var number := int(paints.get(UpgradeState.EVOLUTIONS[id]["weapon"] if evolved else id, 0))
+	if number == 0:
+		return evolved_gear if evolved else gear
+	var key := number * 2 + int(evolved)
+	if not painted.has(key):
+		painted[key] = WeaponMastery.gear(skin, evolved, number)
+	return painted[key]
 
 ## Paint and what hangs on it. Mechs from the map keep the paint they were found in.
 func _wear_livery() -> void:
@@ -188,6 +212,7 @@ func _wear_livery() -> void:
 	extras = MechLivery.dress(chassis, chassis_id, look)
 	for node in extras:
 		set_robot_layer(node)
+	kit.build(self)
 
 
 ## Muzzle of a gun that belongs to the body, in the world. It slides back with every call.
@@ -227,6 +252,15 @@ func set_chassis(id: String) -> void:
 	refresh()
 
 
+## Bolts other parts on.
+func set_kit(fitted: Dictionary) -> void:
+	var next := fitted.duplicate()
+	if next.hash() == kit.fitted.hash():
+		return
+	kit.fitted = next
+	kit.build(self)
+
+
 func refresh() -> void:
 	if not state or not is_instance_valid(parts): return
 	var next := chassis_id + "|" + str(state.levels)
@@ -241,7 +275,7 @@ func refresh() -> void:
 		var definition: UpgradeDefinition = definitions[id]
 		var level := state.level(id)
 		if level == 0 or not definition.visual_script or not sockets.has(definition.socket): continue
-		var materials := evolved_gear if UpgradeState.EVOLUTIONS.has(id) else gear
+		var materials := gear_of(id)
 		var module: Node3D = definition.visual_script.new()
 		parts.add_child(module)
 		var socket_name: String = state.arm_socket(id) if (id in state.ARM_WEAPONS or id in state.EVOLVED_ARM_WEAPONS) else definition.socket
@@ -425,6 +459,7 @@ func _process(delta: float) -> void:
 	for part in parts.get_children():
 		if "move_intensity" in part:
 			part.move_intensity = motion
+	kit.update(self, get_parent().game.works.turn if get_parent() is ScrapWorld3D else clock * 1.7)
 	refresh()
 	update_parts()
 
@@ -493,7 +528,7 @@ func _pose(game, speed: float, delta: float) -> void:
 	var shuffle := clampf(absf(body_turn) * 0.35 - 0.1, 0.0, 0.5) * (1.0 - motion)
 	rate = maxf(rate * motion, shuffle * 14.0)
 	gait = fmod(gait + rate * delta, TAU)
-	var stride := maxf(motion, shuffle)
+	var stride := maxf(motion, shuffle) * (0.3 if not kit.legs.is_empty() or kit.fitted.get("legs", "") == "track" else 1.0)
 	# What a foot covers while it stands.
 	var reach := ground * (PI / maxf(rate, 0.5)) if motion > 0.02 else Vector3.ZERO
 	reach = reach.limit_length(REACH_MAX) * motion

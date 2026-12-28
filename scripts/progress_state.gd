@@ -73,6 +73,8 @@ var rescued := 0
 var levels: Dictionary = {}
 var selected_chassis: String = "colossus"
 var selected_arena: String = "ruins"
+## Kind of mission for the next run, see RunMode.
+var selected_mode := ""
 ## What the player sits in right now, if it is not the mech from the hangar. Never saved.
 var worn := ""
 ## Extra share of damage from the modules of the current run. Never saved.
@@ -104,6 +106,10 @@ var stats: Dictionary = {
 	"wins_0": 0,
 	"wins_1": 0,
 	"wins_2": 0,
+	"enemy_0": 0, "enemy_1": 0, "enemy_2": 0, "enemy_3": 0, "enemy_4": 0,
+	"enemy_5": 0, "enemy_6": 0, "enemy_7": 0, "enemy_8": 0, "enemy_9": 0,
+	"enemy_10": 0, "enemy_11": 0, "enemy_12": 0,
+	"mode_": 0, "mode_fortress": 0, "mode_salvage": 0, "mode_convoy": 0, "mode_scrapyard": 0, "mode_boss_rush": 0, "mode_foot": 0,
 }
 ## What was really paid for the steps the player owns, so a reset gives back exactly that.
 var paid := {}
@@ -128,6 +134,16 @@ var rank: int:
 		return 0 if on_loan() else rank_of(selected_chassis)
 	set(value):
 		ranks[selected_chassis] = clampi(value, 0, MAX_RANK)
+## Parts from the kit and which one sits where, see MechParts.
+var parts: Array[String] = []
+## Missions of the campaign that are won, see Campaign.
+var campaign_done: Array[String] = []
+## Weapon -> hull it ever took, and the paint picked for it, see WeaponMastery.
+var mastery := {}
+var weapon_paint := {}
+## Best result in the mission of the week.
+var weekly_log := {"day": "", "best": 0, "tries": 0, "won": false, "paid": false}
+var fitted := {}
 ## Handicaps of the next run, see Mutations.
 var mutations: Array[String] = []
 var unlocked_goals: Array[String] = []
@@ -140,8 +156,39 @@ var daily_log := {"day": "", "best": 0, "tries": 0, "won": false, "paid": false}
 var held := {}
 
 
+## The special part in the mech that the ability button fires, "" without one.
+func special() -> String:
+	return part("special")
+
+
+## The part in one place of the mech, "" if there is none or somebody sits in something else.
+func part(slot: String) -> String:
+	return "" if on_loan() or worn != "" else str(fitted.get(slot, ""))
+
+
+## Sum of one number over all parts, see MechParts.DEFS.
+func part_sum(key: String) -> float:
+	if fitted.is_empty() or on_loan() or worn != "":
+		return 0.0
+	var out := 0.0
+	for slot: String in fitted:
+		if fitted[slot] != "":
+			out += float(MechParts.DEFS[fitted[slot]].get(key, 0.0))
+	return out
+
+
+func buy_part(id: String) -> bool:
+	var price := int(MechParts.DEFS[id].get("price", -1))
+	if id in parts or price < 0 or scrap < price:
+		return false
+	scrap -= price
+	parts.append(id)
+	fitted[MechParts.DEFS[id].slot] = id
+	return true
+
+
 func on_loan() -> bool:
-	return not held.is_empty()
+	return held.has("chassis")
 
 
 ## Machine, pilot, ground and rules of the mission instead of the own ones.
@@ -157,12 +204,23 @@ func borrow(mission: Dictionary) -> void:
 	mutations = rules
 
 
+## Only the ground and how hard it is, for the campaign. Machine and upgrades stay the own ones.
+func enter(arena: String, hard: int) -> void:
+	if held.is_empty():
+		held = {"arena": selected_arena, "difficulty": difficulty, "mutations": mutations, "pilot": selected_pilot}
+	selected_arena = arena
+	# The story is told about him.
+	selected_pilot = "rex"
+	difficulty = hard
+	mutations = [] as Array[String]
+
+
 func give_back() -> void:
 	if held.is_empty():
 		return
-	selected_chassis = held.chassis
+	selected_chassis = held.get("chassis", selected_chassis)
 	selected_arena = held.arena
-	selected_pilot = held.pilot
+	selected_pilot = held.get("pilot", selected_pilot)
 	difficulty = held.difficulty
 	mutations = held.mutations
 	held = {}
@@ -171,6 +229,29 @@ func give_back() -> void:
 ## The own choice, no matter what is being played right now.
 func _own(key: String, value: Variant) -> Variant:
 	return held.get(key, value)
+
+
+static func _read_log(cfg: ConfigFile, section: String) -> Dictionary:
+	return {
+		"day": str(cfg.get_value(section, "day", "")), "best": maxi(0, int(cfg.get_value(section, "best", 0))),
+		"tries": maxi(0, int(cfg.get_value(section, "tries", 0))), "won": bool(cfg.get_value(section, "won", false)), "paid": bool(cfg.get_value(section, "paid", false)),
+	}
+
+
+## The same for the mission of the week. Only a victory pays, once a week.
+func record_weekly(week: String, points: int, won: bool) -> Dictionary:
+	if weekly_log.day != week:
+		weekly_log = {"day": week, "best": 0, "tries": 0, "won": false, "paid": false}
+	var record: bool = points > weekly_log.best
+	weekly_log.best = maxi(weekly_log.best, points)
+	weekly_log.tries += 1
+	weekly_log.won = weekly_log.won or won
+	var reward := 0
+	if won and not weekly_log.paid:
+		weekly_log.paid = true
+		reward = DailyRun.WEEK_REWARD
+		scrap += reward
+	return {"record": record, "best": weekly_log.best, "reward": reward}
 
 
 ## Result of one run of the mission of the day. The reward comes once a day.
@@ -276,9 +357,7 @@ func is_chassis_unlocked(id: String) -> bool:
 
 
 func is_arena_unlocked(id: String) -> bool:
-	if id == "rainyard":
-		return "arena_rainyard" in unlocked_goals
-	return true
+	return not UnlockCatalog.GOALS.has("arena_" + id) or "arena_" + id in unlocked_goals
 
 
 ## What a run brought after its victory was already recorded.
@@ -457,7 +536,7 @@ func body_bonus() -> float:
 
 
 func max_hp_bonus() -> float:
-	return float(level("hull")) * 15.0 + rank * RANK_HULL + perk("hull")
+	return float(level("hull")) * 15.0 + rank * RANK_HULL + perk("hull") + part_sum("hull")
 
 
 func damage_multiplier() -> float:
@@ -466,7 +545,7 @@ func damage_multiplier() -> float:
 
 
 func speed_multiplier() -> float:
-	return 1.0 + float(level("speed")) * 0.06 + perk("speed") + (float(PilotCatalog.get_def(selected_pilot).speed) if worn == "pilot" else 0.0)
+	return 1.0 + float(level("speed")) * 0.06 + perk("speed") + part_sum("speed") + (float(PilotCatalog.get_def(selected_pilot).speed) if worn == "pilot" else 0.0)
 
 
 func scrap_multiplier() -> float:
@@ -490,6 +569,17 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "chassis", _own("chassis", selected_chassis))
 	cfg.set_value("progress", "arena", _own("arena", selected_arena))
 	cfg.set_value("progress", "pilot", _own("pilot", selected_pilot))
+	cfg.set_value("progress", "mode", selected_mode)
+	cfg.set_value("campaign", "done", campaign_done)
+	for id: String in mastery:
+		cfg.set_value("mastery", id, int(mastery[id]))
+	for id: String in weapon_paint:
+		cfg.set_value("weapon_paint", id, int(weapon_paint[id]))
+	for key: String in weekly_log:
+		cfg.set_value("weekly", key, weekly_log[key])
+	cfg.set_value("parts", "owned", parts)
+	for slot: String in MechParts.SLOTS:
+		cfg.set_value("parts", slot, str(fitted.get(slot, "")))
 	for id: String in PilotCatalog.IDS:
 		cfg.set_value("outfits", id, str(outfits.get(id, "standard")))
 	for id: String in PILOT_UPGRADE_IDS:
@@ -528,6 +618,33 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	if not cfg.has_section_key("progress", "city_known"):
 		loaded_arena = "ruins"
 	selected_arena = loaded_arena if loaded_arena in ArenaCatalog.ARENA_IDS else "ruins"
+	var loaded_mode := str(cfg.get_value("progress", "mode", ""))
+	selected_mode = loaded_mode if loaded_mode in RunMode.IDS else ""
+	mastery.clear()
+	weapon_paint.clear()
+	for id: String in WeaponMastery.WEAPONS:
+		if cfg.has_section_key("mastery", id):
+			mastery[id] = maxf(0.0, float(cfg.get_value("mastery", id, 0)))
+		if cfg.has_section_key("weapon_paint", id):
+			weapon_paint[id] = maxi(0, int(cfg.get_value("weapon_paint", id, 0)))
+	weekly_log = _read_log(cfg, "weekly")
+	campaign_done.clear()
+	var won_missions = cfg.get_value("campaign", "done", [])
+	if won_missions is Array:
+		for id in won_missions:
+			if Campaign.NODES.has(str(id)) and str(id) not in campaign_done:
+				campaign_done.append(str(id))
+	parts.clear()
+	fitted.clear()
+	var loaded_parts = cfg.get_value("parts", "owned", [])
+	if loaded_parts is Array:
+		for id in loaded_parts:
+			if MechParts.DEFS.has(str(id)) and str(id) not in parts:
+				parts.append(str(id))
+	for slot: String in MechParts.SLOTS:
+		var inside := str(cfg.get_value("parts", slot, ""))
+		if inside in parts and MechParts.DEFS[inside].slot == slot:
+			fitted[slot] = inside
 	var loaded_pilot := str(cfg.get_value("progress", "pilot", "rex"))
 	selected_pilot = loaded_pilot if loaded_pilot in PilotCatalog.IDS else "rex"
 	for id: String in PilotCatalog.IDS:
@@ -555,10 +672,7 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 		for id in loaded_tips:
 			if str(id) in Tips.IDS and str(id) not in tips:
 				tips.append(str(id))
-	daily_log = {
-		"day": str(cfg.get_value("daily", "day", "")), "best": maxi(0, int(cfg.get_value("daily", "best", 0))),
-		"tries": maxi(0, int(cfg.get_value("daily", "tries", 0))), "won": bool(cfg.get_value("daily", "won", false)), "paid": bool(cfg.get_value("daily", "paid", false)),
-	}
+	daily_log = _read_log(cfg, "daily")
 	# Saves from before the ranks start with credit for the runs already played.
 	ranks.clear()
 	for id: String in ChassisCatalog.CHASSIS_IDS:

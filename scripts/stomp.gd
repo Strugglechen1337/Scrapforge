@@ -10,7 +10,7 @@ const PUSH := 380.0
 
 
 static func damage(game) -> float:
-	return DAMAGE * (1.0 + (game.level - 1) * LEVEL_STEP) * game.progress.damage_multiplier() * (1.0 + game.progress.perk("stomp"))
+	return DAMAGE * (1.0 + (game.level - 1) * LEVEL_STEP) * game.progress.damage_multiplier() * (1.0 + game.progress.perk("stomp") + game.progress.part_sum("stomp"))
 
 
 static func land(game, size := 1.0) -> void:

@@ -163,7 +163,7 @@ static func _step_reaper(game, boss: Dictionary, diff: Vector2, delta: float) ->
 		return true
 	if _due(boss, "missile_clock", 6.4, delta, 4.6):
 		for i in range(5):
-			var spot: Vector2 = game.player + game.move_dir * 90.0 if i == 0 else game.player + Vector2.from_angle(randf() * TAU) * randf_range(70.0, 210.0)
+			var spot: Vector2 = game.player + game.move_dir * 90.0 if i == 0 else game.player + Vector2.from_angle(game.dice.randf() * TAU) * game.dice.randf_range(70.0, 210.0)
 			WeaponLogic.lob(game, boss.pos, 4.2, spot, 1.25 + i * 0.16, {"hostile": true, "damage": 13.0, "crit": false, "radius": MISSILE_RADIUS})
 		game.play_sfx(&"rocket", boss.pos, 0.8)
 	if _due(boss, "attack", 2.3, delta):
@@ -196,7 +196,7 @@ static func _fire_rail(game, boss: Dictionary) -> void:
 static func _step_hellbringer(game, boss: Dictionary, diff: Vector2, delta: float) -> bool:
 	if _due(boss, "ember_clock", 5.6, delta, 3.0):
 		for i in range(5):
-			var spot: Vector2 = game.player if i == 0 else game.player + Vector2.from_angle(TAU * i / 4.0 + randf() * 0.9) * randf_range(120.0, 230.0)
+			var spot: Vector2 = game.player if i == 0 else game.player + Vector2.from_angle(TAU * i / 4.0 + game.dice.randf() * 0.9) * game.dice.randf_range(120.0, 230.0)
 			WeaponLogic.lob(game, boss.pos, 4.6, spot, 1.35 + i * 0.12, {"hostile": true, "damage": 14.0, "crit": false, "radius": EMBER_RADIUS, "burns": true})
 		game.play_sfx(&"mortar", boss.pos, 0.75)
 	match boss.get("act", ""):
@@ -263,7 +263,7 @@ static func _step_swarm(game, boss: Dictionary, diff: Vector2, delta: float) -> 
 static func _launch_drone(game, boss: Dictionary, diff: Vector2) -> void:
 	if game.enemies.filter(func(e): return e.kind == 4).size() >= MAX_DRONES or game.enemies.size() >= RunSimulation.MAX_WAVE_ENEMIES:
 		return
-	var way := diff.normalized().rotated(randf_range(-0.7, 0.7))
+	var way := diff.normalized().rotated(game.dice.randf_range(-0.7, 0.7))
 	var drone := RunSimulation.make_enemy(4, boss.pos + way * 55.0)
 	drone["knock"] = way * 380.0
 	# Appended after the loop over the enemies, see RunSimulation.update_enemies.

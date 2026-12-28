@@ -90,20 +90,17 @@ static func show_menu(game) -> void:
 	logo.position = Vector2(44, 76)
 	game.panel.add_child(logo)
 	var box := VBoxContainer.new()
-	box.position = Vector2(108, 336)
-	box.add_theme_constant_override("separation", 11)
+	box.position = Vector2(108, 326)
+	box.add_theme_constant_override("separation", 7)
 	game.panel.add_child(box)
 
 	var open_settings := func():
 		game.resume_mode = "menu"
 		game.show_settings()
-	var open_unlocks := func():
-		game.show_unlocks()
-		game.unlocks_back = "menu"
 	var focus_controls: Array[Control] = []
-	for entry in [[TranslationServer.translate("SPIELEN"), game.show_mutations], [TranslationServer.translate("TAGESEINSATZ"), game.show_daily], [TranslationServer.translate("HANGAR"), game.show_hangar], [TranslationServer.translate("FREISCHALTUNGEN"), open_unlocks], [TranslationServer.translate("EINSTELLUNGEN"), open_settings], [TranslationServer.translate(QUIT), game.leave_game]]:
-		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 54))
-		b.add_theme_font_size_override("font_size", 27)
+	for entry in [[TranslationServer.translate("SPIELEN"), game.show_mutations], [TranslationServer.translate("KAMPAGNE"), game.show_campaign], [TranslationServer.translate("TAGESEINSATZ"), game.show_daily], [TranslationServer.translate("HANGAR"), game.show_hangar], [TranslationServer.translate("ARCHIV"), func(): ArchiveScreen.show(game)], [TranslationServer.translate("EINSTELLUNGEN"), open_settings], [TranslationServer.translate(QUIT), game.leave_game]]:
+		var b := button(game, entry[0], entry[1], ScrapUI.ORANGE, Vector2(318, 49))
+		b.add_theme_font_size_override("font_size", 25)
 		b.add_theme_font_override("font", ScrapUI.font(700, 1))
 		b.add_theme_color_override("font_color", Color("dfe3e2"))
 		(b.get_theme_stylebox("focus") as ForgeStyle).pointer = true
@@ -235,12 +232,19 @@ static func show_unlocks(game) -> void:
 	frame.add_child(box)
 	box.add_child(heading("FREISCHALT-ZIELE", 38, Color.WHITE))
 	box.add_child(heading("JEDES ZIEL GIBT DEINEM MECH EIN DAUERHAFTES UPGRADE", 15, ScrapUI.CYAN))
+	box.add_child(goal_grid(game))
+	game.unlocks_back = "hangar"
+	var back := button(game, "ZURÜCK", game.leave_unlocks, ScrapUI.ORANGE, Vector2(360, 52))
+	box.add_child(back)
+	back.grab_focus()
+	game.queue_redraw()
+
+
+static func goal_grid(game) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 10)
-	box.add_child(grid)
-
 	for gid: String in UnlockCatalog.GOAL_IDS:
 		var cfg: Dictionary = UnlockCatalog.GOALS[gid]
 		var done: bool = gid in game.progress.unlocked_goals
@@ -269,12 +273,7 @@ static func show_unlocks(game) -> void:
 		left.add_child(heading("DAUERHAFT: " + cfg["perk_text"], 15, UpgradeScreen.GAIN if done else Color("ffc873")))
 		if cfg["reward"] != "":
 			left.add_child(heading(cfg["reward"], 13, ScrapUI.CYAN if done else ScrapUI.TEXT_MUTED))
-
-	game.unlocks_back = "hangar"
-	var back := button(game, "ZURÜCK", game.leave_unlocks, ScrapUI.ORANGE, Vector2(360, 52))
-	box.add_child(back)
-	back.grab_focus()
-	game.queue_redraw()
+	return grid
 
 
 static func show_settings(game) -> void:
@@ -357,7 +356,7 @@ static func _build_panel(game) -> PanelContainer:
 		["SCHADEN", "%+d %%" % roundi((game.progress.damage_multiplier() - 1.0) * 100.0), Color("ffc873")],
 		["FEUERRATE", "+%d %%" % roundi((ModuleStats.fire_rate(state) - 1.0) * 100.0), Color("ffc873")],
 		["KRITISCH", "%d %%" % roundi(ModuleStats.crit_chance(state) * 100.0), Color("ffc873")],
-		["PANZERUNG", "%d %%" % roundi(ModuleStats.total_armor(state, ChassisCatalog.armor_bonus(body)) * 100.0), ScrapUI.CYAN],
+		["PANZERUNG", "%d %%" % roundi(ModuleStats.total_armor(state, ChassisCatalog.armor_bonus(body) + game.progress.part_sum("armor")) * 100.0), ScrapUI.CYAN],
 	]:
 		var cell := VBoxContainer.new()
 		cell.custom_minimum_size = Vector2(118, 0)

@@ -21,7 +21,7 @@ const TOWER_BODY := 42.0
 const TOWER_PAUSE := 2.3
 
 ## Buildings worth a flag, whatever arena they stand in.
-const BUILDINGS := ["house_a", "house_b", "house_c", "house_d", "house_e", "cont_a", "cont_d", "crane", "generator", "stand"]
+const BUILDINGS := ["house_a", "house_b", "house_c", "house_d", "house_e", "cont_a", "cont_d", "crane", "generator", "stand", "barracks", "transformer", "reactor_pod", "ice_hut", "ice_dish", "press", "vat", "dead_torso"]
 ## How far the ring reaches beyond the walls, and the share of the hull repaired there per second.
 const POST_ROOM := 105.0
 const POST_HEAL := 0.03
@@ -77,13 +77,13 @@ func pitch_camp(game, at: Vector2) -> void:
 	soldiers.clear()
 	for i in SOLDIERS:
 		var way := Vector2.from_angle(TAU * i / SOLDIERS + 0.5)
-		soldiers.append({"pos": at + way * 26.0, "vel": Vector2.ZERO, "aim": way, "state": "held", "time": 0.0, "wait": randf(), "shots": 4})
+		soldiers.append({"pos": at + way * 26.0, "vel": Vector2.ZERO, "aim": way, "state": "held", "time": 0.0, "wait": game.dice.randf(), "shots": 4})
 	var count := 7 + int(game.elapsed / 24.0)
 	for i in count:
-		var spot: Vector2 = at + Vector2.from_angle(TAU * i / count) * randf_range(190.0, 235.0)
+		var spot: Vector2 = at + Vector2.from_angle(TAU * i / count) * game.dice.randf_range(190.0, 235.0)
 		var enemy := RunSimulation.make_enemy(2 if i % 5 == 2 else 0, game.city.outside(spot, 16.0))
 		enemy["siege"] = enemy.stop_dist
-		enemy.stop_dist = SIEGE_GAP + randf_range(-10.0, 24.0)
+		enemy.stop_dist = SIEGE_GAP + game.dice.randf_range(-10.0, 24.0)
 		RunSimulation.toughen(game, enemy)
 		game.enemies.append(enemy)
 
@@ -157,14 +157,14 @@ func _update_soldiers(game, delta: float) -> void:
 		man.wait = 0.12
 		if man.shots <= 0:
 			man.shots = 4
-			man.wait = randf_range(0.6, 0.95)
+			man.wait = game.dice.randf_range(0.6, 0.95)
 
 
 # -- towers -----------------------------------------------------------------------------------------
 
-func raise_towers(spots: Array[Vector2]) -> void:
+func raise_towers(game, spots: Array[Vector2]) -> void:
 	for spot in spots:
-		towers.append({"pos": spot, "aim": Vector2.from_angle(randf() * TAU), "hold": 0.0, "ours": false, "wait": 1.6 + randf(), "shots": 2, "age": 0.0})
+		towers.append({"pos": spot, "aim": Vector2.from_angle(game.dice.randf() * TAU), "hold": 0.0, "ours": false, "wait": 1.6 + game.dice.randf(), "shots": 2, "age": 0.0})
 
 
 func open_towers() -> Array[Dictionary]:
@@ -188,6 +188,8 @@ func _update_towers(game, delta: float) -> void:
 			if off.length_squared() < 2500.0 and enemy.kind not in CameraFeedback.BOSS_KINDS:
 				enemy.pos = tower.pos + (off.normalized() if off.length_squared() > 0.01 else Vector2.RIGHT) * 50.0
 		tower.wait -= delta
+		if tower.get("down", false):
+			continue
 		if tower.ours:
 			if tower.wait > 0.0:
 				continue
@@ -256,9 +258,9 @@ func drop_post(game) -> void:
 
 
 func _guards(game, count: int, far: float) -> void:
-	var side := randf() * TAU
+	var side: float = game.dice.randf() * TAU
 	for i in count:
-		var spot: Vector2 = post.pos + Vector2.from_angle(side + randf_range(-0.7, 0.7) + (TAU * i / count if far < 400.0 else 0.0)) * far
+		var spot: Vector2 = post.pos + Vector2.from_angle(side + game.dice.randf_range(-0.7, 0.7) + (TAU * i / count if far < 400.0 else 0.0)) * far
 		var enemy := RunSimulation.make_enemy(2 if i % 4 == 3 else 0, game.city.outside(spot.clamp(Vector2(-1750, -1150), Vector2(1750, 1150)), 16.0))
 		RunSimulation.toughen(game, enemy)
 		game.enemies.append(enemy)
@@ -271,7 +273,7 @@ func _update_post(game, delta: float) -> void:
 		post = {}
 		return
 	if post.ours:
-		if at_post(game.player) and not game.pilot.falling() and game.hp > 0.0:
+		if at_post(game.player) and not game.pilot.falling() and game.hp > 0.0 and not Mutations.has(game, "rust"):
 			game.hp = minf(maxf(game.hp, game.max_hp()), game.hp + game.max_hp() * POST_HEAL * delta)
 		return
 	guards_in -= delta

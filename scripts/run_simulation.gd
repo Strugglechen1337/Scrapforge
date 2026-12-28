@@ -76,7 +76,7 @@ static func toughen(game, enemy: Dictionary) -> Dictionary:
 	var is_boss: bool = enemy.kind in CameraFeedback.BOSS_KINDS
 	var scale := danger * Difficulty.toughness(game, is_boss)
 	if is_boss:
-		scale *= Mutations.factor(game.progress.mutations, "boss_hp")
+		scale *= Mutations.factor(game.progress.mutations, "boss_hp") * game.mission.boss_hull()
 	else:
 		scale *= Mutations.factor(game.progress.mutations, "enemy_hp")
 	if scale != 1.0:
@@ -86,19 +86,27 @@ static func toughen(game, enemy: Dictionary) -> Dictionary:
 	return enemy
 
 
+static func _pick(game, from: Array) -> Variant:
+	return from[game.dice.randi() % from.size()]
+
+
+static func _order(game) -> Array:
+	return CameraFeedback.BOSS_KINDS if game.boss_order.is_empty() else game.boss_order
+
+
 static func spawn_boss(game) -> void:
 	if game.boss_spawned:
 		return
 	game.boss_spawned = true
 	game.play_sfx(&"boss")
 	game.play_music("boss")
-	var b_kind: int = game.next_boss if game.next_boss >= 0 else ArenaCatalog.bosses(game.progress.selected_arena).pick_random()
+	var b_kind: int = game.next_boss if game.next_boss >= 0 else _pick(game, ArenaCatalog.bosses(game.progress.selected_arena))
 	if game.endless and game.next_boss < 0:
 		# Every machine turns up now, never the same one twice in a row.
-		b_kind = CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind).pick_random()
+		b_kind = _pick(game, CameraFeedback.BOSS_KINDS.filter(func(kind): return kind != game.ride.kind))
 	var boss := toughen(game, make_enemy(b_kind, game.player + Vector2(215, 25)))
 	boss["intro"] = 1.35
-	RunBanner.say(game, BossAttacks.NAMES[b_kind], "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
+	RunBanner.say(game, Campaign.boss_name(game, b_kind), "ZERSTÖRE DEN KOLOSS", RunBanner.RED, true, 2.8)
 	game.enemies.append(boss)
 
 
@@ -117,7 +125,7 @@ static func spawn_rate(elapsed: float, boss_fight := false) -> float:
 
 ## Seconds since the last push began, or -1 when there is none.
 static func surge_age(game) -> float:
-	if game.elapsed < SURGE_FIRST or game.boss_spawned:
+	if game.elapsed < SURGE_FIRST or game.boss_spawned or not game.mission.surges():
 		return -1.0
 	return fmod(game.elapsed - SURGE_FIRST, SURGE_EVERY)
 
@@ -171,7 +179,7 @@ static func spawn_waves(game, delta: float) -> void:
 		var elite_kind := 1 if rng.randi() % 2 == 0 else 2
 		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true, rng)))
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
-	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * pace(game) * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
+	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * pace(game) * game.mission.pace() * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
 	for w in range(wave_count):
 		var roll := rng.randi() % 100
 		var kind := 0
@@ -224,7 +232,7 @@ static func update_enemies(game, delta: float) -> void:
 	var weather: float = game.hazards.drag()
 	for enemy in game.enemies:
 		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta) * weather
-		var prey: Vector2 = game.allies.prey_of(game, enemy)
+		var prey: Vector2 = game.mission.prey_of(game, enemy)
 		var diff: Vector2 = prey - enemy.pos
 		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
 		# A hit lights up and fades. Steady fire blinks instead of bleaching the target.
@@ -277,13 +285,13 @@ static func update_enemies(game, delta: float) -> void:
 					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
 					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
-		if diff.length_squared() < touch_range_sq and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
+		if (diff.length_squared() if prey == game.player else gap_sq) < touch_range_sq and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
 			touching += 1
 			if spikes > 0.0:
 				DamageReport.hit(game, enemy, spikes * delta, "spikes")
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
-					SwarmPhysics.knock(enemy, -diff, 120.0)
+					SwarmPhysics.knock(enemy, enemy.pos - game.player, 120.0)
 	if touching > 0:
 		game.weapons.damage(game, delta * TOUCH_DPS * crowd(touching))
 		game.hit_flash = 0.4
@@ -312,10 +320,13 @@ static func process_deaths(game) -> void:
 	break_armor(game)
 	for enemy in game.enemies:
 		if enemy.hp <= 0:
+			if not game.autoplay:
+				var stat_key := "enemy_%d" % enemy.kind
+				game.progress.stats[stat_key] = int(game.progress.stats.get(stat_key, 0)) + 1
 			game.motes.drop(enemy.pos, enemy.kind == CameraFeedback.KIND_BRUTE, enemy.get("elite", false))
 			if enemy.get("elite", false):
 				game.crates.append(enemy.pos)
-				game.nuke.elite_died(enemy.pos)
+				game.nuke.elite_died(enemy.pos, game.dice)
 			WeaponLogic.drop_magnet(game, enemy.pos)
 			game.kills += 1
 			game.combo.kill(game, not enemy.get("nuked", false))
@@ -325,7 +336,16 @@ static func process_deaths(game) -> void:
 				game.bosses_down += 1
 				game.ride.leave_wreck(enemy)
 				game.feedback("boss_death")
-				if game.endless:
+				if game.mission.boss_down(game):
+					pass
+				elif game.boss_rush and game.bosses_down < _order(game).size():
+					game.boss_spawned = false
+					game.boss_at = game.elapsed + 20.0
+					game.next_boss = _order(game)[game.bosses_down]
+					game.crates.append(enemy.pos + Vector2(110, 60))
+					game.motes.reward(enemy.pos, 50)
+					game.play_music("combat")
+				elif game.endless:
 					game.boss_spawned = false
 					game.boss_at = game.elapsed + ENDLESS_GAP
 					game.crates.append(enemy.pos + Vector2(110, 60))
@@ -349,7 +369,10 @@ static func update_boss_bar_and_end(game) -> void:
 		if not bosses.is_empty():
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
-			game.boss_label.text = BossAttacks.NAMES[bosses[0].kind]
+			game.boss_label.text = Campaign.boss_name(game, bosses[0].kind)
+	if game.mission.failed and not game.won:
+		game.show_end(false)
+		return
 	if game.hp <= 0 and not game.won and not game.pilot.falling():
 		# Not over yet: somebody still sits in there.
 		game.pilot.fall(game)

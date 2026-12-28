@@ -83,6 +83,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 26 | Neue Zwischenaufträge, Volumen-Explosionen, Piloten-Feinschliff | fertig |
 | 27 | In-Game-Updater (Windows, Linux, Android) | fertig |
 | 28 | Tageseinsatz, Waffen-Kombos, Arena-Gefahren, Tipps (`v0.5.0`) | fertig |
+| 29 | Kampagne, Mech-Baukasten, fünf Karten, sechs Einsatzarten, Meisterschaften, Wocheneinsatz (`v0.7.0`) | umgesetzt, Abnahme offen |
 
 ---
 
@@ -625,3 +626,11 @@ Siehe [CHANGELOG.md](CHANGELOG.md) für die vollständigen Details zu:
 - **Phase 26:** Drei neue Zwischenaufträge (Soldaten retten, Türme & Stützpunkt einnehmen), Volumen-Explosionen, überarbeitete Piloten, Schwierigkeits-Gates im Hangar.
 - **Phase 27:** Selbstständiger In-Game-Updater mit SHA-256-Prüfung, Resume und Rollback für Windows, Linux und Android.
 - **Phase 28:** Tageseinsatz, sieben Waffen-Kombos, Arena-Gefahren (Güterzug, flüssiges Metall, Sandsturm), neu modellierter Schwarm und Erstrunden-Tipps.
+
+#### Phase 29 – Kampagne und Baukasten (`v0.7.0`)
+Einsätze, Funksprüche und Härte der Kampagne stehen in `scripts/campaign.gd`, Bauteile in `scripts/mech_parts.gd`, Karten in `scripts/site_layouts.gd`, Ränge der Waffen in `scripts/weapon_mastery.gd`.
+Mit Bots gemessen: Die neuen Karten sind so schwer wie die alten, und alle acht laufen auf dem PC gleich schnell (rund 11 ms je Bild in Full HD).
+
+Offen:
+- Urteil vom Handheld: Tempo der neuen Karten, Lesbarkeit der Funksprüche, Härte der Kampagne.
+- Online-Rangliste: braucht einen Dienst und Entscheidungen zu Betrieb und Datenschutz, bewusst nicht enthalten.

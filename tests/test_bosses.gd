@@ -112,6 +112,23 @@ func run() -> void:
 	game.start_game()
 	check(game.fires.is_empty() and game.bullets.is_empty(), "Neue Runde ohne Feuer und Granaten")
 
+	game.start_boss_rush()
+	check(game.boss_rush and game.boss_at == 30.0, "Boss-Rush beginnt nach kurzer Vorbereitung")
+	check(game.state.level(ChassisCatalog.start_weapon(game.progress.selected_chassis)) == 4 and game.state.level("armor") == 2 and is_equal_approx(game.hp, game.max_hp()), "Boss-Rush startet kampfbereit")
+	for i in CameraFeedback.BOSS_KINDS.size():
+		game.enemies.clear()
+		game.boss_spawned = false
+		RunSimulation.spawn_boss(game)
+		check(game.enemies[0].kind == CameraFeedback.BOSS_KINDS[i], "Boss-Rush zeigt jeden Boss in Reihenfolge")
+		var stat_key := "enemy_%d" % CameraFeedback.BOSS_KINDS[i]
+		var before: int = game.progress.stats[stat_key]
+		game.enemies[0].hp = 0
+		RunSimulation.process_deaths(game)
+		check(game.progress.stats[stat_key] == before + 1, "Boss wird im Bestiarium gezählt")
+		check(game.won == (i == CameraFeedback.BOSS_KINDS.size() - 1), "Sieg erst nach dem letzten Boss")
+	game.show_menu()
+	check(not game.boss_rush and game.next_boss == -1, "Boss-Rush hinterlässt keine Bossvorgabe")
+
 	game.queue_free()
 	root.get_node("AudioManager").stop_all()
 	await process_frame
