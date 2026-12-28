@@ -66,6 +66,8 @@ var aim_point := Vector3.INF
 ## Guns that are part of the body: the legendary mechs carry them on the shoulders.
 var built_in := {}
 var extras: Array[Node3D] = []
+## Parts from the kit in the hangar: place -> id, see MechParts.
+var kit := MechKit3D.new()
 var last_position := Vector3.ZERO
 var velocity := Vector3.ZERO
 var tilt := Vector3.ZERO
@@ -188,6 +190,7 @@ func _wear_livery() -> void:
 	extras = MechLivery.dress(chassis, chassis_id, look)
 	for node in extras:
 		set_robot_layer(node)
+	kit.build(self)
 
 
 ## Muzzle of a gun that belongs to the body, in the world. It slides back with every call.
@@ -225,6 +228,15 @@ func set_chassis(id: String) -> void:
 	_build_chassis(id)
 	signature = ""
 	refresh()
+
+
+## Bolts other parts on.
+func set_kit(fitted: Dictionary) -> void:
+	var next := fitted.duplicate()
+	if next.hash() == kit.fitted.hash():
+		return
+	kit.fitted = next
+	kit.build(self)
 
 
 func refresh() -> void:
@@ -425,6 +437,7 @@ func _process(delta: float) -> void:
 	for part in parts.get_children():
 		if "move_intensity" in part:
 			part.move_intensity = motion
+	kit.update(self, get_parent().game.works.turn if get_parent() is ScrapWorld3D else clock * 1.7)
 	refresh()
 	update_parts()
 
@@ -493,7 +506,7 @@ func _pose(game, speed: float, delta: float) -> void:
 	var shuffle := clampf(absf(body_turn) * 0.35 - 0.1, 0.0, 0.5) * (1.0 - motion)
 	rate = maxf(rate * motion, shuffle * 14.0)
 	gait = fmod(gait + rate * delta, TAU)
-	var stride := maxf(motion, shuffle)
+	var stride := maxf(motion, shuffle) * (0.3 if not kit.legs.is_empty() or kit.fitted.get("legs", "") == "track" else 1.0)
 	# What a foot covers while it stands.
 	var reach := ground * (PI / maxf(rate, 0.5)) if motion > 0.02 else Vector3.ZERO
 	reach = reach.limit_length(REACH_MAX) * motion

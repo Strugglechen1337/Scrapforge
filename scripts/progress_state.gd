@@ -134,6 +134,9 @@ var rank: int:
 		return 0 if on_loan() else rank_of(selected_chassis)
 	set(value):
 		ranks[selected_chassis] = clampi(value, 0, MAX_RANK)
+## Parts from the kit and which one sits where, see MechParts.
+var parts: Array[String] = []
+var fitted := {}
 ## Handicaps of the next run, see Mutations.
 var mutations: Array[String] = []
 var unlocked_goals: Array[String] = []
@@ -148,7 +151,33 @@ var held := {}
 
 ## The special part in the mech that the ability button fires, "" without one.
 func special() -> String:
-	return ""
+	return part("special")
+
+
+## The part in one place of the mech, "" if there is none or somebody sits in something else.
+func part(slot: String) -> String:
+	return "" if on_loan() or worn != "" else str(fitted.get(slot, ""))
+
+
+## Sum of one number over all parts, see MechParts.DEFS.
+func part_sum(key: String) -> float:
+	if fitted.is_empty() or on_loan() or worn != "":
+		return 0.0
+	var out := 0.0
+	for slot: String in fitted:
+		if fitted[slot] != "":
+			out += float(MechParts.DEFS[fitted[slot]].get(key, 0.0))
+	return out
+
+
+func buy_part(id: String) -> bool:
+	var price := int(MechParts.DEFS[id].get("price", -1))
+	if id in parts or price < 0 or scrap < price:
+		return false
+	scrap -= price
+	parts.append(id)
+	fitted[MechParts.DEFS[id].slot] = id
+	return true
 
 
 func on_loan() -> bool:
@@ -468,7 +497,7 @@ func body_bonus() -> float:
 
 
 func max_hp_bonus() -> float:
-	return float(level("hull")) * 15.0 + rank * RANK_HULL + perk("hull")
+	return float(level("hull")) * 15.0 + rank * RANK_HULL + perk("hull") + part_sum("hull")
 
 
 func damage_multiplier() -> float:
@@ -477,7 +506,7 @@ func damage_multiplier() -> float:
 
 
 func speed_multiplier() -> float:
-	return 1.0 + float(level("speed")) * 0.06 + perk("speed") + (float(PilotCatalog.get_def(selected_pilot).speed) if worn == "pilot" else 0.0)
+	return 1.0 + float(level("speed")) * 0.06 + perk("speed") + part_sum("speed") + (float(PilotCatalog.get_def(selected_pilot).speed) if worn == "pilot" else 0.0)
 
 
 func scrap_multiplier() -> float:
@@ -502,6 +531,9 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "arena", _own("arena", selected_arena))
 	cfg.set_value("progress", "pilot", _own("pilot", selected_pilot))
 	cfg.set_value("progress", "mode", selected_mode)
+	cfg.set_value("parts", "owned", parts)
+	for slot: String in MechParts.SLOTS:
+		cfg.set_value("parts", slot, str(fitted.get(slot, "")))
 	for id: String in PilotCatalog.IDS:
 		cfg.set_value("outfits", id, str(outfits.get(id, "standard")))
 	for id: String in PILOT_UPGRADE_IDS:
@@ -542,6 +574,17 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	selected_arena = loaded_arena if loaded_arena in ArenaCatalog.ARENA_IDS else "ruins"
 	var loaded_mode := str(cfg.get_value("progress", "mode", ""))
 	selected_mode = loaded_mode if loaded_mode in RunMode.IDS else ""
+	parts.clear()
+	fitted.clear()
+	var loaded_parts = cfg.get_value("parts", "owned", [])
+	if loaded_parts is Array:
+		for id in loaded_parts:
+			if MechParts.DEFS.has(str(id)) and str(id) not in parts:
+				parts.append(str(id))
+	for slot: String in MechParts.SLOTS:
+		var inside := str(cfg.get_value("parts", slot, ""))
+		if inside in parts and MechParts.DEFS[inside].slot == slot:
+			fitted[slot] = inside
 	var loaded_pilot := str(cfg.get_value("progress", "pilot", "rex"))
 	selected_pilot = loaded_pilot if loaded_pilot in PilotCatalog.IDS else "rex"
 	for id: String in PilotCatalog.IDS:

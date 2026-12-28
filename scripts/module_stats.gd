@@ -84,7 +84,7 @@ static func boss_bonus(state: UpgradeState, progress: ProgressState) -> float:
 static func repair_rate(game) -> float:
 	if Mutations.has(game, "rust"):
 		return 0.0
-	return game.state.level("repair") * REPAIR_STEP + game.progress.level("nanobots") * 0.12
+	return game.state.level("repair") * REPAIR_STEP + game.progress.part_sum("repair") + game.progress.level("nanobots") * 0.12
 
 static func shield_time(level: int) -> float:
 	return 0.4 + level * 0.12

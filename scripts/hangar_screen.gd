@@ -4,7 +4,7 @@ extends RefCounted
 
 ## What stays selected when the hangar is rebuilt after a purchase or a choice.
 ## Paints are left out: the chosen paint is where the selection starts anyway.
-const HANGAR_KEYS: Array[StringName] = [&"progress_buy_id", &"pilot_buy_id", &"progress_reset", &"extend_base", &"hangar_tab", &"chassis_id", &"arena_id", &"pilot_id", &"outfit_id"]
+const HANGAR_KEYS: Array[StringName] = [&"progress_buy_id", &"pilot_buy_id", &"progress_reset", &"extend_base", &"hangar_tab", &"parts_slot", &"part_id", &"chassis_id", &"arena_id", &"pilot_id", &"outfit_id"]
 
 
 static func _hangar_key(control: Control) -> Array:
@@ -39,22 +39,26 @@ static func show(game) -> void:
 	var focus_controls: Array[Control] = []
 	var for_pilot: bool = game.hangar_tab == "pilot"
 	var for_lab: bool = game.hangar_tab == "lab"
+	var for_parts: bool = game.hangar_tab == "parts"
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
-	for tab: Array in [["mech", "MECH"], ["pilot", "PILOT"], ["lab", "LABOR"]]:
+	for tab: Array in [["mech", "MECH"], ["parts", "TEILE"], ["pilot", "PILOT"], ["lab", "LABOR"]]:
 		var is_open: bool = game.hangar_tab == tab[0]
 		var tb := GameMenus.button(game, tab[1], func():
 			game.hangar_tab = tab[0]
 			game.show_hangar()
-		, ScrapUI.CYAN if is_open else ScrapUI.ORANGE, Vector2(99, 44))
+		, ScrapUI.CYAN if is_open else ScrapUI.ORANGE, Vector2(73, 44))
 		GameMenus._tight(tb)
+		tb.add_theme_font_size_override("font_size", 15)
 		GameMenus._mark_selected(tb, is_open)
 		tb.set_meta("hangar_tab", tab[0])
 		tabs.add_child(tb)
 		focus_controls.append(tb)
 	if for_pilot:
 		_pilot_choice(game, box, focus_controls)
+	elif for_parts:
+		PartsScreen.places(game, box, focus_controls)
 	else:
 		_mech_choice(game, box, focus_controls)
 
@@ -82,11 +86,13 @@ static func show(game) -> void:
 	var ubox := VBoxContainer.new()
 	ubox.add_theme_constant_override("separation", 7)
 	upg_frame.add_child(ubox)
-	ubox.add_child(GameMenus.heading("PILOTENTRAINING" if for_pilot else ("FORSCHUNGSLABOR" if for_lab else "DAUERHAFTE UPGRADES"), 26, Color.WHITE))
+	ubox.add_child(GameMenus.heading("PILOTENTRAINING" if for_pilot else MechParts.SLOT_TITLES[game.parts_slot] if for_parts else ("FORSCHUNGSLABOR" if for_lab else "DAUERHAFTE UPGRADES"), 26, Color.WHITE))
 	ubox.add_child(GameMenus.heading("SCHROTT-KONTO: %d" % game.progress.scrap, 15, ScrapUI.CYAN))
 	var rank: int = game.progress.rank
 	if for_pilot:
 		ubox.add_child(GameMenus.heading("GILT FÜR REX UND NOVA", 15, Color("ffc873")))
+	elif for_parts:
+		ubox.add_child(GameMenus.heading("GILT FÜR JEDEN DEINER MECHS", 15, Color("ffc873")))
 	elif for_lab:
 		ubox.add_child(GameMenus.heading("GILT FÜR ALLE MECHS UND PILOTEN", 15, Color("ffc873")))
 	else:
@@ -98,7 +104,7 @@ static func show(game) -> void:
 	ubox.add_child(usep)
 
 	var any_bought := false
-	for uid: String in (ProgressState.PILOT_UPGRADE_IDS if for_pilot else (ProgressState.LAB_IDS if for_lab else ProgressState.UPGRADE_IDS)):
+	for uid: String in ([] if for_parts else ProgressState.PILOT_UPGRADE_IDS if for_pilot else (ProgressState.LAB_IDS if for_lab else ProgressState.UPGRADE_IDS)):
 		var cfg: Dictionary = ProgressState.PILOT_UPGRADES[uid] if for_pilot else ProgressState.upgrade_info(uid)
 		var lv: int = game.progress.pilot_level(uid) if for_pilot else game.progress.level(uid)
 		var max_lv: int = int(cfg["max_level"])
@@ -152,6 +158,8 @@ static func show(game) -> void:
 		hbox.add_child(buy_btn)
 		focus_controls.append(buy_btn)
 
+	if for_parts:
+		PartsScreen.shelf(game, ubox, focus_controls)
 	var uspacer := Control.new()
 	uspacer.custom_minimum_size = Vector2(0, 8)
 	ubox.add_child(uspacer)
@@ -164,8 +172,11 @@ static func show(game) -> void:
 	, ScrapUI.ORANGE, Vector2(316, 40))
 	reset_btn.disabled = not any_bought
 	reset_btn.set_meta("progress_reset", true)
-	ubox.add_child(reset_btn)
-	focus_controls.append(reset_btn)
+	if for_parts:
+		reset_btn.free()
+	else:
+		ubox.add_child(reset_btn)
+		focus_controls.append(reset_btn)
 
 	upg_frame.position = Vector2(ScrapUI.DESIGN_SIZE.x - 20.0 - upg_frame.get_combined_minimum_size().x, 36.0)
 	ScrapUI.anchor_horizontal(upg_frame, 1.0)
@@ -177,7 +188,7 @@ static func show(game) -> void:
 	var same := focus_controls.filter(func(c: Control) -> bool: return not kept.is_empty() and _hangar_key(c) == kept)
 	if not same.is_empty():
 		same[0].grab_focus()
-	elif for_pilot:
+	elif for_pilot or for_parts:
 		focus_controls[1].grab_focus()
 	else:
 		game.hangar_buttons[maxi(0, game.SKIN_IDS.find(game.selected_skin))].grab_focus()

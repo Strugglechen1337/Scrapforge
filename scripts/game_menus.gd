@@ -356,7 +356,7 @@ static func _build_panel(game) -> PanelContainer:
 		["SCHADEN", "%+d %%" % roundi((game.progress.damage_multiplier() - 1.0) * 100.0), Color("ffc873")],
 		["FEUERRATE", "+%d %%" % roundi((ModuleStats.fire_rate(state) - 1.0) * 100.0), Color("ffc873")],
 		["KRITISCH", "%d %%" % roundi(ModuleStats.crit_chance(state) * 100.0), Color("ffc873")],
-		["PANZERUNG", "%d %%" % roundi(ModuleStats.total_armor(state, ChassisCatalog.armor_bonus(body)) * 100.0), ScrapUI.CYAN],
+		["PANZERUNG", "%d %%" % roundi(ModuleStats.total_armor(state, ChassisCatalog.armor_bonus(body) + game.progress.part_sum("armor")) * 100.0), ScrapUI.CYAN],
 	]:
 		var cell := VBoxContainer.new()
 		cell.custom_minimum_size = Vector2(118, 0)

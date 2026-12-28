@@ -626,8 +626,11 @@ func update_view() -> void:
 	var chassis_id: String = game.progress.selected_chassis
 	if is_instance_valid(robot):
 		robot.set_chassis(game.pilot.wreck.body if not game.pilot.wreck.is_empty() and not game.pilot.wreck.tank else (game.progress.body() if game.pilot.phase == PilotRun.SEATED else robot.chassis_id))
+	if is_instance_valid(robot):
+		robot.set_kit({} if game.progress.on_loan() or robot.chassis_id != chassis_id else game.progress.fitted)
 	if is_instance_valid(hangar_robot):
 		hangar_robot.set_chassis(chassis_id)
+		hangar_robot.set_kit({} if game.progress.on_loan() else game.progress.fitted)
 	apply_arena(game.progress.selected_arena)
 	var in_hangar: bool = game.mode in ["menu", "hangar", "settings", "end", "credits", "unlocks", "mutations", "daily", "statistics", "bestiary", "modes", "campaign"]
 	if booting():

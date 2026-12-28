@@ -43,8 +43,8 @@ static func update_player_fire(game, delta: float) -> void:
 	if game.pilot.phase != PilotRun.SEATED:
 		return
 	game.weapons.update(game, delta)
-	game.special.update(game, delta * game.combo.rate())
-	game.fire_clock -= delta * game.combo.rate() * ChassisCatalog.factor(game.progress.body(), "fire")
+	game.special.update(game, delta * game.combo.rate() * (1.0 + game.progress.part_sum("fire")))
+	game.fire_clock -= delta * game.combo.rate() * ChassisCatalog.factor(game.progress.body(), "fire") * (1.0 + game.progress.part_sum("fire"))
 	if game.fire_clock > 0 or game.enemies.is_empty():
 		return
 	var state: UpgradeState = game.state

@@ -79,6 +79,10 @@ var hazards := ArenaHazards.new()
 var mission := RunMode.new()
 var ability := RunAbility.new()
 var field := FieldWork.new()
+var works := PartWorks.new()
+## Parts this run brought home.
+var new_parts: Array[String] = []
+var parts_slot := "legs"
 var tips := Tips.new()
 ## Decides about cards, waves and the boss. In the daily mission it rolls the same for everybody.
 var dice := RandomNumberGenerator.new()
@@ -570,6 +574,8 @@ func _bank_run(victory: bool) -> void:
 	progress.unfinished = 0
 	if victory and booked.is_empty():
 		progress.stats["mode_" + mission.id] += 1
+		if daily.is_empty():
+			new_parts = MechParts.reward(self)
 	progress.record_best("best_combo", combo.best)
 	if endless:
 		progress.record_best("best_endless", int(elapsed - endless_from))
@@ -887,6 +893,8 @@ func start_game() -> void:
 	mission = RunMode.new()
 	ability = RunAbility.new()
 	field = FieldWork.new()
+	works = PartWorks.new()
+	new_parts.clear()
 	tips = Tips.new()
 	if not daily.is_empty():
 		next_boss = int(daily.boss)
@@ -1056,7 +1064,7 @@ func _process(delta: float) -> void:
 	if move_dir.length_squared() > 0.01:
 		facing = move_dir.normalized()
 	Aiming.read(self)
-	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / ChassisCatalog.factor(body, "dash")
+	dash.cooldown = ModuleStats.dash_cooldown(state.level("thruster") + state.level("boots")) / (ChassisCatalog.factor(body, "dash") + progress.part_sum("dash"))
 	var dash_rate := ComboMeter.DASH_RECHARGE if combo.hot() else 1.0
 	if dash.active():
 		player += dash.step(delta, dash_rate)
@@ -1070,7 +1078,7 @@ func _process(delta: float) -> void:
 		move_vel = pilot.drive.velocity
 	else:
 		dash.step(delta, dash_rate)
-		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * city.drag(delta) * (1.0 - LIMP_SLOWS * limp())
+		var speed: float = WreckRide.SPEED if ride.riding() else (base_spd + ModuleStats.speed_bonus(state)) * progress.speed_multiplier() * (maxf(city.drag(delta), progress.part_sum("surefoot"))) * (1.0 - LIMP_SLOWS * limp())
 		var wanted := move_dir * speed
 		var grip := RIDE_GRIP if ride.riding() else (GRIP if move_dir != Vector2.ZERO else BRAKE)
 		var fade := exp(-grip * delta)
@@ -1095,6 +1103,7 @@ func _process(delta: float) -> void:
 	mission.update(self, delta)
 	ability.update(self, delta)
 	field.update(self, delta)
+	works.update(self, delta)
 	if mode != "playing":
 		return
 	var foes := delta * ability.foe_pace()

@@ -85,7 +85,7 @@ func try_use(game) -> bool:
 
 func update(game, delta: float) -> void:
 	for which: String in rest:
-		rest[which] = maxf(0.0, rest[which] - delta)
+		rest[which] = maxf(0.0, rest[which] - delta * (1.0 + game.progress.part_sum("ability")))
 	if active != "":
 		left -= delta
 		if left <= 0.0 or active != kind(game):

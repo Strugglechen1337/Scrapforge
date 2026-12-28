@@ -21,11 +21,15 @@ func damage(game: Node, amount: float) -> void:
 	var level: int = game.state.level("shield")
 	if shield_time > 0.0:
 		return
+	if game.works.blocks(game):
+		shield_time = 0.6
+		return
 	if level > 0 and shield_cooldown <= 0:
 		shield_cooldown = ModuleStats.shield_recharge(level)
 		shield_time = ModuleStats.shield_time(level)
 		return
-	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body()))) * (1.0 - game.progress.level("plates") * 0.02)
+	game.hp -= amount * (1.0 - ModuleStats.total_armor(game.state, ChassisCatalog.armor_bonus(game.progress.body()) + game.progress.part_sum("armor"))) * (1.0 - game.progress.level("plates") * 0.02)
+	game.works.was_hit(game)
 	AudioManager.play(&"player_hit", game.player)
 
 func show_beam(game: Node, direction: Vector2, length: float, color: Color, hit := false, world_origin := Vector3.INF, tint := "orange") -> void:

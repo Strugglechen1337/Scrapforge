@@ -101,6 +101,8 @@ static func show(game, victory: bool) -> void:
 		box.add_child(GameMenus.heading(gained, 15, ScrapUI.CYAN))
 	if game.new_ranks > 0:
 		box.add_child(GameMenus.heading("MECH-RANG %d ERREICHT  ·  DAUERHAFT +%d HÜLLE, +%d %% SCHADEN" % [game.progress.rank, roundi(game.new_ranks * ProgressState.RANK_HULL), roundi(game.new_ranks * ProgressState.RANK_DAMAGE * 100.0)], 17, Color("ffc873")))
+	for id: String in game.new_parts:
+		box.add_child(GameMenus.heading("BAUTEIL GEFUNDEN: %s%s" % [MechParts.DEFS[id].title, "  ·  EINGEBAUT" if game.progress.fitted.get(MechParts.DEFS[id].slot, "") == id else "  ·  IM HANGAR EINBAUEN"], 17, MechParts.GOLD))
 	if game.opened_step > 0:
 		box.add_child(GameMenus.heading("STUFE %d IST JETZT IM HANGAR ZU HABEN" % game.opened_step, 17, UpgradeScreen.GAIN))
 	for gid: String in game.new_goals.slice(0, 2):
@@ -120,7 +122,7 @@ static func show(game, victory: bool) -> void:
 
 	var module_scroll := ScrollContainer.new()
 	var may_go_on: bool = victory and not game.endless and today.is_empty() and game.mission.may_go_on()
-	var news := mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0) + (0 if today.is_empty() else 2 if today.reward > 0 else 1)
+	var news: int = mini(3, game.new_goals.size()) + (1 if game.new_ranks > 0 else 0) + (1 if game.last_banked_scrap > 0 else 0) + (1 if game.opened_step > 0 else 0) + game.new_parts.size() + (0 if today.is_empty() else 2 if today.reward > 0 else 1)
 	module_scroll.custom_minimum_size = Vector2(0, maxf(124.0, (262 if may_go_on else 326) - news * 33))
 	module_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	module_scroll.add_child(BuildList.grid(game, levels, 2, 298.0, false))
