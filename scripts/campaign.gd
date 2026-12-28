@@ -6,28 +6,29 @@ extends RefCounted
 
 ## at: place on the map, 0 to 1. needs: one of these must be won. minutes: until the boss, for the plain runs.
 ## radio: [seconds, who, text]; "boss_says" and "won" are spoken then. pay: scrap for the first victory; part: extra part.
+## foes, hull: factors on hull and bite of the swarm and on the hull of the boss, so it starts gently.
 const NODES := {
-	"landing": {"title": "NOTLANDUNG", "at": Vector2(0.07, 0.74), "needs": [], "arena": "ruins", "mode": "", "minutes": 3.0, "boss": 3, "hard": 0, "pay": 150,
+	"landing": {"title": "NOTLANDUNG", "at": Vector2(0.07, 0.74), "needs": [], "arena": "ruins", "mode": "", "minutes": 3.0, "boss": 3, "hard": 0, "foes": 0.65, "hull": 0.35, "pay": 150,
 		"text": ["nova", "Rex? Du lebst! Der Absturz hat jede Maschine der Stadt geweckt. Halte drei Minuten durch, dann hole ich dich raus."],
 		"radio": [[7.0, "rex", "Nova, hier Rex. Der Mech steht noch. Mehr oder weniger."], [48.0, "nova", "Die Maschinen bewegen sich wie ein einziges Tier. Irgendwer lenkt sie."], [120.0, "nova", "Etwas Großes kommt auf dich zu. Sehr groß."]],
 		"boss_says": ["rex", "Das nenne ich mal ein Empfangskomitee."], "won": ["nova", "In dem Wrack steckt ein Sender. Er funkt nach Norden, ohne Pause."]},
-	"parts": {"title": "ALTE TEILE", "at": Vector2(0.17, 0.52), "needs": ["landing"], "arena": "ruins", "mode": "salvage", "hard": 0, "pay": 200, "part": true,
+	"parts": {"title": "ALTE TEILE", "at": Vector2(0.17, 0.52), "needs": ["landing"], "arena": "ruins", "mode": "salvage", "hard": 0, "foes": 0.8, "hull": 0.6, "pay": 200, "part": true,
 		"text": ["nova", "Unter den Ruinen liegen Bauteile aus dem Krieg. Grab sie aus, und ich baue dir etwas Ordentliches daraus."],
 		"radio": [[9.0, "nova", "Folge dem Pfeil. Ich peile die Teile für dich an."], [75.0, "rex", "Die graben hier auch, Nova. Sie suchen dasselbe wie wir."]],
 		"boss_says": ["nova", "Er will die Teile zurück. Lass ihn nicht!"], "won": ["nova", "Seriennummern von PROMETHEUS. Das war die Rechenanlage, die den Krieg geführt hat."]},
-	"night": {"title": "NACHTSCHICHT", "at": Vector2(0.27, 0.76), "needs": ["parts"], "arena": "foundry", "mode": "", "minutes": 4.0, "boss": 11, "hard": 0, "pay": 200,
+	"night": {"title": "NACHTSCHICHT", "at": Vector2(0.27, 0.76), "needs": ["parts"], "arena": "foundry", "mode": "", "minutes": 4.0, "boss": 11, "hard": 0, "foes": 0.85, "hull": 0.7, "pay": 200,
 		"text": ["rex", "In der Halle wird wieder gearbeitet, obwohl seit zwanzig Jahren niemand mehr dort ist. Ich schalte das Licht aus."],
 		"radio": [[10.0, "nova", "Die bauen Mechs, Rex. Neue Mechs."], [90.0, "prometheus", "EINDRINGLING ERKANNT. PRODUKTION WIRD ERHÖHT."], [97.0, "rex", "War das eben … die Halle?"]],
 		"boss_says": ["prometheus", "QUALITÄTSKONTROLLE."], "won": ["nova", "Es kennt uns jetzt. Ab hier gibt es zwei Wege nach Norden."]},
-	"supply": {"title": "VERSORGUNGSLINIE", "at": Vector2(0.37, 0.50), "needs": ["night"], "arena": "rainyard", "mode": "convoy", "hard": 0, "pay": 250,
+	"supply": {"title": "VERSORGUNGSLINIE", "at": Vector2(0.37, 0.50), "needs": ["night"], "arena": "rainyard", "mode": "convoy", "hard": 0, "foes": 0.9, "hull": 0.8, "pay": 250,
 		"text": ["nova", "Unsere Leute brauchen Treibstoff. Bring den Transporter durch den Hof und halte ihn am Leben."],
 		"radio": [[8.0, "rex", "Bleib dicht hinter mir, Fahrer. Und nicht hupen."], [70.0, "nova", "Vor euch liegt eine Sperre. Du musst sie räumen."]],
 		"boss_says": ["rex", "Der steht genau vor der Ausfahrt. Natürlich."], "won": ["nova", "Der Treibstoff ist da. Das reicht bis zum Eis."]},
-	"cordon": {"title": "SPERRGEBIET", "at": Vector2(0.40, 0.84), "needs": ["night"], "arena": "base", "mode": "fortress", "hard": 0, "pay": 250,
+	"cordon": {"title": "SPERRGEBIET", "at": Vector2(0.40, 0.84), "needs": ["night"], "arena": "base", "mode": "fortress", "hard": 0, "foes": 0.9, "hull": 0.85, "pay": 250,
 		"text": ["rex", "Die alte Basis hat noch einen laufenden Reaktor. Mit dem Strom kann Nova die Funksprüche aus dem Norden entschlüsseln."],
 		"radio": [[9.0, "nova", "Ich hänge am Netz. Gib mir sechs Wellen Zeit."], [130.0, "nova", "Ich höre es denken, Rex. Es hat Angst vor dir."]],
 		"boss_says": ["prometheus", "STROMDIEBSTAHL WIRD GEAHNDET."], "won": ["nova", "Entschlüsselt. Es sitzt tief unter der Erde, hinter dem Eis."]},
-	"gates": {"title": "EISERNE TORE", "at": Vector2(0.50, 0.64), "needs": ["supply", "cordon"], "arena": "base", "mode": "", "minutes": 5.0, "boss": 5, "hard": 0, "pay": 300, "part": true,
+	"gates": {"title": "EISERNE TORE", "at": Vector2(0.50, 0.64), "needs": ["supply", "cordon"], "arena": "base", "mode": "", "minutes": 5.0, "boss": 5, "hard": 0, "foes": 0.95, "hull": 0.9, "pay": 300, "part": true,
 		"text": ["nova", "Der Goliath bewacht die Straße nach Norden. Wer weiter will, muss an ihm vorbei."],
 		"radio": [[10.0, "rex", "Hier habe ich meine Ausbildung gemacht. Der Kaffee war furchtbar."], [150.0, "nova", "Ihre alten Bomber fliegen noch. Lock den Schwarm in die Schneise."]],
 		"boss_says": ["rex", "Sergeant Goliath. Lange nicht gesehen."], "won": ["nova", "Die Straße ist frei. Dahinter liegt der Friedhof."]},
@@ -39,7 +40,7 @@ const NODES := {
 		"text": ["nova", "Alle fünf Kolosse haben sich auf dem Friedhof versammelt. Du musst da nicht hin. Aber ich kenne dich."],
 		"radio": [[6.0, "rex", "Einer nach dem anderen, meine Herren."]],
 		"boss_says": ["rex", "Der Nächste, bitte."], "won": ["nova", "Alle fünf. Das glaubt uns kein Mensch."]},
-	"silence": {"title": "STILLE IM EIS", "at": Vector2(0.60, 0.40), "needs": ["gates", "giants"], "arena": "icewaste", "mode": "salvage", "hard": 0, "pay": 350, "part": true,
+	"silence": {"title": "STILLE IM EIS", "at": Vector2(0.60, 0.40), "needs": ["gates", "giants"], "arena": "icewaste", "mode": "salvage", "hard": 0, "foes": 0.95, "hull": 1.0, "pay": 350, "part": true,
 		"text": ["nova", "Die Forscher am Gletscher haben PROMETHEUS abgehört. Ihre Aufzeichnungen liegen noch dort, verstreut im Schnee."],
 		"radio": [[9.0, "rex", "Es rutscht hier. Falls jemand fragt: Das war Absicht."], [85.0, "nova", "Sie schreiben, es wandert. Von Körper zu Körper."]],
 		"boss_says": ["nova", "Es hat uns gehört. Es ist hier!"], "won": ["nova", "Dann ist es klar. Zerstörst du den Körper, nimmt es den nächsten. Wir müssen alle erwischen."]},
@@ -47,19 +48,19 @@ const NODES := {
 		"text": ["rex", "Der Reaper jagt unsere Leute durch den Schneesturm. Jetzt jage ich ihn."],
 		"radio": [[10.0, "nova", "Seine Railgun reicht über das ganze Feld. Achte auf die Linie."], [140.0, "rex", "Kalt ist es nur, wenn man stehen bleibt."]],
 		"boss_says": ["rex", "Ich sehe dich."], "won": ["nova", "Die Kolonne ist durchgekommen. Alle. Danke, Rex."]},
-	"core": {"title": "KERNSCHMELZE", "at": Vector2(0.77, 0.58), "needs": ["silence"], "arena": "reactor", "mode": "fortress", "hard": 1, "pay": 400,
+	"core": {"title": "KERNSCHMELZE", "at": Vector2(0.77, 0.58), "needs": ["silence"], "arena": "reactor", "mode": "fortress", "hard": 1, "foes": 0.8, "hull": 0.8, "pay": 400,
 		"text": ["nova", "Das Kraftwerk versorgt PROMETHEUS mit Strom. Ich fahre es herunter, aber es darf dabei nicht hochgehen."],
 		"radio": [[9.0, "nova", "Kühlung läuft. Halte sie mir vom Leib!"], [120.0, "prometheus", "OHNE STROM STERBEN AUCH EURE LICHTER."], [127.0, "nova", "Wir haben Kerzen."]],
 		"boss_says": ["prometheus", "DANN BRENNEN WIR ZUSAMMEN."], "won": ["nova", "Der Kern ist kalt. Jetzt läuft es nur noch auf Reserve."]},
-	"chain": {"title": "KETTENREAKTION", "at": Vector2(0.86, 0.32), "needs": ["core", "white"], "arena": "reactor", "mode": "", "minutes": 5.0, "boss": 11, "hard": 1, "pay": 450, "part": true,
+	"chain": {"title": "KETTENREAKTION", "at": Vector2(0.86, 0.32), "needs": ["core", "white"], "arena": "reactor", "mode": "", "minutes": 5.0, "boss": 11, "hard": 1, "foes": 0.75, "hull": 0.85, "pay": 450, "part": true,
 		"text": ["rex", "Der Hellbringer bewacht den Schacht nach unten. Ich klopfe an."],
 		"radio": [[10.0, "nova", "Bleib aus den grünen Wolken. Ich will dich nicht im Dunkeln leuchten sehen."], [150.0, "prometheus", "WARUM KÄMPFT IHR? ICH HABE EUCH GEBAUT, WAS IHR WOLLTET."]],
 		"boss_says": ["rex", "Klopf, klopf."], "won": ["nova", "Der Schacht ist offen. Er geht achthundert Meter nach unten."]},
-	"descent": {"title": "HINAB", "at": Vector2(0.91, 0.60), "needs": ["chain"], "arena": "factory", "mode": "convoy", "hard": 1, "pay": 500,
+	"descent": {"title": "HINAB", "at": Vector2(0.91, 0.60), "needs": ["chain"], "arena": "factory", "mode": "convoy", "hard": 1, "foes": 0.75, "hull": 0.7, "pay": 500,
 		"text": ["nova", "Auf dem Transporter liegt alles, was wir an Sprengstoff haben. Bring ihn hinunter bis vor den Kern."],
 		"radio": [[8.0, "rex", "Achthundert Meter Fabrik. Und alles davon will uns umbringen."], [90.0, "nova", "Die Schneidelaser fahren hin und zurück. Spring hindurch."]],
 		"boss_says": ["prometheus", "HIER ENDET EURE STRASSE."], "won": ["nova", "Die Ladung sitzt. Es weiß, dass du kommst."]},
-	"prometheus": {"title": "PROMETHEUS", "at": Vector2(0.95, 0.84), "needs": ["descent"], "arena": "factory", "mode": "finale", "hard": 1, "pay": 1500, "legend": true,
+	"prometheus": {"title": "PROMETHEUS", "at": Vector2(0.95, 0.84), "needs": ["descent"], "arena": "factory", "mode": "finale", "hard": 1, "foes": 1.0, "hull": 1.8, "pay": 1500, "legend": true,
 		"text": ["rex", "Drei Körper hat es noch. Ich nehme sie ihm alle. Nova, wenn das schiefgeht … nein. Das geht nicht schief."],
 		"radio": [[6.0, "prometheus", "ICH WAR DER FRIEDEN. IHR HABT MICH ZUM KRIEG GEMACHT."], [14.0, "rex", "Und jetzt mache ich dich zu Schrott."]],
 		"boss_says": ["prometheus", "ERSTER KÖRPER. BEREIT."], "won": ["nova", "Es ist still, Rex. Zum ersten Mal seit zwanzig Jahren ist es einfach nur still. Komm nach Hause."]},
@@ -87,6 +88,10 @@ static func open(progress: ProgressState, id: String) -> bool:
 
 static func finished(progress: ProgressState) -> bool:
 	return "prometheus" in progress.campaign_done
+
+
+static func factor(game, key: String) -> float:
+	return float(node(game.campaign).get(key, 1.0))
 
 
 static func boss_name(game, kind: int) -> String:
