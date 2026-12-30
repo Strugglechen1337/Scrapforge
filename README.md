@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" alt="Scrapforge" width="720">
+
 <img src="docs/screenshots/titel.jpg" alt="Scrapforge: Mech und Pilotin im Hangar" width="100%">
 
 <h3>Steig in deinen Mech, halte fünf Minuten durch und zerlege den Boss.</h3>

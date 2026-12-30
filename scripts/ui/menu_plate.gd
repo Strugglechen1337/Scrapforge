@@ -56,53 +56,20 @@ class Corners extends Control:
 				draw_line(at + part[0] * Vector2(sx, sy), at + part[1] * Vector2(sx, sy), tint, part[2])
 
 
-## Anvil and gear behind a plate with the name of the game.
+## The logo of the game.
 class Logo extends Control:
-	const AREA := Vector2(500, 218)
+	const AREA := Vector2(500, 236)
 
 	func _init() -> void:
 		custom_minimum_size = AREA
 		size = AREA
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var title := ForgeTitle.new("SCRAPFORGE", 84, "steel")
-		title.position = Vector2(0, 56)
-		title.size = Vector2(AREA.x, 104)
-		add_child(title)
-
-	func _draw() -> void:
-		var ci := get_canvas_item()
-		var c := Vector2(AREA.x * 0.5, 108)
-		var steel := Color("8a949c")
-		var hot := Color("d8741f")
-		# Gear.
-		var gear := PackedVector2Array()
-		var teeth := 10
-		for i in teeth:
-			for part: Array in [[-0.30, 82.0], [-0.20, 105.0], [0.20, 105.0], [0.30, 82.0]]:
-				gear.append(c + Vector2.from_angle(TAU * (i + part[0]) / teeth + PI * 0.5) * part[1])
-		ForgeDraw.fill(ci, ForgeDraw.grow(gear, 5.0), ForgeDraw.INK, ForgeDraw.INK)
-		ForgeDraw.fill(ci, ForgeDraw.grow(gear, 2.5), hot, hot.darkened(0.3))
-		ForgeDraw.fill(ci, gear, steel.lightened(0.2), steel.darkened(0.35))
-		ForgeDraw.stain(ci, gear, 1.0)
-		RenderingServer.canvas_item_add_circle(ci, c, 66.0, ForgeDraw.INK)
-		RenderingServer.canvas_item_add_circle(ci, c, 62.0, hot)
-		RenderingServer.canvas_item_add_circle(ci, c, 57.0, Color(0.075, 0.085, 0.10))
-		# Anvil above the plate.
-		var anvil := PackedVector2Array()
-		for p: Vector2 in [Vector2(-15, -110), Vector2(15, -110), Vector2(20, -88), Vector2(52, -88), Vector2(38, -72), Vector2(20, -68), Vector2(17, -56), Vector2(30, -44), Vector2(-30, -44), Vector2(-17, -56), Vector2(-20, -68), Vector2(-38, -72), Vector2(-52, -88), Vector2(-20, -88)]:
-			anvil.append(c + p)
-		ForgeDraw.fill(ci, ForgeDraw.grow(anvil, 3.5), ForgeDraw.INK, ForgeDraw.INK)
-		ForgeDraw.fill(ci, anvil, steel.lightened(0.45), steel)
-		ForgeDraw.stain(ci, anvil, 1.0)
-		# Speed marks above and below.
-		for side: float in [-1.0, 1.0]:
-			for i in 4:
-				for y: float in [45.0, 168.0]:
-					var x := c.x + side * (122.0 + i * 11.0)
-					var lean := 9.0 * (1.0 if y < 100.0 else -1.0) * side
-					draw_line(Vector2(x, y + 8.0), Vector2(x + lean, y - 1.0), Color(hot, 0.95), 4.0, true)
-		var plate_box := PackedVector2Array()
-		var w := AREA.x
-		for p: Vector2 in [Vector2(14, 54), Vector2(w - 14, 54), Vector2(w, 66), Vector2(w, 88), Vector2(w - 7, 96), Vector2(w - 7, 122), Vector2(w, 130), Vector2(w, 152), Vector2(w - 14, 166), Vector2(14, 166), Vector2(0, 152), Vector2(0, 130), Vector2(7, 122), Vector2(7, 96), Vector2(0, 88), Vector2(0, 66)]:
-			plate_box.append(p)
-		ForgeDraw.plate(ci, plate_box, 5.0, Color("7d8790"), Color(0.115, 0.130, 0.150), Color(0.060, 0.068, 0.082), Color(hot, 0.35))
+		var art := TextureRect.new()
+		art.texture = load("res://assets/ui/logo.png")
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		art.custom_minimum_size = Vector2(500, 236)
+		art.size = AREA
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(art)
