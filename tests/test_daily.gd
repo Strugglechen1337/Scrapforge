@@ -54,7 +54,7 @@ func run() -> void:
 	DailyRun.launch(game)
 	var mission: Dictionary = game.daily
 	check(progress.on_loan() and progress.selected_arena == mission.arena and progress.selected_chassis == mission.chassis and progress.selected_pilot == mission.pilot, "Einsatz spielt mit der Vorgabe")
-	check(is_equal_approx(progress.damage_multiplier(), 1.0) and progress.level("damage") == 0, "Hangar-Upgrades zählen nicht")
+	check(is_equal_approx(progress.damage_multiplier(), ChassisCatalog.factor(mission.chassis, "damage") * Mutations.factor(progress.mutations, "damage")) and progress.level("damage") == 0, "Hangar-Upgrades zählen nicht")
 	check(game.next_boss == mission.boss, "Boss steht fest")
 	check(game.state.level(mission.weapons[0]) == DailyRun.WEAPON_LEVEL and game.state.level(mission.weapons[1]) == DailyRun.WEAPON_LEVEL, "Startwaffen sind montiert")
 	game.level = 3
