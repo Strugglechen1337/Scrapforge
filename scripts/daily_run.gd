@@ -117,14 +117,15 @@ static func finish(game, victory: bool) -> void:
 		noted = game.progress.record_daily(game.daily.day, score, victory, game.elapsed >= LASTED)
 	game.daily_result = {
 		"points": score, "won": victory, "time": int(game.elapsed), "kills": game.kills, "combo": game.combo.best,
-		"best": noted.best, "record": noted.record, "reward": noted.reward,
+		"best": noted.best, "record": noted.record, "reward": noted.reward, "name": game.progress.nickname,
 	}
 
 
-## What the player pastes into a chat. Only the game and the run, nothing about who played.
+## What the player pastes into a chat: the game, the run and the nickname, if one was entered.
 static func share_text(daily: Dictionary, result: Dictionary) -> String:
 	var clock := "%02d:%02d" % [result.time / 60, result.time % 60]
-	return "SCRAPFORGE %s %s\n%s Punkte\n%s nach %s, %d Abschüsse, beste Kombo ×%d\n%s, %s, %s" % [
+	var who := str(result.get("name", ""))
+	return ("" if who.is_empty() else who + " in ") + "SCRAPFORGE %s %s\n%s Punkte\n%s nach %s, %d Abschüsse, beste Kombo ×%d\n%s, %s, %s" % [
 		"Wocheneinsatz ab" if daily.has("week") else "Tageseinsatz", written(daily.day), grouped(result.points), "Boss besiegt" if result.won else "Gefallen", clock, result.kills, result.combo,
 		ArenaCatalog.get_def(daily.arena).title, ChassisCatalog.get_def(daily.chassis).title, Mutations.titles(daily.mutations),
 	]

@@ -75,6 +75,37 @@ static func wire_horizontal_focus(buttons: Array[Button]) -> void:
 		buttons[i].focus_neighbor_right = buttons[(i + 1) % count].get_path()
 
 
+## Spitzname oben rechts im Hauptmenü, erscheint im Endbericht und beim Teilen
+static func _nickname(game) -> LineEdit:
+	var frame := PanelContainer.new()
+	var style := ScrapUI.make_chamfer_style(Color(0.045, 0.068, 0.105, 0.92), ScrapUI.ORANGE, 2, 10, 6)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	frame.add_theme_stylebox_override("panel", style)
+	frame.position = Vector2(892, 28)
+	frame.custom_minimum_size = Vector2(350, 0)
+	game.panel.add_child(frame)
+	ScrapUI.anchor_horizontal(frame, 1.0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	frame.add_child(row)
+	row.add_child(heading(TranslationServer.translate("SPITZNAME"), 15, ScrapUI.TEXT_MUTED))
+	var name_edit := LineEdit.new()
+	name_edit.name = "Spitzname"
+	name_edit.text = game.progress.nickname
+	name_edit.placeholder_text = TranslationServer.translate("Hier eintippen")
+	name_edit.max_length = 16
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_edit.text_changed.connect(func(t: String) -> void:
+		game.progress.nickname = t.strip_edges()
+		game.progress.save())
+	name_edit.text_submitted.connect(func(_t: String) -> void: name_edit.release_focus())
+	row.add_child(name_edit)
+	return name_edit
+
+
 static func show_menu(game) -> void:
 	game.play_music("menu")
 	game.mode = "menu"
@@ -119,6 +150,10 @@ static func show_menu(game) -> void:
 		game.menu_buttons.append(b)
 		focus_controls.append(b)
 	wire_vertical_focus(focus_controls)
+	var name_edit := _nickname(game)
+	focus_controls[0].focus_neighbor_right = name_edit.get_path()
+	name_edit.focus_neighbor_left = focus_controls[0].get_path()
+	name_edit.focus_neighbor_bottom = focus_controls[0].get_path()
 
 	var version := "V" + str(ProjectSettings.get_setting("application/config/version", "0.1.0"))
 	for entry in [[version, 54.0, HORIZONTAL_ALIGNMENT_LEFT], ["MOBILE EDITION" if OS.has_feature("mobile") else "PC EDITION", 126.0, HORIZONTAL_ALIGNMENT_LEFT], ["", 244.0, HORIZONTAL_ALIGNMENT_RIGHT]]:

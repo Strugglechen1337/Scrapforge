@@ -52,6 +52,8 @@ static func show(game, victory: bool) -> void:
 	if game.endless:
 		var lasted := int(game.elapsed - game.endless_from)
 		kicker = "%d BOSSE BESIEGT  ·  %02d:%02d NACH DEM SIEG" % [game.bosses_down, lasted / 60, lasted % 60]
+	if not game.progress.nickname.is_empty():
+		kicker += "  ·  " + game.progress.nickname
 	box.add_child(GameMenus.heading(kicker, 17, ScrapUI.CYAN if victory else ScrapUI.ORANGE))
 	var banner := GameMenus.heading(title, 46, Color.WHITE)
 	banner.add_theme_font_override("font", ScrapUI.font(700, 2))

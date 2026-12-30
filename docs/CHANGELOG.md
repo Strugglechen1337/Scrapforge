@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.7.1 (30.12.2026)
+
+- **Spitzname:** Oben rechts im Hauptmenü eintragen. Er steht im Endbericht und im geteilten Tageseinsatz.
+- **Neues Logo** im Hauptmenü.
+
 ## 0.7.0 (28.12.2026)
 
 - **Kampagne:** 14 Einsätze auf einer Weltkarte, mit zwei Wegen und zwei Nebeneinsätzen. Rex und Nova melden sich im Kampf über Funk, und am Ende wartet PROMETHEUS in drei Körpern. Jeder erste Sieg bringt Schrott, viele auch ein Bauteil, und öffnet die Karte für freie Einsätze. Die Härte steigt langsam an.

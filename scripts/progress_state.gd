@@ -65,6 +65,7 @@ const BASE_MAX := 3
 var base_stage := 1
 ## Index into Difficulty.LEVELS.
 var difficulty := 0
+var nickname := ""  # Spitzname aus dem Hauptmenü
 var scrap: int = 0
 ## Worth of the scrap of a run that is still going on. Only counts if the app never came back to it.
 var unfinished := 0
@@ -563,6 +564,7 @@ func magnet_bonus() -> float:
 func save(path: String = PROGRESS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "scrap", scrap)
+	cfg.set_value("progress", "nickname", nickname)
 	cfg.set_value("progress", "unfinished", unfinished)
 	cfg.set_value("progress", "base", base_stage)
 	cfg.set_value("progress", "difficulty", _own("difficulty", difficulty))
@@ -606,6 +608,7 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
+	nickname = str(cfg.get_value("progress", "nickname", "")).strip_escapes().strip_edges().substr(0, 16)
 	rescued = maxi(0, int(cfg.get_value("progress", "unfinished", 0)))
 	unfinished = 0
 	scrap = maxi(0, int(cfg.get_value("progress", "scrap", 0))) + rescued
