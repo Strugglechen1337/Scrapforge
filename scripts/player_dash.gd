@@ -18,6 +18,9 @@ var cooldown_left := 0.0
 var cooldown := COOLDOWN
 var direction := Vector2.ZERO
 var dodged := false
+## With a second charge on board the next dash does not have to wait for the first one, see Prototypes.
+var stock := 1
+var spare := 0
 
 
 func active() -> bool:
@@ -26,15 +29,20 @@ func active() -> bool:
 
 ## 0 right after a dash, 1 when the next one is ready.
 func charge() -> float:
-	return 1.0 - clampf(cooldown_left / cooldown, 0.0, 1.0)
+	return 1.0 if spare > 0 else 1.0 - clampf(cooldown_left / cooldown, 0.0, 1.0)
 
 
 func try_start(wanted: Vector2) -> bool:
-	if cooldown_left > 0.0 or wanted.length_squared() < 0.0001:
+	if wanted.length_squared() < 0.0001:
 		return false
+	if cooldown_left > 0.0:
+		if spare <= 0 or active():
+			return false
+		spare -= 1
+	else:
+		cooldown_left = cooldown
 	direction = wanted.normalized()
 	time_left = DURATION
-	cooldown_left = cooldown
 	dodged = false
 	return true
 
@@ -50,7 +58,11 @@ func reward_dodge() -> bool:
 
 ## Returns the distance to move in this frame.
 func step(delta: float, recharge_rate := 1.0) -> Vector2:
-	cooldown_left = maxf(0.0, cooldown_left - delta * recharge_rate)
+	if cooldown_left > 0.0:
+		cooldown_left = maxf(0.0, cooldown_left - delta * recharge_rate)
+		if cooldown_left <= 0.0 and spare < stock - 1:
+			spare += 1
+			cooldown_left = cooldown
 	var used := minf(delta, time_left)
 	time_left = maxf(0.0, time_left - delta)
 	return direction * SPEED * used

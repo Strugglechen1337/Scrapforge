@@ -124,6 +124,15 @@ func update(game) -> void:
 	for enemy in game.enemies:
 		if enemy.kind in CameraFeedback.BOSS_KINDS:
 			_mark_boss(enemy)
+	for leader in game.champions.alive:
+		if leader.has("warn"):
+			circle(leader.pos, Champions.QUAKE_RADIUS, 1.0 - leader.warn / Champions.QUAKE_WARN, DANGER)
+		elif leader.champion == "warden":
+			circle(leader.pos, Champions.WARD_RADIUS, 0.0, ScrapUI.VIOLET)
+		elif leader.champion == "driver":
+			circle(leader.pos, Champions.DRIVE_RADIUS, 0.0, Champions.TINT)
+	for spot in game.golden:
+		circle(spot, 52.0, 0.0, BodyStage3D.GOLD)
 	_mark_hazards(game.hazards, game.player.y)
 	for enemy in game.enemies:
 		match enemy.kind:

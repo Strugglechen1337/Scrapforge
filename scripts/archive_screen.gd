@@ -2,7 +2,7 @@ class_name ArchiveScreen
 extends RefCounted
 ## Everything there is to look up: goals, numbers of all runs, and what the swarm is made of.
 
-const TABS := [["ziele", "ZIELE"], ["statistik", "STATISTIK"], ["bestiarium", "BESTIARIUM"], ["waffen", "WAFFEN"]]
+const TABS := [["ziele", "ZIELE"], ["statistik", "STATISTIK"], ["bestiarium", "BESTIARIUM"], ["waffen", "WAFFEN"], ["prototypen", "PROTOTYPEN"]]
 const CARD := Vector2(220, 176)
 const FOES := [
 	["KRABBLER", "Kommt im Schwarm und beißt sich fest.", 0],
@@ -31,6 +31,8 @@ static func show(game, tab := "statistik") -> void:
 			bestiary(game)
 		"waffen":
 			arsenal(game)
+		"prototypen":
+			prototypes(game)
 		_:
 			statistics(game)
 
@@ -45,14 +47,15 @@ static func frame(game, open: String) -> Button:
 	game.panel.add_child(title)
 	ScrapUI.anchor_horizontal(title, 0.5)
 	var row := HBoxContainer.new()
-	row.position = Vector2(1220 - TABS.size() * 200 + 10, 14)
+	row.position = Vector2(1220 - TABS.size() * 170 + 10, 14)
 	row.add_theme_constant_override("separation", 10)
 	game.panel.add_child(row)
 	ScrapUI.anchor_horizontal(row, 0.5)
 	var tabs: Array[Button] = []
 	var chosen: Button
 	for entry: Array in TABS:
-		var pick := GameMenus.button(game, entry[1], func(): show(game, entry[0]), ScrapUI.CYAN if entry[0] == open else ScrapUI.ORANGE, Vector2(190, 50))
+		var pick := GameMenus.button(game, entry[1], func(): show(game, entry[0]), ScrapUI.CYAN if entry[0] == open else ScrapUI.ORANGE, Vector2(160, 50))
+		pick.add_theme_font_size_override("font_size", 18)
 		GameMenus._mark_selected(pick, entry[0] == open)
 		pick.set_meta("tab", entry[0])
 		row.add_child(pick)
@@ -214,6 +217,32 @@ static func arsenal(game, held := "") -> void:
 		tab.focus_neighbor_bottom = cards[2].get_path()
 	back.focus_neighbor_top = cards[12].get_path()
 	(cards[WeaponMastery.WEAPONS.find(held)] if held != "" else chosen).grab_focus()
+
+
+## Every find there is. What was never on board stays a dark hexagon.
+static func prototypes(game) -> void:
+	game.mode = "statistics"
+	var chosen := frame(game, "prototypen")
+	var known: Array[String] = game.progress.finds
+	var note := GameHUD._on(game.panel, "ANFÜHRER DES SCHWARMS TRAGEN GOLDENE KISTEN: DARIN WARTET EIN PROTOTYP  ·  ENTDECKT %d / %d" % [known.size(), Prototypes.IDS.size()], Vector2(74, 74), 16, PrototypeIcon.GOLD)
+	ScrapUI.anchor_horizontal(note, 0.5)
+	for i in Prototypes.IDS.size():
+		var id: String = Prototypes.IDS[i]
+		var def: Dictionary = Prototypes.DEFS[id]
+		var has: bool = id in known
+		var card := plate(game, Vector2(60 + (i % 5) * 235, 102 + (i / 5) * 153), Vector2(220, 145), PrototypeIcon.GOLD if has else ScrapUI.BORDER_STEEL, 1)
+		card.set_meta("find", id)
+		var icon := PrototypeIcon.new(id, 60.0, has)
+		icon.position = Vector2(10, 10)
+		card.add_child(icon)
+		GameHUD._on(card, def.title if has else "UNBEKANNT", Vector2(76, 18), 16, Color.WHITE if has else ScrapUI.TEXT_MUTED, 140)
+		GameHUD._on(card, Prototypes.KINDS[def.kind][0], Vector2(76, 40), 13, Prototypes.KINDS[def.kind][1] if has else ScrapUI.TEXT_MUTED, 140)
+		var words := GameHUD._on(card, def.text if has else "Noch nicht gefunden.", Vector2(12, 74), 14, Color("c9d3dc") if has else ScrapUI.TEXT_MUTED, 198)
+		words.add_theme_font_override("font", ScrapUI.font(600, 0))
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_theme_constant_override("line_spacing", 0)
+		words.set_deferred("size", Vector2(198, 64))
+	chosen.grab_focus()
 
 
 ## How many of this entry of FOES the player has destroyed.

@@ -17,7 +17,9 @@ vec3 weathered(vec3 c) {
 	return mix(c, vec3(dot(c, vec3(0.30, 0.55, 0.15))), 0.28) * 0.64;
 }
 
-vec3 swarm_coat(vec2 uv, float seed, bool elite) {
+// `rank`: 0 for the crowd, 2 for elites, 4 for leaders, as it comes in with the colour seed.
+vec3 swarm_coat(vec2 uv, float seed, float rank) {
+	bool elite = rank >= 2.0;
 	vec3 col = texture(colour, uv).rgb;
 	vec2 zone = texture(zones, uv).rg;
 	vec3 coat = paint.rgb;
@@ -26,7 +28,7 @@ vec3 swarm_coat(vec2 uv, float seed, bool elite) {
 		coat = seed < 0.30 ? paint.rgb : (seed < 0.52 ? vec3(0.210, 0.052, 0.030) : (seed < 0.68 ? vec3(0.050, 0.100, 0.150) : (seed < 0.84 ? vec3(0.088, 0.115, 0.042) : vec3(0.230, 0.085, 0.022))));
 	}
 	if (elite) {
-		coat = mix(coat, vec3(0.19, 0.06, 0.29), 0.75);
+		coat = mix(coat, rank >= 4.0 ? vec3(0.185, 0.085, 0.022) : vec3(0.19, 0.06, 0.29), rank >= 4.0 ? 0.9 : 0.75);
 	}
 	vec3 bare = col;
 	col = mix(col, bare / BAKED * (elite ? coat : weathered(coat)), zone.r);

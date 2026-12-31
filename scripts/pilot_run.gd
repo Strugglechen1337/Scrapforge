@@ -102,7 +102,7 @@ func fall(game) -> void:
 	if phase == FOOT:
 		game.show_end(false)
 		return
-	if phase == FALLING or game.works.rise(game):
+	if phase == FALLING or game.works.rise(game) or game.finds.rise(game):
 		return
 	_keep(game)
 	if not mech.has("state"):

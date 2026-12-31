@@ -105,12 +105,12 @@ func throw(model: String, enemy: Dictionary, style: int, direction: float) -> vo
 	var slot: int = heap.since.size()
 	var elite: bool = enemy.get("elite", false)
 	var gait: float = enemy.get("gait", dice.randf())
-	var size := (EnemySwarm3D.HOPPER_SIZE if model == "hopper" else EnemySwarm3D.enemy_scale(enemy.kind)) * (EnemySwarm3D.ELITE_SIZE if elite else 1.0)
+	var size := (EnemySwarm3D.HOPPER_SIZE if model == "hopper" else EnemySwarm3D.enemy_scale(enemy.kind)) * (1.0 if not elite else Champions.SIZE if enemy.has("champion") else EnemySwarm3D.ELITE_SIZE)
 	var at: Vector3 = enemy.get("seen", Vector3(enemy.pos.x / 50.0, 0.0, enemy.pos.y / 50.0))
 	if enemy.kind == 4:
 		at.y = 0.75
 	many.set_instance_transform(slot, Transform3D(Basis(Vector3.UP, enemy.get("seen_yaw", 0.0)).scaled(Vector3.ONE * size), at))
-	many.set_instance_custom_data(slot, Color(fmod(clock, WRAP), style, direction, fmod(gait * 3.71, 1.0) * 0.99 + (2.0 if elite else 0.0)))
+	many.set_instance_custom_data(slot, Color(fmod(clock, WRAP), style, direction, fmod(gait * 3.71, 1.0) * 0.99 + (0.0 if not elite else 4.0 if enemy.has("champion") else 2.0)))
 	heap.since.append(clock)
 	many.visible_instance_count = slot + 1
 	count += 1

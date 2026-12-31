@@ -14,6 +14,7 @@ const STAGGER_SPEED := 160.0
 
 const BODY_RADIUS := [20.0, 32.0, 27.0, 0.0, 23.0, 0.0, 31.0, 22.0, 36.0, 0.0, 0.0, 0.0, 0.0]
 const ELITE_RADIUS := 1.4
+const CHAMPION_RADIUS := 1.6
 ## At least twice the largest radius.
 const CELL := 104.0
 const QUERY_CELL := 120.0
@@ -109,7 +110,7 @@ static func step(enemy: Dictionary, delta: float) -> float:
 
 
 static func body_radius(enemy: Dictionary) -> float:
-	return BODY_RADIUS[enemy.kind] * (ELITE_RADIUS if enemy.get("elite", false) else 1.0)
+	return BODY_RADIUS[enemy.kind] * (1.0 if not enemy.get("elite", false) else CHAMPION_RADIUS if enemy.has("champion") else ELITE_RADIUS)
 
 
 ## Recalculates the separation speed ("push") 30 times per second with a grid.

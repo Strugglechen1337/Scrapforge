@@ -36,6 +36,10 @@ func _targets() -> Array:
 		out.append([game.pilot.wreck.pos, RunMode.REPAIR_GREEN])
 	if not game.magnets.is_empty():
 		out.append([game.magnets[0], ScrapUI.CYAN])
+	for spot: Vector2 in game.golden:
+		out.append([spot, BodyStage3D.GOLD])
+	for leader: Dictionary in game.champions.alive:
+		out.append([leader.pos, RunBanner.RED])
 	if RunSimulation.surging(game):
 		out.append([game.player + Vector2.from_angle(game.surge_side) * 900.0, RunBanner.RED, false])
 	return out

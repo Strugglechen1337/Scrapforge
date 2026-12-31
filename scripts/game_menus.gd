@@ -406,11 +406,35 @@ static func _build_panel(game) -> PanelContainer:
 	scroll.custom_minimum_size = Vector2(642, minf(lines * (BuildList.HIGH + 8.0) - 8.0, 460.0))
 	scroll.add_child(list)
 	box.add_child(scroll)
+	var finds: Array[String] = game.finds.owned
+	if not finds.is_empty():
+		box.add_child(heading("PROTOTYPEN", 16, PrototypeIcon.GOLD))
+		scroll.custom_minimum_size.y = minf(scroll.custom_minimum_size.y, 400.0 - ceili(finds.size() / 2.0) * 48.0)
+		var shelf := GridContainer.new()
+		shelf.columns = 2
+		shelf.add_theme_constant_override("h_separation", 12)
+		shelf.add_theme_constant_override("v_separation", 6)
+		box.add_child(shelf)
+		for id in finds:
+			var line := HBoxContainer.new()
+			line.custom_minimum_size = Vector2(315, 0)
+			line.add_theme_constant_override("separation", 8)
+			line.add_child(PrototypeIcon.new(id, 42.0, true, game.finds.spent(id)))
+			var words := VBoxContainer.new()
+			words.add_theme_constant_override("separation", -3)
+			words.add_child(heading(Prototypes.DEFS[id].title, 15, Color("ffe7ae")))
+			var about := heading(Prototypes.DEFS[id].text, 12, Color("c9d3dc"))
+			about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			about.custom_minimum_size = Vector2(264, 0)
+			about.add_theme_constant_override("line_spacing", -2)
+			words.add_child(about)
+			line.add_child(words)
+			shelf.add_child(line)
 	var combos: Array[String] = game.combos.active
 	if not combos.is_empty():
 		# What the weapons do for each other, two in a row.
 		box.add_child(heading("KOMBOS", 16, ScrapUI.VIOLET.lightened(0.35)))
-		scroll.custom_minimum_size.y = minf(scroll.custom_minimum_size.y, 400.0 - ceili(combos.size() / 2.0) * 44.0)
+		scroll.custom_minimum_size.y = maxf(124.0, minf(scroll.custom_minimum_size.y, 400.0 - ceili(combos.size() / 2.0) * 44.0 - ceili(finds.size() / 2.0) * 48.0))
 		var both := GridContainer.new()
 		both.columns = 2
 		both.add_theme_constant_override("h_separation", 12)

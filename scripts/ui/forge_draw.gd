@@ -115,6 +115,8 @@ static func rivet(ci: RID, at: Vector2, r := 2.4, steel := STEEL) -> void:
 
 ## Thick angle plate on one corner of a cut rectangle. Corners run clockwise from the top left.
 static func bracket(ci: RID, rect: Rect2, corner: int, c: float, length: float, thick: float, steel: Color) -> void:
+	# On small plates the arms would be shorter than the bend is wide, and the outline would cross itself.
+	thick = minf(thick, maxf(length - c, 1.0) / 1.3)
 	var at: Vector2 = [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)][corner]
 	var sx := 1.0 if corner in [0, 3] else -1.0
 	var sy := 1.0 if corner in [0, 1] else -1.0

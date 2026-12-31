@@ -80,6 +80,11 @@ var mission := RunMode.new()
 var ability := RunAbility.new()
 var field := FieldWork.new()
 var works := PartWorks.new()
+## Rule-changing finds of this run, and the leaders that carry them.
+var finds := Prototypes.new()
+var champions := Champions.new()
+## Golden crates on the floor. Each offers one find out of three.
+var golden: Array[Vector2] = []
 ## Parts this run brought home.
 var new_parts: Array[String] = []
 var parts_slot := "legs"
@@ -150,6 +155,7 @@ var event_title: Label
 var event_hint: Label
 var event_bar: ForgeBar
 var module_bar: HBoxContainer
+var find_bar: Control
 var dash_bar: Range
 var shield_bar: ForgeBar
 var shield_label: Label
@@ -236,6 +242,7 @@ func _ready() -> void:
 	for skin_id in SKIN_IDS:
 		skins[skin_id] = load("res://data/skins/" + skin_id + ".tres")
 	load_settings()
+	English.install()
 	TranslationServer.set_locale(language)
 	apply_frame_rate()
 	if DisplayServer.get_name() != "headless":
@@ -380,6 +387,7 @@ func try_dash() -> bool:
 		return false
 	play_sfx(&"dash", player)
 	world_3d.effects_3d.dash(player, dash.direction)
+	finds.dashed(self)
 	return true
 
 
@@ -531,7 +539,7 @@ func show_pause() -> void:
 
 
 func max_hp() -> float:
-	return (ChassisCatalog.base_hp(progress.body()) + progress.body_bonus() + ModuleStats.extra_hull(state)) * Mutations.factor(progress.mutations, "hull")
+	return (ChassisCatalog.base_hp(progress.body()) + progress.body_bonus() + ModuleStats.extra_hull(state)) * Mutations.factor(progress.mutations, "hull") * finds.hull()
 
 
 func show_daily() -> void:
@@ -735,6 +743,10 @@ func open_crate() -> void:
 	UpgradeScreen.open_crate(self)
 
 
+func open_golden() -> void:
+	PrototypeScreen.open(self)
+
+
 func make_enemy(kind: int, position: Vector2, elite := false) -> Dictionary:
 	return RunSimulation.make_enemy(kind, position, elite)
 
@@ -915,6 +927,9 @@ func start_game() -> void:
 	ability = RunAbility.new()
 	field = FieldWork.new()
 	works = PartWorks.new()
+	finds = Prototypes.new(dice.seed)
+	champions = Champions.new(dice.seed)
+	golden.clear()
 	new_parts.clear()
 	tips = Tips.new()
 	if not daily.is_empty():
@@ -1024,6 +1039,7 @@ func release_hitstop() -> void:
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
+	English.remove()
 
 
 func write_fps_report() -> void:
@@ -1125,10 +1141,12 @@ func _process(delta: float) -> void:
 	ability.update(self, delta)
 	field.update(self, delta)
 	works.update(self, delta)
+	finds.update(self, delta)
 	radio.update(self, delta)
 	if mode != "playing":
 		return
-	var foes := delta * ability.foe_pace()
+	var foes := delta * ability.foe_pace() * finds.foe_pace()
+	champions.update(self, foes)
 	combos.update(self, delta)
 	allies.update(self, delta)
 	AudioManager.set_listener(player)

@@ -92,6 +92,8 @@ const PILOT_UPGRADES := {
 	"training": {"title": "FELDERFAHRUNG", "desc": "Steigt mit 1 Upgrade mehr aus", "max_level": 5, "costs": PILOT_COSTS},
 	"salvage": {"title": "SPÜRNASE", "desc": "Mehr Hüllen, öfter legendäre", "max_level": 5, "costs": PILOT_COSTS},
 }
+## Prototypes that were on board at least once.
+var finds: Array[String] = []
 var stats: Dictionary = {
 	"total_kills": 0,
 	"runs_completed": 0,
@@ -104,6 +106,7 @@ var stats: Dictionary = {
 	"ejections": 0,
 	"hulls": 0,
 	"legends": 0,
+	"champions": 0,
 	"wins_0": 0,
 	"wins_1": 0,
 	"wins_2": 0,
@@ -590,6 +593,7 @@ func save(path: String = PROGRESS_PATH) -> void:
 	cfg.set_value("progress", "unlocked", unlocked_goals)
 	cfg.set_value("progress", "mutations", _own("mutations", mutations))
 	cfg.set_value("progress", "tips", tips)
+	cfg.set_value("progress", "finds", finds)
 	for key: String in daily_log:
 		cfg.set_value("daily", key, daily_log[key])
 	for id: String in ChassisCatalog.CHASSIS_IDS:
@@ -675,6 +679,12 @@ func load_from(path: String = PROGRESS_PATH) -> void:
 		for id in loaded_tips:
 			if str(id) in Tips.IDS and str(id) not in tips:
 				tips.append(str(id))
+	finds.clear()
+	var loaded_finds = cfg.get_value("progress", "finds", [])
+	if loaded_finds is Array:
+		for id in loaded_finds:
+			if str(id) in Prototypes.IDS and str(id) not in finds:
+				finds.append(str(id))
 	daily_log = _read_log(cfg, "daily")
 	# Saves from before the ranks start with credit for the runs already played.
 	ranks.clear()

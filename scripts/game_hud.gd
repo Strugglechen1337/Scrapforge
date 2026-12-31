@@ -27,6 +27,14 @@ static func build(game) -> void:
 	game.module_bar.add_theme_constant_override("separation", 9)
 	game.panel.add_child(game.module_bar)
 	game.hud_module_sig = ""
+	game.find_bar = Control.new()
+	game.find_bar.position = Vector2(24, 640)
+	game.find_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	game.panel.add_child(game.find_bar)
+	var leaders := ChampionPlate.new()
+	leaders.game = game
+	game.panel.add_child(leaders)
+	ScrapUI.cover(leaders)
 
 	make_dash_panel(game)
 	make_boss_bar(game)
@@ -353,6 +361,11 @@ static func update(game) -> void:
 		var fit := minf(1.0, float(SLOTS) / maxi(game.module_bar.get_child_count(), 1))
 		game.module_bar.scale = Vector2.ONE * fit
 		game.module_bar.position.y = 688.0 + 92.0 * (1.0 - fit)
+		for child in game.find_bar.get_children():
+			game.find_bar.remove_child(child)
+			child.queue_free()
+		game.find_bar.add_child(PrototypeIcon.row(game, 42.0))
+		game.find_bar.position.y = game.module_bar.position.y - 48.0
 
 
 ## 14820 -> 14.820

@@ -6,7 +6,7 @@ extends RefCounted
 const OTHER := {
 	"stomp": "STAMPFER", "nuke": "ATOMRAKETE", "city": "EINSTURZ", "bomb": "KETTENREAKTION", "wreck": "BOSS-WRACK",
 	"legend": "LEGENDÄRE HÜLLE", "crush": "ÜBERFAHREN", "eject": "NOTAUSSTIEG", "charge": "SPRENGLADUNG", "rack": "RAKETENBATTERIE", "wasp": "DROHNENNEST", "zeus": "ZEUS-SPULE", "reactive": "REAKTIVPANZER", "phoenix": "PHÖNIX-REAKTOR", "hacked": "ÜBERNOMMENE MASCHINEN", "emp": "EMP-WELLE", "artillery": "ARTILLERIE",
-	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "strike": "LUFTANGRIFF", "gas": "STRAHLUNG", "beam": "SCHNEIDELASER", "overheat": "ÜBERHITZUNG",
+	"soldier": "SOLDATEN", "tower": "GESCHÜTZTÜRME", "combo": "KOMBOS", "train": "GÜTERZUG", "metal": "FLÜSSIGES METALL", "strike": "LUFTANGRIFF", "gas": "STRAHLUNG", "beam": "SCHNEIDELASER", "overheat": "ÜBERHITZUNG", "find": "PROTOTYPEN",
 }
 
 ## Source -> hull taken from enemies in this run. Evolutions count for the weapon they came from.
@@ -20,11 +20,14 @@ static func hit(game, enemy: Dictionary, amount: float, source: String) -> void:
 	var dealt: Dictionary = game.report.dealt
 	var key: String = UpgradeState.EVOLUTIONS[source]["weapon"] if UpgradeState.EVOLUTIONS.has(source) else source
 	amount *= game.report.skill.get(key, 1.0)
-	amount = game.combos.amplify(game, enemy, amount, key)
+	amount = game.finds.amplify(game, enemy, game.combos.amplify(game, enemy, amount, key)) * game.champions.ward(enemy)
 	if amount > 0.0:
 		enemy["died_of"] = Wrecks3D.style_of(key)
 	dealt[key] = float(dealt.get(key, 0.0)) + clampf(amount, 0.0, maxf(enemy.hp, 0.0))
 	enemy.hp -= amount
+	if game.finds.finishes(enemy):
+		dealt[key] += enemy.hp
+		enemy.hp = 0.0
 
 
 func total() -> float:

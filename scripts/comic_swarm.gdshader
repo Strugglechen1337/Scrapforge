@@ -43,7 +43,7 @@ void fragment() {
 			// A scrap army: every machine wears the paint of its former owner.
 			coat = seed < 0.30 ? paint.rgb : (seed < 0.52 ? vec3(0.17, 0.10, 0.06) : (seed < 0.68 ? vec3(0.055, 0.105, 0.135) : (seed < 0.84 ? vec3(0.085, 0.115, 0.045) : vec3(0.19, 0.055, 0.035))));
 		}
-		if (elite && cls < 0.5) coat = mix(coat, vec3(0.16, 0.05, 0.24), 0.75);
+		if (elite && cls < 0.5) coat = mix(coat, inst.w >= 4.0 ? vec3(0.185, 0.085, 0.022) : vec3(0.16, 0.05, 0.24), 0.75);
 		col = base * coat;
 		col = comic_rust(col, uv * 0.8 + seed, ao, rust);
 	} else if (cls > 2.5) {

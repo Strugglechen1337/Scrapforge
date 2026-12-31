@@ -16,7 +16,7 @@ var face: Control
 
 
 func _init(what: String, size_px: int, style := "steel") -> void:
-	text = what
+	text = English.say(what)
 	px = size_px
 	look = style
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

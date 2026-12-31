@@ -1,6 +1,6 @@
 shader_type spatial;
 // Enemies that fall apart, each one the way it was killed. The whole flight is worked out here.
-// INSTANCE_CUSTOM: start, style (see Wrecks3D.STYLES), direction of the blow, colour seed (+2 for elites).
+// INSTANCE_CUSTOM: start, style (see Wrecks3D.STYLES), direction of the blow, colour seed (+2 for elites, +4 for leaders).
 render_mode specular_disabled, world_vertex_coords, depth_draw_always;
 #include "res://scripts/comic.gdshaderinc"
 #include "res://scripts/swarm_paint.gdshaderinc"
@@ -86,7 +86,7 @@ void vertex() {
 void fragment() {
 	int style = clamp(int(round(inst.y)), 0, 7);
 	vec3 m = texture(mask, UV).rgb;
-	vec3 col = swarm_coat(UV, fract(inst.w), inst.w >= 2.0) * mix(0.30, 1.0, smoothstep(0.10, 0.90, m.r));
+	vec3 col = swarm_coat(UV, fract(inst.w), inst.w) * mix(0.30, 1.0, smoothstep(0.10, 0.90, m.r));
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.2;
 	gloss = m.g * 0.7;

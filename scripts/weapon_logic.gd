@@ -38,7 +38,7 @@ const BLAST_REACH := 105.0
 
 
 static func update_player_fire(game, delta: float) -> void:
-	game.progress.boost = ModuleStats.damage_boost(game.state)
+	game.progress.boost = ModuleStats.damage_boost(game.state) + game.finds.boost(game)
 	PilotWeapons.update(game, delta)
 	if game.pilot.phase != PilotRun.SEATED:
 		return
@@ -147,7 +147,7 @@ static func guide(bullet: Dictionary, target: Dictionary) -> void:
 
 
 static func hit_radius(enemy: Dictionary) -> float:
-	return BOSS_HIT_RADIUS if enemy.kind in CameraFeedback.BOSS_KINDS else HIT_RADIUS
+	return BOSS_HIT_RADIUS if enemy.kind in CameraFeedback.BOSS_KINDS or enemy.has("champion") else HIT_RADIUS
 
 
 ## The first step of a shot also covers the space between the mech and the end of the barrel.
@@ -434,6 +434,16 @@ static func update_pickups(game, delta: float) -> void:
 			game.world_3d.effects_3d.burst(game.kits[i], "pickup")
 			game.play_sfx(&"level_up", game.kits[i], 1.25)
 			game.kits.remove_at(i)
+	for i in range(game.golden.size() - 1, -1, -1):
+		if game.player.distance_to(game.golden[i]) < CRATE_RADIUS:
+			var spot: Vector2 = game.golden[i]
+			game.golden.remove_at(i)
+			game.world_3d.effects_3d.burst(spot, "pickup")
+			game.world_3d.effects_3d.shock_ring(spot, 150.0)
+			game.world_3d.pickups.open_at(spot, true)
+			game.play_sfx(&"evolution", spot)
+			game.open_golden()
+			return
 	for i in range(game.crates.size() - 1, -1, -1):
 		if game.player.distance_to(game.crates[i]) < CRATE_RADIUS:
 			var crate_pos: Vector2 = game.crates[i]
@@ -471,6 +481,7 @@ static func gain(game, amount: int) -> bool:
 	game.xp_rest -= more
 	game.xp += amount + more
 	game.total_scrap += amount
+	game.finds.collected(game, amount)
 	if game.xp < game.level * 5:
 		return false
 	game.xp -= game.level * 5

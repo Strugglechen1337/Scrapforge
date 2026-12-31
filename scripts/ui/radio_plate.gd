@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 	if radio.text != "" and radio.text != last:
 		last = radio.text
 		picture = face(radio.who)
-		lines = TipPlate.fold(radio.text, WIDE - FACE - 34.0, 16)
+		lines = TipPlate.fold(English.say(radio.text), WIDE - FACE - 34.0, 16)
 	var wanted := 1.0 if radio.text != "" else 0.0
 	if there != wanted or wanted > 0.0:
 		there = move_toward(there, wanted, delta / maxf(Engine.time_scale, 0.05) * 5.0)
@@ -50,7 +50,7 @@ func _draw() -> void:
 	draw_texture_rect(picture, Rect2(10, 10, FACE, FACE), false)
 	draw_rect(Rect2(10, 10, FACE, FACE), tint, false, 1.5)
 	var x := FACE + 22.0
-	draw_string(ScrapUI.font(700, 1), Vector2(x, 26), str(who[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tint)
+	draw_string(ScrapUI.font(700, 1), Vector2(x, 26), English.say(str(who[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tint)
 	# A level meter that moves while somebody speaks.
 	for i in 9:
 		var loud := absf(sin(game.radio.since * (7.0 + i * 1.7) + i)) * clampf(4.5 - game.radio.since, 0.15, 1.0)

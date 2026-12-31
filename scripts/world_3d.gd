@@ -38,6 +38,8 @@ var nuke_view: Nuke3D
 var allies_view: Allies3D
 var modes_view: Modes3D
 var collection_ring: MeshInstance3D
+var edge := PlayerEdge.new()
+var governor := FrameGovernor.new()
 var hangar_stage: Node3D
 var hangar_robot: Robot3D
 var menu_state := UpgradeState.new()
@@ -564,6 +566,8 @@ func apply_quality(quality: String) -> void:
 	var view := get_viewport()
 	view.msaa_3d = Viewport.MSAA_2X if quality == "hoch" else Viewport.MSAA_DISABLED
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == "niedrig" else Viewport.SCREEN_SPACE_AA_SMAA
+	if DisplayServer.get_name() != "headless":
+		governor.reset(view, quality)
 
 ## True for the first drawn frames on PC; main.gd covers the screen meanwhile.
 func booting() -> bool:
@@ -614,6 +618,8 @@ func update_view() -> void:
 			if not projectile_nodes.is_empty():
 				if projectile_nodes[0].has_node("Smoke"):
 					projectile_nodes[0].get_node("Smoke").emitting = false
+	if not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
+		governor.update(get_viewport(), delta, game.mode != "playing")
 	visible = true
 	var skin_id: String = game.get("selected_skin") if game.get("selected_skin") != null else "standard"
 	if skin_id != applied_skin_id:
@@ -717,6 +723,7 @@ func update_view() -> void:
 	collection_ring.position = center + Vector3(0, 0.03, 0)
 	collection_ring.scale = Vector3.ONE * (1.0 + game.state.level("magnet") * 0.2) * (0.7 if game.pilot.on_foot() else 1.0)
 	collection_ring.visible = not game.pilot.falling() and not last_look
+	edge.update(game, actor(), collection_ring, delta)
 	var cam_mode: String = game.camera_shot_mode if "camera_shot_mode" in game else ""
 	if cam_mode == "overview":
 		camera.fov = 48

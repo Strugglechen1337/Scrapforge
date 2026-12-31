@@ -187,6 +187,11 @@ func pace() -> float:
 
 
 ## Whom an enemy is after.
+## Does anybody in the swarm look at something other than the player right now?
+func distracts(game) -> bool:
+	return not core.is_empty() or game.ability.cloaked()
+
+
 func prey_of(game, enemy: Dictionary) -> Vector2:
 	var prey: Vector2 = game.allies.prey_of(game, enemy)
 	if game.ability.cloaked() and prey == game.player:

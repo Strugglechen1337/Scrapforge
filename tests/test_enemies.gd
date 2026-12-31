@@ -32,10 +32,13 @@ func run_tests() -> void:
 	assert(swarm.visible_count("mortar") == 0)
 	enemies[0].flash = 1.0
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
+	# In the game an enemy never turns into another; what was worked out for it has to go.
 	enemies[0].kind = 1
+	enemies[0].erase("shape")
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
 	assert(runners.call() == 0 and swarm.visible_count("scorcher") == 2)
 	enemies[0].kind = 0
+	enemies[0].erase("shape")
 	swarm.update_swarm(enemies, Vector2.ZERO, 0.016)
 	assert(runners.call() == 1 and swarm.visible_count("scorcher") == 1)
 	# Nobody skips a step when an earlier enemy disappears.

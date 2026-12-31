@@ -14,7 +14,7 @@ varying float gloss;
 
 void fragment() {
 	vec3 m = texture(mask, UV).rgb;
-	vec3 col = swarm_coat(UV, 0.0, false);
+	vec3 col = swarm_coat(UV, 0.0, 0.0);
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.2;
 	col *= mix(0.26, 1.0, smoothstep(0.10, 0.90, m.r));

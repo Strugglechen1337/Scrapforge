@@ -9,6 +9,7 @@ func damage(game: Node, amount: float) -> void:
 	if game.dash.active():
 		if game.dash.reward_dodge():
 			game.combo.add_heat(game, PlayerDash.DODGE_HEAT)
+			game.finds.dodged()
 			if is_instance_valid(game.world_3d):
 				game.world_3d.effects_3d.shock_ring(game.player, 90.0, true)
 			game.play_sfx(&"dash", game.player, 1.45)

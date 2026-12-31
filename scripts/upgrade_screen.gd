@@ -34,6 +34,10 @@ static func choose(game, force_show := false, keep_cards: Array = []) -> void:
 		return
 
 	var shown_ids: Array = candidates.slice(0, 3)
+	if keep_cards.is_empty():
+		game.finds.lucky = []
+		if not force_show:
+			game.finds.roll_lucky(game.state, shown_ids)
 	var subtitle := "WÄHLE EINE KARTE ZUM SPERREN" if game.banishing else "WÄHLE DEIN UPGRADE"
 	var root_box := _begin(game, "SPERREN!" if game.banishing else "AUFSTIEG!", subtitle, "gold", "STUFE %d" % game.level)
 	var cards_row := HBoxContainer.new()
@@ -59,6 +63,8 @@ static func choose(game, force_show := false, keep_cards: Array = []) -> void:
 			else:
 				var before: float = game.max_hp()
 				game.state.upgrade(id)
+				if id in game.finds.lucky:
+					game.state.upgrade(id)
 				# A thicker hull arrives in one piece.
 				game.hp += maxf(0.0, game.max_hp() - before)
 			game.resume_game()
@@ -118,6 +124,7 @@ static func rehearse(game) -> Control:
 static func open_crate(game) -> void:
 	var avail: Array[String] = game.state.available_evolutions()
 	if avail.is_empty():
+		_crate_part(game)
 		game.total_scrap += 15
 		if not Mutations.has(game, "rust"):
 			game.hp = minf(game.max_hp(), game.hp + 20.0)
@@ -149,6 +156,20 @@ static func open_crate(game) -> void:
 	card.grab_focus()
 
 
+## A crate without an evolution improves one part that is already mounted.
+static func _crate_part(game) -> void:
+	var parts: Array = game.state.levels.keys().filter(func(id): return game.state.level(id) > 0 and game.state.can_upgrade(id) and not UpgradeState.EVOLUTIONS.has(id))
+	if parts.is_empty():
+		return
+	var id: String = parts[game.finds.rng.randi() % parts.size()]
+	var before: float = game.max_hp()
+	game.state.upgrade(id)
+	game.hp += maxf(0.0, game.max_hp() - before)
+	if not game.autoplay:
+		game.play_sfx(&"upgrade")
+		RunBanner.say(game, game.definitions[id].title.to_upper(), "Aus der Kiste: Level %d  ·  +15 Schrott" % game.state.level(id), ScrapUI.CYAN, false, 1.7)
+
+
 static func _begin(game, title: String, subtitle: String, look: String, badge := "") -> VBoxContainer:
 	if game.mode == "playing" and not game.autoplay:
 		game.wait_for_hands(0.3)
@@ -171,7 +192,7 @@ static func _begin(game, title: String, subtitle: String, look: String, badge :=
 	game.panel.add_child(banner)
 	ScrapUI.anchor_horizontal(banner, 0.5)
 	var face := ScrapUI.font(700, 0)
-	var half := maxf(140.0, face.get_string_size(subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x * 0.5 + 30.0)
+	var half := maxf(140.0, face.get_string_size(English.say(subtitle), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x * 0.5 + 30.0)
 	var shift := -50.0 if not badge.is_empty() else 0.0
 	var mid := 300.0 + shift
 	var steel := Color("5f7c88")
@@ -203,9 +224,9 @@ static func _footer(game) -> void:
 
 
 ## Twice per run the three cards can be thrown back.
-static func _reroll_button(game, force_show: bool) -> void:
+static func _reroll_button(game, force_show: bool, action := Callable()) -> void:
 	var words := "      NEU WÜRFELN (%d/%d)" % [game.rerolls, rerolls(game.progress)]
-	var button: Button = game.button(words, func(): reroll(game, force_show), ScrapUI.CYAN, Vector2(252, 50))
+	var button: Button = game.button(words, action if action.is_valid() else reroll.bind(game, force_show), ScrapUI.CYAN, Vector2(252, 50))
 	InputHints.follow(button, words + "  [R]", words + "  [Y]", words)
 	button.set_meta("reroll", true)
 	button.add_theme_font_size_override("font_size", 16)
@@ -277,10 +298,13 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	var definition: UpgradeDefinition = game.definitions[id]
 	var is_evo: bool = UpgradeState.EVOLUTIONS.has(id)
 	var level: int = game.state.level(id)
-	var weapon: bool = ModuleStats.INTERVALS.has(id) or id == "saw"
-	var last := not is_evo and level == 4
-	var accent: Color = ScrapUI.VIOLET if is_evo else (ScrapUI.ORANGE if weapon or last else ScrapUI.CYAN)
-	var kind := "SELTENE EVOLUTION" if is_evo else ("MEISTERSTUFE" if last else ("WAFFE" if weapon else "AUSRÜSTUNG"))
+	var weapon: bool = ModuleStats.INTERVALS.has(id) or id in WeaponMastery.WEAPONS
+	# A stroke of luck: this card brings two levels at once.
+	var lucky: bool = not is_evo and level <= 3 and id in game.finds.lucky
+	var next := level + (2 if lucky else 1)
+	var last := not is_evo and next == 5
+	var accent: Color = ScrapUI.VIOLET if is_evo else PrototypeIcon.GOLD if lucky else (ScrapUI.ORANGE if weapon or last else ScrapUI.CYAN)
+	var kind := "SELTENE EVOLUTION" if is_evo else "GLÜCKSTREFFER" if lucky else ("MEISTERSTUFE" if last else ("WAFFE" if weapon else "AUSRÜSTUNG"))
 	var card := Button.new()
 	card.custom_minimum_size = card_size
 	card.focus_mode = Control.FOCUS_ALL
@@ -289,7 +313,7 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	for state in ["normal", "hover", "focus", "pressed"]:
 		card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	var w := card_size.x
-	var frame := UpgradeCardFrame.new(accent, is_evo or last)
+	var frame := UpgradeCardFrame.new(accent, is_evo or last or lucky)
 	frame.size = card_size
 	card.add_child(frame)
 
@@ -310,7 +334,7 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	GameHUD._on(card, kind, Vector2(0, 7), 18, accent.lightened(0.35), w, HORIZONTAL_ALIGNMENT_CENTER)
 	var name_text := definition.title.to_upper()
 	var px := 27
-	while px > 17 and ScrapUI.font(700, 0).get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w - 74:
+	while px > 17 and ScrapUI.font(700, 0).get_string_size(English.say(name_text), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w - 74:
 		px -= 1
 	GameHUD._on(card, name_text, Vector2(0, 289 - px * 0.62), px, Color.WHITE, w, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -320,8 +344,8 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	rank.position = Vector2(34, 324)
 	rank.custom_minimum_size = Vector2(w - 68, 24)
 	card.add_child(rank)
-	rank.add_child(game.heading("LEVEL %d" % (5 if is_evo else level + 1), 17, accent.lightened(0.45)))
-	var pips := ScrapUI.LevelPips.new(5 if is_evo else level + 1, 0, accent.lightened(0.15), Vector2(148, 17))
+	rank.add_child(game.heading("LEVEL %d" % (5 if is_evo else next), 17, accent.lightened(0.45)))
+	var pips := ScrapUI.LevelPips.new(5 if is_evo else next, 0, accent.lightened(0.15), Vector2(148, 17))
 	pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rank.add_child(pips)
 	if is_evo or level == 0 or last:
@@ -337,7 +361,10 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 	info.custom_minimum_size = Vector2(w - 60, 70)
 	info.add_theme_constant_override("separation", 0)
 	card.add_child(info)
-	_add_stats(game, info, id, level, definition.description)
+	_add_stats(game, info, id, level, definition.description, next)
+	if lucky:
+		card.set_meta("lucky", true)
+		MutationScreen._tag(card, "+2 STUFEN", Vector2(28, 50), PrototypeIcon.GOLD)
 	if not is_evo:
 		_add_evolution(game, card, id)
 		_add_combo(game, card, id)
@@ -355,12 +382,12 @@ static func _card(game, id: String, card_size: Vector2) -> Button:
 
 
 ## One centred line per effect with the numbers the simulation really uses, improvements in green.
-static func _add_stats(game, info: VBoxContainer, id: String, level: int, about: String) -> void:
+static func _add_stats(game, info: VBoxContainer, id: String, level: int, about: String, next: int) -> void:
 	var definition: UpgradeDefinition = game.definitions[id]
 	var speed: float = ChassisCatalog.base_speed(game.progress.body())
 	var scale: float = game.progress.damage_multiplier()
 	var before := ModuleStats.rows(id, level, definition, speed, scale)
-	var after := ModuleStats.rows(id, level + 1, definition, speed, scale)
+	var after := ModuleStats.rows(id, next, definition, speed, scale)
 	var rows := 0
 	for changed: bool in [true, false]:
 		for label: String in after:

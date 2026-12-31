@@ -55,6 +55,7 @@ func _draw() -> void:
 
 
 func _line(face: Font, text: String, at: Vector2, px: int, tint: Color) -> void:
+	text = English.say(text)
 	var wide := face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var from := at - Vector2(wide * 0.5, 0)
 	draw_string_outline(face, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 10, Color(0.03, 0.01, 0.01, 0.9))

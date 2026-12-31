@@ -5,8 +5,11 @@ extends Node3D
 const MAX_CRATES := 4
 const MAX_BLADES := 6
 const OPEN_TIME := 2.6
+const MAX_GOLDEN := 3
+const GOLD := Color("ffc03a")
 
 var crates: Array[Node3D] = []
+var golden: Array[Node3D] = []
 var kits: Array[Node3D] = []
 var blades: Array[Node3D] = []
 ## Stays behind for a moment with its lid up after the mech took the content.
@@ -14,6 +17,28 @@ var opened: Node3D
 var opened_left := 0.0
 var points: XpView
 var magnet: Node3D
+var plain_case: Material
+var gold_case: Material
+## Always turned to the camera around its own axis, brightest at the foot.
+const BEACON := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color;
+void vertex() {
+	vec3 to = normalize(vec3(INV_VIEW_MATRIX[2].x, 0.0, INV_VIEW_MATRIX[2].z));
+	vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to));
+	float size = length(MODEL_MATRIX[0].xyz);
+	mat4 facing = mat4(vec4(side * size, 0.0), vec4(0.0, size, 0.0, 0.0), vec4(to * size, 0.0), MODEL_MATRIX[3]);
+	MODELVIEW_MATRIX = VIEW_MATRIX * facing;
+}
+void fragment() {
+	// At the very edge UV can run past 0 and 1, and the power of a negative number is no number.
+	float across = clamp(1.0 - abs(UV.x - 0.5) * 2.0, 0.0, 1.0);
+	float up = clamp(1.0 - UV.y, 0.0, 1.0);
+	float core = pow(across, 5.0) * 0.8 + pow(across, 2.0) * 0.25;
+	ALBEDO = tint;
+	ALPHA = core * pow(1.0 - up, 1.6) * smoothstep(0.0, 0.05, up) * 0.75;
+}
+"""
 
 
 func _ready() -> void:
@@ -27,6 +52,16 @@ func _ready() -> void:
 		add_child(crate)
 		crates.append(crate)
 	opened = crates.pop_back()
+	plain_case = case
+	gold_case = ComicLook.shader_material("comic", {"paint": Color("c98a1e"), "rust": 0.08, "detail": 1.4})
+	for i in MAX_GOLDEN:
+		var crate := ComicLook.scene("loot_crate")
+		_paint(crate, gold_case)
+		crate.scale = Vector3.ONE * 1.45
+		_light(crate, GOLD, 3.4)
+		crate.add_child(_beacon())
+		add_child(crate)
+		golden.append(crate)
 	var olive := ComicLook.shader_material("comic", {"paint": ComicLook.OLIVE, "rust": 0.2, "detail": 1.6})
 	for i in range(WeaponLogic.MAX_KITS):
 		var kit := _single("repair_kit", olive)
@@ -42,7 +77,7 @@ func _ready() -> void:
 	points = XpView.new()
 	add_child(points)
 	# One of each is drawn while the game loads, so nothing compiles during a fight.
-	for node: Node3D in crates.slice(1) + kits.slice(1) + blades.slice(1):
+	for node: Node3D in crates.slice(1) + golden.slice(1) + kits.slice(1) + blades.slice(1):
 		node.visible = false
 
 
@@ -65,7 +100,30 @@ func _light(node: Node3D, color: Color, energy: float) -> void:
 	node.add_child(light)
 
 
-func open_at(at: Vector2) -> void:
+func _paint(crate: Node3D, material: Material) -> void:
+	for part in crate.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = material
+
+
+## A shaft of light that shows a golden crate from across the square.
+func _beacon() -> MeshInstance3D:
+	var shaft := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.5, 7.0)
+	shaft.mesh = quad
+	var shader := Shader.new()
+	shader.code = BEACON
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("tint", GOLD)
+	shaft.material_override = material
+	shaft.position.y = 3.5
+	shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return shaft
+
+
+func open_at(at: Vector2, gold := false) -> void:
+	_paint(opened, gold_case if gold else plain_case)
 	opened.position = Vector3(at.x / 50.0, 0.0, at.y / 50.0)
 	opened.rotation.y = 0.5
 	opened_left = OPEN_TIME
@@ -78,6 +136,11 @@ func update(game, delta: float) -> void:
 		if crates[i].visible:
 			crates[i].position = Vector3(game.crates[i].x / 50.0, 0.04, game.crates[i].y / 50.0)
 			crates[i].rotation.y = turn
+	for i in golden.size():
+		golden[i].visible = i < game.golden.size()
+		if golden[i].visible:
+			golden[i].position = Vector3(game.golden[i].x / 50.0, 0.06 + absf(sin(turn * 2.2)) * 0.10, game.golden[i].y / 50.0)
+			golden[i].rotation.y = turn * 0.8
 	for i in kits.size():
 		kits[i].visible = i < game.kits.size()
 		if kits[i].visible:

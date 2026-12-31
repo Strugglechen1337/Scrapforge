@@ -168,6 +168,6 @@ func _draw_dash() -> void:
 	for x in [-19.0, 1.0]:
 		draw_polyline(PackedVector2Array([center + Vector2(x, -29), center + Vector2(x + 18, -12), center + Vector2(x, 5)]), tint, 7.0, true)
 	var face := ScrapUI.font(700, 0)
-	var word: String = GameHUD.dash_word(game)
+	var word := English.say(GameHUD.dash_word(game))
 	draw_string_outline(face, center + Vector2(-50, 30), word, HORIZONTAL_ALIGNMENT_CENTER, 100, 19, 5, Color(0.02, 0.025, 0.035, 0.9))
 	draw_string(face, center + Vector2(-50, 30), word, HORIZONTAL_ALIGNMENT_CENTER, 100, 19, tint)

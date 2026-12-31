@@ -37,6 +37,8 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 |---|---|
 | 🤖 **5 Mechs, 2 Piloten** | Jeder Mech mit eigener Startwaffe und eigenem Tempo. Rex und Nova haben je fünf Outfits. |
 | 🔫 **15 Waffen, 15 Evolutionen** | Vom Minigun-Arm bis zur Blitzspule. Mit dem passenden Modul wird jede Waffe zur Evolution, und zehn Paare ergeben eine Kombo. |
+| 🏆 **20 Prototypen** | Seltene Fundstücke aus goldenen Kisten, die jeden Lauf anders machen. |
+| 👑 **5 Anführer** | Elite-Gegner mit Namen und eigener Masche. Wer sie besiegt, bekommt eine goldene Kiste. |
 | 🗺️ **Kampagne** | 14 Einsätze auf einer Weltkarte. Rex und Nova melden sich über Funk, am Ende wartet PROMETHEUS in drei Körpern. |
 | 🦿 **Mech-Baukasten** | 18 Bauteile für Beine, Reaktor, Schultern, Panzerung und Spezialplatz. Du siehst jedes davon am Mech. |
 | 📅 **Tages- und Wocheneinsatz** | Runden mit Sonderregeln, für alle gleich. Ergebnis kopieren und vergleichen. |

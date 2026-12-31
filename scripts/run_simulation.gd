@@ -174,10 +174,16 @@ static func spawn_waves(game, delta: float) -> void:
 		return
 	var rng: RandomNumberGenerator = game.dice
 	if game.elapsed >= game.next_elite_at:
-		game.next_elite_at += ELITE_GAP * Mutations.factor(game.progress.mutations, "elite_gap")
+		game.next_elite_at += ELITE_GAP * Mutations.factor(game.progress.mutations, "elite_gap") * (Prototypes.BOUNTY_GAP if game.finds.has("bounty") else 1.0)
 		var elite_angle := rng.randf() * TAU
 		var elite_kind := 1 if rng.randi() % 2 == 0 else 2
-		game.enemies.append(toughen(game, make_enemy(elite_kind, game.player + Vector2.from_angle(elite_angle) * 520.0, true, rng)))
+		var elite_at: Vector2 = game.player + Vector2.from_angle(elite_angle) * 520.0
+		var leader: String = game.champions.next()
+		if leader.is_empty():
+			game.enemies.append(toughen(game, make_enemy(elite_kind, elite_at, true, rng)))
+		else:
+			game.enemies.append(Champions.make(game, leader, elite_at))
+			Champions.announce(game, leader)
 	var wave_count := 2 if (game.elapsed < 2.0 or game.elapsed >= 180.0) else 1
 	game.spawn_clock = wave_count / (spawn_rate(game.elapsed, game.boss_spawned) * pace(game) * game.mission.pace() * Mutations.factor(game.progress.mutations, "spawns") * Difficulty.of(game).spawns)
 	for w in range(wave_count):
@@ -228,70 +234,100 @@ static func update_enemies(game, delta: float) -> void:
 	for i in range(saws.count):
 		saw_blades.append(game.player + Vector2.from_angle(game.elapsed * saws.speed + TAU * i / saws.count) * saws.radius)
 	var saw_reach_sq: float = saws.reach * saws.reach
+	# Nobody beyond this can meet a blade.
+	var saw_far := pow(saws.radius + saws.reach + 60.0, 2.0) if saws.count > 0 else 0.0
 	var flying: bool = game.pilot.leap > 0.0
 	var weather: float = game.hazards.drag()
-	for enemy in game.enemies:
-		var walk: float = SwarmPhysics.step(enemy, delta) * SpecialWeapons.thaw(enemy, delta) * weather
-		var prey: Vector2 = game.mission.prey_of(game, enemy)
-		var diff: Vector2 = prey - enemy.pos
-		enemy.flash = maxf(0.0, enemy.get("flash", 0.0) - delta)
+	# This loop runs for every machine of the swarm in every frame: whatever holds for all of them is
+	# worked out once, and ordinary enemies skip what only special ones need.
+	var player: Vector2 = game.player
+	var elsewhere: bool = game.mission.distracts(game)
+	var touch_far := maxf(touch_range_sq, body_range * body_range)
+	var fade := delta / SHINE_TIME
+	var driven: bool = not game.champions.drives.is_empty()
+	for enemy: Dictionary in game.enemies:
+		var kind: int = enemy.kind
+		var boss := kind in CameraFeedback.BOSS_KINDS
+		var walk := weather
+		if enemy.has("push") or enemy.has("knock"):
+			walk *= SwarmPhysics.step(enemy, delta)
+		if enemy.has("chill"):
+			walk *= SpecialWeapons.thaw(enemy, delta)
+		if driven and not boss:
+			walk *= game.champions.haste(enemy.pos)
+		if enemy.has("warn"):
+			walk = 0.0
+		var prey: Vector2 = game.mission.prey_of(game, enemy) if elsewhere or enemy.has("siege") else player
+		var at: Vector2 = enemy.pos
+		var diff := prey - at
 		# A hit lights up and fades. Steady fire blinks instead of bleaching the target.
-		var shine: float = enemy.get("shine", SHINE_REST) - delta / SHINE_TIME
-		enemy["shine"] = (1.0 if enemy.flash > 0.0 else SHINE_REST) if shine <= SHINE_REST else shine
-		var goal: Vector2 = prey + enemy.get("slot", Vector2.ZERO)
-		var to_goal: Vector2 = goal - enemy.pos
+		var flash: float = enemy.flash
+		if flash > 0.0:
+			flash = maxf(0.0, flash - delta)
+			enemy.flash = flash
+		var shine: float = enemy.get("shine", SHINE_REST)
+		if flash > 0.0 or shine > SHINE_REST:
+			shine -= fade
+			enemy["shine"] = (1.0 if flash > 0.0 else SHINE_REST) if shine <= SHINE_REST else shine
+		var goal: Vector2 = prey + enemy.slot if enemy.has("slot") else prey
 		var stop_dist: float = enemy.get("stop_dist", 32.0)
 		if stop_dist < 60.0:
 			stop_dist *= bulk
+		var charging: bool = kind == EnemyTraits.RAMMER and enemy.get("phase", "") == "charge"
 		if city:
-			if enemy.kind in CameraFeedback.BOSS_KINDS:
+			if boss:
 				if enemy.get("intro", 0.0) <= 0.0:
-					game.city.trample(game, enemy.pos, BOSS_REACH)
-			elif enemy.get("phase", "") == "charge":
-				game.city.trample(game, enemy.pos, CityBlocks.MECH_REACH)
-			elif enemy.kind != 4:
+					game.city.trample(game, at, BOSS_REACH)
+			elif charging:
+				game.city.trample(game, at, CityBlocks.MECH_REACH)
+			elif kind != 4 and game.city.near(at) >= 0:
 				# The hauler runs away, so it looks for the way round in the other direction.
 				var way: Vector2 = goal
-				if enemy.kind == EnemyTraits.HAULER:
-					way = enemy.pos + enemy.get("heading", enemy.pos - game.player).normalized() * 400.0
+				if kind == EnemyTraits.HAULER:
+					way = at + enemy.get("heading", at - player).normalized() * 400.0
 				game.city.steer(enemy, way, delta)
-		if enemy.kind in CameraFeedback.BOSS_KINDS:
+		if boss:
 			if not BossAttacks.step(game, enemy, diff, delta) and diff.length_squared() > stop_dist * stop_dist:
 				enemy.pos += diff.normalized() * enemy.speed * delta
-		elif EnemyTraits.step(game, enemy, diff, walk, delta):
+		elif kind >= EnemyTraits.RAMMER and EnemyTraits.step(game, enemy, diff, walk, delta):
 			pass
 		elif enemy.has("slot"):
+			var to_goal := goal - at
 			if to_goal.length_squared() > 144.0:
 				enemy.pos += to_goal.normalized() * enemy.speed * walk * delta
 		elif diff.length_squared() > stop_dist * stop_dist:
 			enemy.pos += diff.normalized() * enemy.speed * walk * delta
-		var gap_sq: float = enemy.pos.distance_squared_to(game.player)
-		if gap_sq < body_range * body_range and gap_sq > 0.01 and not flying and enemy.kind not in CameraFeedback.BOSS_KINDS and enemy.get("phase", "") != "charge":
-			var gap := sqrt(gap_sq)
-			enemy.pos += (enemy.pos - game.player) / gap * (body_range - gap) * minf(12.0 * delta, 1.0)
-		if enemy.kind == 2:
+		at = enemy.pos
+		var gap_sq := at.distance_squared_to(player)
+		if gap_sq < touch_far:
+			charging = kind == EnemyTraits.RAMMER and enemy.get("phase", "") == "charge"
+			if gap_sq < body_range * body_range and gap_sq > 0.01 and not flying and not boss and not charging:
+				var gap := sqrt(gap_sq)
+				enemy.pos += (at - player) / gap * (body_range - gap) * minf(12.0 * delta, 1.0)
+		if kind == 2:
 			enemy.attack = enemy.get("attack", 2.0) - delta
 			if enemy.attack <= 0:
 				enemy.attack = game.dice.randf_range(5.8, 8.5)
 				shoot_enemy(game, enemy.pos, diff)
-		for blade in saw_blades:
-			if enemy.pos.distance_squared_to(blade) < saw_reach_sq:
-				DamageReport.hit(game, enemy, delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, game.player), "saw")
-				if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
-					game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
-					game.play_sfx(&"saw", enemy.pos)
-				if enemy.flash <= 0.0:
-					enemy.flash = 0.14
-					SwarmPhysics.knock(enemy, enemy.pos - game.player, 210.0 if is_shredder else 130.0)
-					game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
+		if gap_sq < saw_far:
+			for blade in saw_blades:
+				if enemy.pos.distance_squared_to(blade) < saw_reach_sq:
+					DamageReport.hit(game, enemy, delta * saw_dps * saw_crit * EnemyTraits.guard(enemy, player), "saw")
+					if is_instance_valid(game.world_3d) and is_instance_valid(game.world_3d.robot):
+						game.world_3d.robot.trigger_weapon_fire("shredder" if is_shredder else "saw", 1.0)
+						game.play_sfx(&"saw", enemy.pos)
+					if enemy.flash <= 0.0:
+						enemy.flash = 0.14
+						SwarmPhysics.knock(enemy, enemy.pos - player, 210.0 if is_shredder else 130.0)
+						game.world_3d.effects_3d.hit(enemy.pos, (enemy.pos - blade).normalized())
 		# Bombers, haulers and a charging rammer have their own rules instead of contact damage.
-		if (diff.length_squared() if prey == game.player else gap_sq) < touch_range_sq and enemy.kind not in [EnemyTraits.BOMBER, EnemyTraits.HAULER] and enemy.get("phase", "") != "charge":
+		if (diff.length_squared() if prey == player else gap_sq) < touch_range_sq and kind != EnemyTraits.BOMBER and kind != EnemyTraits.HAULER and not (kind == EnemyTraits.RAMMER and enemy.get("phase", "") == "charge"):
 			touching += 1
 			if spikes > 0.0:
 				DamageReport.hit(game, enemy, spikes * delta, "spikes")
 				if enemy.flash <= 0.0:
 					enemy.flash = 0.14
-					SwarmPhysics.knock(enemy, enemy.pos - game.player, 120.0)
+					SwarmPhysics.knock(enemy, enemy.pos - player, 120.0)
 	if touching > 0:
 		game.weapons.damage(game, delta * TOUCH_DPS * crowd(touching))
 		game.hit_flash = 0.4
@@ -324,7 +360,11 @@ static func process_deaths(game) -> void:
 				var stat_key := "enemy_%d" % enemy.kind
 				game.progress.stats[stat_key] = int(game.progress.stats.get(stat_key, 0)) + 1
 			game.motes.drop(enemy.pos, enemy.kind == CameraFeedback.KIND_BRUTE, enemy.get("elite", false))
-			if enemy.get("elite", false):
+			game.finds.killed(enemy)
+			if enemy.has("champion"):
+				Champions.fell(game, enemy)
+				game.nuke.elite_died(enemy.pos, game.dice)
+			elif enemy.get("elite", false):
 				game.crates.append(enemy.pos)
 				game.nuke.elite_died(enemy.pos, game.dice)
 			WeaponLogic.drop_magnet(game, enemy.pos)
@@ -343,12 +383,14 @@ static func process_deaths(game) -> void:
 					game.boss_at = game.elapsed + 20.0
 					game.next_boss = _order(game)[game.bosses_down]
 					game.crates.append(enemy.pos + Vector2(110, 60))
+					game.golden.append(enemy.pos + Vector2(-110, 60))
 					game.motes.reward(enemy.pos, 50)
 					game.play_music("combat")
 				elif game.endless:
 					game.boss_spawned = false
 					game.boss_at = game.elapsed + ENDLESS_GAP
 					game.crates.append(enemy.pos + Vector2(110, 60))
+					game.golden.append(enemy.pos + Vector2(-110, 60))
 					game.motes.reward(enemy.pos, 50)
 					game.play_music("combat")
 				else:

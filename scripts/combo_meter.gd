@@ -28,6 +28,8 @@ var time_left := 0.0
 var heat := 0.0
 var overheat := 0.0
 var full := OVERHEAT_TIME
+## How much faster everything fires because of a find.
+var gear := 1.0
 ## Fades after each kill, for the display.
 var pulse := 0.0
 
@@ -42,7 +44,7 @@ func hot() -> bool:
 
 ## How much faster the weapons fire.
 func rate() -> float:
-	return FIRE_RATE if hot() else 1.0
+	return (FIRE_RATE if hot() else 1.0) * gear
 
 
 func visible() -> bool:
@@ -67,10 +69,10 @@ func kill(game, heating := true) -> void:
 func add_heat(game, amount: float) -> void:
 	if hot() or amount <= 0.0:
 		return
-	heat += amount
+	heat += amount * (Prototypes.HEAT_GAIN if game.finds.has("heat") else 1.0)
 	if heat >= 1.0:
 		heat = 1.0
-		full = OVERHEAT_TIME + game.progress.perk("overheat")
+		full = OVERHEAT_TIME + game.progress.perk("overheat") + (Prototypes.HEAT_TIME if game.finds.has("heat") else 0.0)
 		overheat = full
 		_overheat_nova(game)
 		game.play_sfx(&"alarm", game.player, 1.3)

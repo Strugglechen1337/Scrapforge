@@ -15,7 +15,7 @@ var drawn := false
 
 
 static func say(game, text: String, hint := "", tint := ScrapUI.CYAN, danger := false, time := TIME) -> void:
-	game.banner = {"text": text, "hint": hint, "tint": tint, "danger": danger, "from": game.elapsed, "time": time}
+	game.banner = {"text": English.say(text), "hint": English.say(hint) if hint != "" else "", "tint": tint, "danger": danger, "from": game.elapsed, "time": time}
 
 
 ## Is something still being said?

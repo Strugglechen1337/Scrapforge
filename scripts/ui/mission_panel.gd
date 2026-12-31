@@ -38,10 +38,10 @@ func _draw() -> void:
 		var tint := RunMode.REPAIR_GREEN if left > 0.6 else Color("f0b63a") if left > 0.35 else GameHUD.HULL_LOW
 		if mission.id != "fortress":
 			_bar(Vector2(14, 68), left, tint, "")
-			draw_string(bold, Vector2(18, 80), "TRANSPORTER  %d %%" % ceili(left * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+			draw_string(bold, Vector2(18, 80), English.say("TRANSPORTER  %d %%" % ceili(left * 100.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 		else:
 			_bar(Vector2(14, 48), left, tint, "")
-			draw_string(bold, Vector2(18, 60), "REAKTOR  %d %%" % ceili(left * 100.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+			draw_string(bold, Vector2(18, 60), English.say("REAKTOR  %d %%" % ceili(left * 100.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 			# The four towers.
 			var i := 0
 			for tower in game.allies.towers:

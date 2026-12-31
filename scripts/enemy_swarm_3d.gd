@@ -418,8 +418,11 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 	time += delta
 	var count := mini(enemies.size(), CAPACITY)
 	var used := {}
+	var pools := {}
 	for model: String in batches:
 		used[model] = 0
+		pools[model] = batches[model].multimesh
+	var shade: MultiMesh = contact_shadows.multimesh if contact_shadows else null
 	var bombs := 0
 	for kind: int in rigs:
 		rigs[kind].root.visible = prewarm_boss_frames > 0
@@ -461,34 +464,44 @@ func update_swarm(enemies: Array, player: Vector2, delta: float) -> void:
 			gait_counter = fmod(gait_counter + 0.173, 1.0)
 			e["gait"] = gait_counter
 		var gait: float = e.gait
-		var model := model_of(kind, gait)
-		var size := (HOPPER_SIZE if model == "hopper" else enemy_scale(kind)) * (ELITE_SIZE if is_elite else 1.0)
+		if not e.has("shape"):
+			# Never changes for one enemy: its model, its size and its steps per second.
+			var name := model_of(kind, gait)
+			e["shape"] = [name, (HOPPER_SIZE if name == "hopper" else enemy_scale(kind)) * (1.0 if not is_elite else Champions.SIZE if e.has("champion") else ELITE_SIZE), LOOKS[name][2]]
+		var shape: Array = e.shape
+		var model: String = shape[0]
+		var size: float = shape[1]
 		var knock: Vector2 = e.get("knock", Vector2.ZERO)
 		if knock != Vector2.ZERO:
 			# Tip away from the hit.
 			var push := knock.length()
 			facing = Basis(Vector3(knock.y / push, 0.0, -knock.x / push), minf(push / 300.0, 1.0) * 0.45) * facing
-		if contact_shadows:
-			contact_shadows.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), pos + Vector3(0, 0.02, 0)))
+		if shade:
+			shade.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), pos + Vector3(0, 0.02, 0)))
 		if kind == 4:
 			pos.y = 0.75 + sin(time * 5.0 + gait * TAU) * 0.12
-		var charge := ranged_charge(e)
-		if e.get("phase", "") == "windup":
+		var charge := ranged_charge(e) if kind == 2 else 0.0
+		if e.has("warn"):
+			# A leader about to shake the ground glows and trembles.
+			facing = facing * Basis(Vector3.RIGHT, sin(time * 46.0) * 0.035)
+			charge = 1.0
+		if kind == EnemyTraits.RAMMER and e.get("phase", "") == "windup":
 			# The rammer digs in before it charges.
 			facing = facing * Basis(Vector3.RIGHT, 0.12 + sin(time * 40.0) * 0.02)
 			charge = 1.0
 		# Legs move as far as the machine does, and only fidget where it stands.
 		var pace := clampf(moved * 50.0 / maxf(e.get("speed", 100.0) * delta, 0.001), 0.18, 1.5)
-		var stride := fmod(float(e.get("stride", gait)) + LOOKS[model][2] * pace * delta, 1.0)
+		var stride := fmod(float(e.get("stride", gait)) + shape[2] * pace * delta, 1.0)
 		e["stride"] = stride
-		var mm: MultiMesh = batches[model].multimesh
+		var mm: MultiMesh = pools[model]
 		var slot: int = used[model]
 		used[model] = slot + 1
 		mm.set_instance_transform(slot, Transform3D(facing.scaled_local(Vector3.ONE * size), pos))
-		mm.set_instance_custom_data(slot, Color(clampf(e.get("shine", 0.0), 0.0, 1.0) + (2.0 if e.get("chill", 0.0) > 0.0 else 0.0), charge, stride, fmod(gait * 3.71, 1.0) * 0.99 + (2.0 if is_elite else 0.0)))
+		mm.set_instance_custom_data(slot, Color(clampf(e.get("shine", 0.0), 0.0, 1.0) + (2.0 if e.get("chill", 0.0) > 0.0 else 0.0), charge, stride, fmod(gait * 3.71, 1.0) * 0.99 + (0.0 if not is_elite else 4.0 if e.has("champion") else 2.0)))
 		if is_elite and elite_light_used < elite_lights.size():
 			elite_lights[elite_light_used].position = pos + Vector3(0, 1.3 * size, 0)
 			elite_lights[elite_light_used].visible = true
+			elite_lights[elite_light_used].light_color = Champions.TINT if e.has("champion") else Color("c65cff")
 			elite_light_used += 1
 		if kind == 7:
 			var fuse: float = 1.0 - e.fuse / EnemyTraits.FUSE_TIME if e.has("fuse") else 0.0

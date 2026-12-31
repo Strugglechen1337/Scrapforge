@@ -147,7 +147,7 @@ class ComboGauge extends Control:
 		var number := "×%d" % combo.count
 		draw_string_outline(face, Vector2(14, 37), number, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, ink)
 		draw_string(face, Vector2(14, 37), number, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("ffd9a0"))
-		var word := "ÜBERHITZT!" if hot else "KOMBO"
+		var word := English.say("ÜBERHITZT!" if hot else "KOMBO")
 		draw_string_outline(face, Vector2(84, 32), word, HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, 4, ink)
 		draw_string(face, Vector2(84, 32), word, HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, Color("ffb45c") if hot else Color("f2c79a"))
 		# How long the combo still holds.

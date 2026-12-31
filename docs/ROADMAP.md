@@ -84,6 +84,7 @@ Diese beiden Punkte gehen in keiner Phase verloren:
 | 27 | In-Game-Updater (Windows, Linux, Android) | fertig |
 | 28 | Tageseinsatz, Waffen-Kombos, Arena-Gefahren, Tipps (`v0.5.0`) | fertig |
 | 29 | Kampagne, Mech-Baukasten, fünf Karten, sechs Einsatzarten, Meisterschaften, Wocheneinsatz (`v0.7.0`) | umgesetzt, Abnahme offen |
+| 30 | Prototypen, Anführer, Glückstreffer, Umriss im Gewühl, Auflösungsautomatik, Englisch (`v0.8.0`) | umgesetzt, Abnahme offen |
 
 ---
 
@@ -631,6 +632,14 @@ Siehe [CHANGELOG.md](CHANGELOG.md) für die vollständigen Details zu:
 Einsätze, Funksprüche und Härte der Kampagne stehen in `scripts/campaign.gd`, Bauteile in `scripts/mech_parts.gd`, Karten in `scripts/site_layouts.gd`, Ränge der Waffen in `scripts/weapon_mastery.gd`.
 Mit Bots gemessen: Die neuen Karten sind so schwer wie die alten, und alle acht laufen auf dem PC gleich schnell (rund 11 ms je Bild in Full HD).
 
+#### Phase 30 – Prototypen und Anführer (`v0.8.0`)
+Problem: Kisten waren belanglos, Eliten nur größer, und der eigene Mech ging im Schwarm unter.
+- Fundstücke stehen in `scripts/prototypes.gd`, Anführer in `scripts/champions.gd`. Beide würfeln mit eigenem Zufall aus dem Seed des Laufs, der Tageseinsatz bleibt für alle gleich.
+- `scripts/player_edge.gd` zeichnet den Umriss: zuerst eine Maske im Stencil, dann die Linie nur außerhalb davon. Die schlichte Fassung ohne Vulkan bekommt ihn nicht.
+- `scripts/frame_governor.gd` misst die Zeit der Grafikkarte und ändert die Auflösung der 3D-Welt nur nach mehreren langsamen Sekunden, möglichst hinter Karten oder Menüs. Nur am PC.
+- Englisch: `scripts/english_text.gd` hält alle Texte, `scripts/english.gd` setzt auch zusammengesetzte Texte um. Neue Texte dort eintragen, `tests/test_english.gd` findet vergessene. Selbst gezeichnete Schrift braucht `English.say`.
+
 Offen:
+- Urteil vom Handheld zu 0.8.0: Umriss, Anführer, Härte mit Prototypen.
 - Urteil vom Handheld: Tempo der neuen Karten, Lesbarkeit der Funksprüche, Härte der Kampagne.
 - Online-Rangliste: braucht einen Dienst und Entscheidungen zu Betrieb und Datenschutz, bewusst nicht enthalten.

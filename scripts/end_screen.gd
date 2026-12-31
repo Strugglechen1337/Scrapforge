@@ -127,6 +127,15 @@ static func show(game, victory: bool) -> void:
 	if game.new_goals.size() > 2:
 		box.add_child(GameMenus.heading("UND %d WEITERE ZIELE  ·  SIEHE FREISCHALTUNGEN" % (game.new_goals.size() - 2), 15, UpgradeScreen.GAIN))
 
+	if not game.finds.owned.is_empty():
+		# On the free side, under the name of the mech. Seven in a row.
+		lb_box.add_child(GameMenus.heading("PROTOTYPEN", 16, PrototypeIcon.GOLD))
+		var shelf := GridContainer.new()
+		shelf.columns = 7
+		for id: String in game.finds.owned:
+			shelf.add_child(PrototypeIcon.new(id, 46.0, true, game.finds.spent(id)))
+		lb_box.add_child(shelf)
+
 	var other := BuildList.others(game)
 	var caption := HBoxContainer.new()
 	box.add_child(caption)

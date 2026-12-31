@@ -25,8 +25,8 @@ func _process(delta: float) -> void:
 	var tips: Tips = game.tips
 	if tips.visible() and tips.now != shown and there <= 0.0:
 		shown = tips.now
-		title = Tips.TITLES[shown]
-		lines = broken(Tips.text(game, shown))
+		title = English.say(Tips.TITLES[shown])
+		lines = broken(English.say(Tips.text(game, shown)))
 	var wanted := 1.0 if tips.visible() and tips.now == shown else 0.0
 	if wanted != there or wanted > 0.0:
 		there = move_toward(there, wanted, delta / maxf(Engine.time_scale, 0.05) * 5.0)

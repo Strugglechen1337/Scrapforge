@@ -10,11 +10,11 @@ const PUSH := 380.0
 
 
 static func damage(game) -> float:
-	return DAMAGE * (1.0 + (game.level - 1) * LEVEL_STEP) * game.progress.damage_multiplier() * (1.0 + game.progress.perk("stomp") + game.progress.part_sum("stomp"))
+	return DAMAGE * (1.0 + (game.level - 1) * LEVEL_STEP) * game.progress.damage_multiplier() * (1.0 + game.progress.perk("stomp") + game.progress.part_sum("stomp")) * (2.0 if game.finds.has("anvil") else 1.0)
 
 
 static func land(game, size := 1.0) -> void:
-	var radius := RADIUS * size
+	var radius := RADIUS * size * (1.35 if game.finds.has("anvil") else 1.0)
 	var hit := damage(game) * size
 	var shown := 0
 	for enemy: Dictionary in game.enemies:
