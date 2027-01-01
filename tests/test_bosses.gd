@@ -107,6 +107,65 @@ func run() -> void:
 		game._process(1.0 / 30.0)
 	check(game.enemies.size() <= BossAttacks.MAX_DRONES + 1, "Höchstens %d Drohnen" % BossAttacks.MAX_DRONES)
 
+	# Apocalypse: the guns sweep across; a mech that stays gets hit, the core lies open afterwards.
+	var gunner := setup(BossAttacks.APOCALYPSE, Vector2(320, 0))
+	gunner["jump_clock"] = 99.0
+	check(wait_for(gunner, "sweep"), "Apocalypse schwenkt das Dauerfeuer")
+	game.enemy_shots.clear()
+	gunner["attack"] = 99.0
+	game.hp = 100.0
+	var from: Vector2 = gunner.heading
+	while gunner.act == "sweep":
+		game._process(1.0 / 30.0)
+	check(game.hp < 100.0 and game.hp > 45.0, "Das Dauerfeuer trifft, tötet aber nicht (%d)" % game.hp)
+	check(absf(from.angle_to(gunner.heading)) > 1.5, "Der Schwenk geht einmal quer")
+	check(BossAttacks.open(gunner), "Danach liegt der Kern offen")
+	game.elapsed += 60.0
+	var shut: Dictionary = gunner.duplicate()
+	shut.act = ""
+	var full: float = gunner.hp
+	DamageReport.hit(game, gunner, 10.0, "minigun")
+	DamageReport.hit(game, shut, 10.0, "minigun")
+	check(is_equal_approx(full - gunner.hp, (full - shut.hp) * BossAttacks.OPEN_BONUS), "Ein offener Kern nimmt mehr Schaden")
+
+	# Titan-Goliath: stepping out of the lane is enough, a house stops it for a while.
+	for dodge in [false, true]:
+		var ram := setup(BossAttacks.GOLIATH, Vector2(320, 0))
+		ram["jump_clock"] = 99.0
+		check(wait_for(ram, "charge_aim"), "Titan-Goliath setzt zum Sturm an")
+		ram.attack = 99.0
+		game.enemy_shots.clear()
+		game.hp = 100.0
+		while ram.act in ["charge_aim", "charge"]:
+			if dodge and ram.act_time < BossAttacks.CHARGE_LOCK:
+				game.player.y += 190.0 / 30.0
+			game._process(1.0 / 30.0)
+		check((game.hp < 100.0) != dodge, "Sturmangriff trifft %s" % ("nicht nach Ausweichen" if dodge else "den stehenden Mech"))
+
+	# The wave of its jump: once per wave, and a dash goes through it. Two of them in the last phase.
+	for dash in [false, true]:
+		var jumper := setup(BossAttacks.GOLIATH, Vector2(200, 0))
+		jumper["charge_clock"] = 99.0
+		jumper.attack = 99.0
+		jumper["stage_lost"] = 2
+		jumper.hp = jumper.max_hp * 0.3
+		BossAttacks._wave(jumper, 0.0)
+		BossAttacks._wave(jumper, 1.5)
+		jumper.speed = 0.0
+		game.hp = 100.0
+		for i in 90:
+			game.dash.time_left = 0.1 if dash else 0.0
+			game._process(1.0 / 30.0)
+		check(is_equal_approx(game.hp, 100.0) if dash else game.hp < 90.0, "Druckwellen: Schub %s (%d)" % [dash, game.hp])
+		check(jumper.waves.is_empty(), "Die Wellen laufen aus")
+
+	# The Void Reaper fires twice in its last phase, then it rests.
+	var twice := setup(BossAttacks.REAPER, Vector2(320, 0))
+	twice["stage_lost"] = 2
+	twice.hp = twice.max_hp * 0.3
+	check(wait_for(twice, "rest") and twice.again, "Der Void Reaper legt nach")
+	check(wait_for(twice, "rail", 1.0) and wait_for(twice, "rest", 2.0) and not twice.again, "Zweiter Schuss, dann Pause")
+
 	# A new run starts without leftovers.
 	game.fires.append({"pos": Vector2.ZERO, "left": 5.0})
 	game.start_game()

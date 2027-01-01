@@ -9,6 +9,8 @@ uniform vec4 glow_tint : source_color = vec4(1.0);
 uniform float glow = 2.6;
 instance uniform float flash = 0.0;
 instance uniform float heat = 0.0;
+// The core lies open: embers in every gap of the armour.
+instance uniform float vent = 0.0;
 
 varying float gloss;
 
@@ -26,6 +28,8 @@ void fragment() {
 	EMISSION += swarm_sky(NORMAL, VIEW, INV_VIEW_MATRIX, gloss, col) * mix(0.25, 1.0, m.r);
 	float edge = smoothstep(0.62, 1.0, 1.0 - clamp(dot(comic_way(NORMAL), VIEW), 0.0, 1.0));
 	EMISSION += vec3(0.070, 0.062, 0.056) * edge * m.r + vec3(0.55, 0.30, 0.18) * flash;
+	float gap = 1.0 - smoothstep(0.30, 0.86, m.r);
+	EMISSION += (vec3(2.6, 0.72, 0.10) * gap + vec3(0.60, 0.17, 0.03) * edge) * vent;
 	ALBEDO = mix(col, vec3(0.9, 0.75, 0.6), flash * 0.7);
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;

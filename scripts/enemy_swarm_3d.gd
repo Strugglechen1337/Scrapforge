@@ -305,7 +305,7 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 	# Turns like something heavy.
 	if not rig.has("facing") or intro > 0.0:
 		rig["facing"] = facing.get_rotation_quaternion()
-	rig.facing = (rig.facing as Quaternion).slerp(facing.get_rotation_quaternion(), minf(1.0, delta * 3.2))
+	rig.facing = (rig.facing as Quaternion).slerp(facing.get_rotation_quaternion(), minf(1.0, delta * (9.0 if e.get("act", "") in ["sweep_aim", "sweep", "charge_aim", "charge"] else 3.2)))
 	_set_owner(rig, kind, "wreck" if e.get("wreck", false) else ("player" if e.get("driven", false) else "boss"))
 	var crouch := 0.0
 	if e.get("jump_warning", 0.0) > 0.0:
@@ -314,16 +314,21 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 	var act: String = e.get("act", "")
 	var act_done := clampf(1.0 - float(e.get("act_time", 0.0)) / float(e.get("act_total", 1.0)), 0.0, 1.0) if act != "" else 0.0
 	var hot := clampf(1.0 - float(e.get("attack", 3.0)) / 0.8, 0.0, 1.0)
-	if act in ["rail", "aim", "flame"]:
-		hot = 1.0 if act == "flame" else act_done
+	if act in ["rail", "aim", "flame", "sweep_aim", "sweep", "charge_aim", "charge"]:
+		hot = act_done if act in ["rail", "aim", "sweep_aim", "charge_aim"] else 1.0
+	# An open core glows through every gap until it has cooled down.
+	var vent := (0.85 + 0.15 * sin(time * 9.0)) * minf(1.0, float(e.act_time) * 3.0) if BossAttacks.open(e) else 0.0
+	if vent > 0.0:
+		hot = 1.0
 	for part: String in parts:
 		parts[part].set_instance_shader_parameter("flash", 0.16 * clampf(e.get("shine", 0.0), 0.0, 1.0))
+		parts[part].set_instance_shader_parameter("vent", vent)
 		parts[part].set_instance_shader_parameter("heat", hot)
 	boss_armor_l.visible = hp_ratio >= 0.70
 	boss_armor_r.visible = hp_ratio >= 0.35
-	boss_smoke_l.emitting = hp_ratio < 0.70
+	boss_smoke_l.emitting = hp_ratio < 0.70 or vent > 0.0
 	boss_sparks_l.emitting = hp_ratio < 0.70
-	boss_smoke_r.emitting = hp_ratio < 0.35
+	boss_smoke_r.emitting = hp_ratio < 0.35 or vent > 0.0
 	boss_sparks_r.emitting = hp_ratio < 0.35
 	rig["spin"] = fmod(rig.get("spin", 0.0) + delta * (3.0 + hot * 26.0), TAU)
 	var torso: Node3D = parts["torso"]
@@ -333,15 +338,15 @@ func _update_boss(e: Dictionary, pos: Vector3, facing: Basis, delta: float) -> v
 		torso.rotation = Vector3(crouch * 0.25, sin(time * 1.1) * 0.07, 0)
 		parts["arm_l"].rotation.x = sin(time * 1.3) * 0.05
 		parts["arm_r"].rotation.x = -sin(time * 1.3) * 0.05
-		var stand := 0.0 if act == "launch" or e.get("still", false) else 1.0
+		var stand := 0.0 if act != "" and act != "volley" or e.get("still", false) else 1.0
 		for j in range(boss_leg_pivots.size()):
 			var phase := time * pace + (0.0 if j in [0, 3] else PI)
 			var side := 1.0 if j < 2 else -1.0
 			boss_leg_pivots[j].rotation = Vector3(0, sin(phase) * 0.15 * side, maxf(cos(phase), 0.0) * 0.16 * side) * stand
 	else:
 		# Standing bosses plant their feet.
-		rig["stride"] = move_toward(rig.get("stride", 1.0), 0.0 if e.get("still", act != "") else 1.0, delta * 4.0)
-		var step := time * 3.6
+		rig["stride"] = move_toward(rig.get("stride", 1.0), 0.0 if e.get("still", act != "" and act != "charge") else 1.0, delta * 4.0)
+		var step := time * (11.0 if act == "charge" else 3.6)
 		var stride: float = sin(step) * rig.stride
 		var lift: float = cos(step) * rig.stride
 		torso.position.y = rig.hip - crouch + absf(lift) * 0.05 - 0.03

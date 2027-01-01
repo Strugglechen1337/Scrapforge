@@ -20,6 +20,8 @@ var skill := {}
 const BOSS_FIGHT := 45.0
 const RUSH_FIGHT := 18.0
 const BOSS_LEAK := 0.12
+## The same while the core lies open, see BossAttacks.open.
+const OPEN_LEAK := 0.3
 ## Seconds of full damage a boss takes at once, so that a rocket still feels like one.
 const BOSS_BANK := 2.5
 
@@ -29,7 +31,7 @@ static func boss_plate(game, boss: Dictionary, amount: float) -> float:
 	var room := minf(float(boss.get("plate", rate * BOSS_BANK)) + (game.elapsed - float(boss.get("plate_at", game.elapsed))) * rate, rate * BOSS_BANK)
 	boss["plate_at"] = game.elapsed
 	boss["plate"] = maxf(0.0, room - amount)
-	return amount if amount <= room else room + (amount - room) * BOSS_LEAK
+	return amount if amount <= room else room + (amount - room) * (OPEN_LEAK if BossAttacks.open(boss) else BOSS_LEAK)
 
 
 ## Takes hull from an enemy. What goes beyond its last bit of hull does not count.
@@ -40,7 +42,7 @@ static func hit(game, enemy: Dictionary, amount: float, source: String) -> void:
 	amount = game.finds.amplify(game, enemy, game.combos.amplify(game, enemy, amount, key)) * game.champions.ward(enemy)
 	# A nuke has its own fixed share of a boss.
 	if amount > 0.0 and source != "nuke" and enemy.kind in CameraFeedback.BOSS_KINDS:
-		amount = boss_plate(game, enemy, amount)
+		amount = boss_plate(game, enemy, amount * (BossAttacks.OPEN_BONUS if BossAttacks.open(enemy) else 1.0))
 	if amount > 0.0:
 		enemy["died_of"] = Wrecks3D.style_of(key)
 	dealt[key] = float(dealt.get(key, 0.0)) + clampf(amount, 0.0, maxf(enemy.hp, 0.0))

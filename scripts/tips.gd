@@ -6,14 +6,15 @@ extends RefCounted
 const TIME := 6.5
 const GAP := 7.0
 ## In this order they get their turn when several fit.
-const IDS := ["foot", "ability", "hack", "wreck", "falling", "low", "train", "metal", "storm", "frost", "strike", "leak", "laser", "rise", "golden", "leader", "event", "surrounded", "xp", "houses", "evolution", "hull", "nuke", "reroll"]
+const IDS := ["foot", "ability", "hack", "wreck", "falling", "low", "train", "metal", "storm", "frost", "strike", "leak", "laser", "rise", "core", "golden", "leader", "event", "surrounded", "xp", "houses", "evolution", "hull", "nuke", "reroll"]
+const IN_BOSS_FIGHT := ["foot", "falling", "low", "core", "hack", "wreck", "nuke"]
 ## What somebody with a few finished runs has long found out.
 const BASICS := ["surrounded", "xp", "houses", "low", "event", "nuke", "reroll"]
 const TITLES := {
 	"surrounded": "EINGEKREIST?", "xp": "ERFAHRUNG", "houses": "HÄUSER", "low": "HÜLLE FAST WEG", "falling": "RAUS DA!",
 	"foot": "ZU FUSS", "event": "ZWISCHENAUFTRAG", "evolution": "EVOLUTION", "hull": "VERLASSENE MASCHINE", "nuke": "SPRENGKOPF",
 	"reroll": "NICHTS DABEI?", "ability": "FÄHIGKEIT", "hack": "FEINDLICHE MASCHINE", "wreck": "DEIN WRACK", "train": "ZUG KOMMT", "metal": "FLÜSSIGES METALL", "storm": "SANDSTURM", "frost": "BLIZZARD", "strike": "LUFTANGRIFF", "leak": "STRAHLUNG", "laser": "SCHNEIDELASER", "rise": "UNTOTER SCHROTT",
-	"leader": "EIN ANFÜHRER", "golden": "GOLDENE KISTE",
+	"core": "KERN OFFEN", "leader": "EIN ANFÜHRER", "golden": "GOLDENE KISTE",
 }
 
 var now := ""
@@ -67,6 +68,8 @@ static func text(game, id: String) -> String:
 			return "Der Strahl kommt zurück! Mit %s springst du unbeschadet hindurch." % InputHints.pick("[UMSCHALT]", "[X]", "dem Schub-Knopf")
 		"rise":
 			return "Geh aus den Kreisen. Was dort aufsteht, ist halb verrostet und fällt schnell."
+		"core":
+			return "Nach einem großen Angriff kühlt der Boss ab und glüht. Dann trifft ihn alles härter."
 		"leader":
 			return "Anführer haben einen Namen und eine eigene Masche. Wer sie besiegt, bekommt eine goldene Kiste."
 		"golden":
@@ -107,6 +110,8 @@ static func _fits(game, id: String) -> bool:
 			return not game.nuke.pickups.is_empty()
 		"reroll":
 			return game.level >= 4 and game.rerolls > 0
+		"core":
+			return game.boss_spawned and game.enemies.any(func(e): return e.kind in CameraFeedback.BOSS_KINDS and BossAttacks.open(e))
 		"leader":
 			return not game.champions.alive.is_empty()
 		"golden":
@@ -136,6 +141,9 @@ func update(game, delta: float) -> void:
 		return
 	for id: String in IDS:
 		if id in game.progress.tips or not _fits(game, id) or (urgent and id != "falling"):
+			continue
+		# A boss needs all the attention: only what helps right now.
+		if game.boss_spawned and id not in IN_BOSS_FIGHT:
 			continue
 		now = id
 		left = TIME

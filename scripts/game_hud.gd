@@ -207,6 +207,11 @@ static func make_dash_panel(game) -> void:
 	InputHints.follow(_on(game.dash_bar, "", Vector2(50, 116), 17, Color.WHITE, 72, HORIZONTAL_ALIGNMENT_CENTER), "UMSCHALT", "[X]", "")
 
 
+const BOSS_RED := [Color("d92a1c"), Color("ff7a4a")]
+## While the core lies open.
+const BOSS_OPEN := [Color("ff9a1a"), Color("ffe08a")]
+
+
 static func make_boss_bar(game) -> void:
 	game.boss_panel = HudParts.BossFrame.new()
 	game.boss_panel.position = Vector2(400, 74)
@@ -220,8 +225,9 @@ static func make_boss_bar(game) -> void:
 	game.boss_panel.add_child(skull)
 	game.boss_label = _on(game.boss_panel, "", Vector2(84, 4), 21, Color("ff8a72"), 312, HORIZONTAL_ALIGNMENT_CENTER)
 	game.boss_label.visible = false
-	game.boss_bar = ForgeBar.new(Color("d92a1c"), Vector2(404, 20), 5)
-	game.boss_bar.tail = Color("ff7a4a")
+	game.boss_bar = ForgeBar.new(BOSS_RED[0], Vector2(404, 20))
+	game.boss_bar.notches = BossAttacks.STAGES
+	game.boss_bar.tail = BOSS_RED[1]
 	game.boss_bar.slant = 0.0
 	game.boss_bar.position = Vector2(60, 43)
 	game.boss_bar.max_value = 1800

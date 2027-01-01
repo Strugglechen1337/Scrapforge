@@ -415,7 +415,13 @@ static func update_boss_bar_and_end(game) -> void:
 		if not bosses.is_empty():
 			game.boss_bar.max_value = float(bosses[0].get("max_hp", 1800))
 			game.boss_bar.value = maxf(0.0, bosses[0].hp)
-			game.boss_label.text = Campaign.boss_name(game, bosses[0].kind)
+			var open := BossAttacks.open(bosses[0])
+			game.boss_label.text = "KERN OFFEN" if open else Campaign.boss_name(game, bosses[0].kind)
+			var look: Array = GameHUD.BOSS_OPEN if open else GameHUD.BOSS_RED
+			if game.boss_bar.fill != look[0]:
+				game.boss_bar.fill = look[0]
+				game.boss_bar.tail = look[1]
+				game.boss_bar.queue_redraw()
 	if game.mission.failed and not game.won:
 		game.show_end(false)
 		return

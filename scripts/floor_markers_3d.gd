@@ -14,6 +14,7 @@ uniform vec3 tint : source_color = vec3(1.0, 0.16, 0.16);
 uniform float fill = 0.0;
 uniform bool lane = false;
 uniform float metres = 1.0;
+uniform float thick = 1.0;
 void fragment() {
 	float a;
 	if (lane) {
@@ -26,7 +27,7 @@ void fragment() {
 	} else {
 		vec2 p = (UV - 0.5) * 2.0;
 		float r = length(p);
-		float w = 0.05 / metres;
+		float w = 0.05 * thick / metres;
 		float edge = smoothstep(1.0 - w * 2.6, 1.0 - w * 1.6, r) * (1.0 - smoothstep(1.0 - w * 0.6, 1.0, r));
 		float dash = 0.35 + 0.65 * step(0.25, fract(atan(p.y, p.x) / 6.28318 * floor(metres * 8.0) + TIME * 0.12));
 		float inner = (1.0 - smoothstep(fill - 0.03, fill + 0.001, r)) * step(0.001, fill);
@@ -73,8 +74,8 @@ func _ready() -> void:
 	cargo.visible = false
 
 
-func circle(at: Vector2, radius: float, fill: float, tint: Color) -> void:
-	_mark(at, Vector3(radius / 25.0, 1.0, radius / 25.0), 0.0, fill, tint, false, radius / 50.0)
+func circle(at: Vector2, radius: float, fill: float, tint: Color, thick := 1.0) -> void:
+	_mark(at, Vector3(radius / 25.0, 1.0, radius / 25.0), 0.0, fill, tint, false, radius / 50.0, thick)
 
 
 ## A lane from `at` in direction `heading`.
@@ -82,7 +83,7 @@ func lane(at: Vector2, heading: Vector2, length: float, width: float, fill: floa
 	_mark(at + heading * length * 0.5, Vector3(width / 50.0, 1.0, length / 50.0), atan2(-heading.x, -heading.y), fill, tint, true, length / 50.0)
 
 
-func _mark(at: Vector2, size: Vector3, yaw: float, fill: float, tint: Color, is_lane: bool, metres: float) -> void:
+func _mark(at: Vector2, size: Vector3, yaw: float, fill: float, tint: Color, is_lane: bool, metres: float, thick := 1.0) -> void:
 	if used >= MAX_MARKS:
 		return
 	var mark := marks[used]
@@ -94,6 +95,7 @@ func _mark(at: Vector2, size: Vector3, yaw: float, fill: float, tint: Color, is_
 	material.set_shader_parameter("fill", fill)
 	material.set_shader_parameter("lane", is_lane)
 	material.set_shader_parameter("metres", metres)
+	material.set_shader_parameter("thick", thick)
 
 
 func update(game) -> void:
@@ -200,8 +202,18 @@ func _mark_allies(game) -> void:
 func _mark_boss(boss: Dictionary) -> void:
 	if boss.get("jump_warning", 0.0) > 0.0:
 		circle(boss.jump_target, BossAttacks.JUMP_RADIUS, 1.0 - boss.jump_warning / BossAttacks.JUMP_TIME, DANGER)
+	for wave: Dictionary in boss.get("waves", []):
+		if wave.reach >= BossAttacks.JUMP_RADIUS:
+			circle(wave.at, wave.reach, 0.0, DANGER, 5.0)
 	var done: float = 1.0 - boss.get("act_time", 0.0) / boss.get("act_total", 1.0)
 	match boss.get("act", ""):
+		"sweep_aim":
+			# Where it starts, and how far it will go.
+			lane(boss.pos, boss.heading, BossAttacks.SWEEP_LENGTH, 90.0, done)
+			for i in range(1, 4):
+				lane(boss.pos, boss.heading.rotated(boss.sweep_side * BossAttacks.SWEEP_ARC * i / 3.0), BossAttacks.SWEEP_LENGTH, 50.0, 0.0, DANGER.darkened(0.25 + i * 0.15))
+		"charge_aim":
+			lane(boss.pos, boss.heading, BossAttacks.CHARGE_LENGTH, BossAttacks.CHARGE_WIDTH, done)
 		"rail":
 			lane(boss.pos, boss.heading, BossAttacks.RAIL_LENGTH, BossAttacks.RAIL_WIDTH, done)
 		"aim":

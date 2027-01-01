@@ -639,9 +639,10 @@ Problem: Kisten waren belanglos, Eliten nur größer, und der eigene Mech ging i
 - `scripts/frame_governor.gd` misst die Zeit der Grafikkarte und ändert die Auflösung der 3D-Welt nur nach mehreren langsamen Sekunden, möglichst hinter Karten oder Menüs. Nur am PC. Achtung: Godot 4.7.2 verträgt einfaches Strecken nicht zusammen mit SMAA oder FXAA (Fehler in jedem Bild, 5 Bilder pro Sekunde), `tests/test_governor.gd` passt darauf auf.
 - Gemessen (GTX 1060, Full HD, „Hoch“, 200 Gegner): 42 Bilder pro Sekunde bei voller, 59 bei kleinster Auflösung.
 - Bosse: `DamageReport.boss_plate` begrenzt den Schaden je Sekunde. In simulierten Runden dauert der Kampf mit starkem Aufbau 23 bis 28 Sekunden, vorher 4 bis 22. Je Prototyp hält der Schwarm 8 % mehr aus.
+- Bossangriffe (`scripts/boss_attacks.gd`): Jeder große Angriff ist angekündigt und endet mit offenem Kern (`BossAttacks.open`, doppelter Schaden). `last_phase` schaltet den letzten Kniff frei. Ein Bot, der nicht gezielt ausweicht, braucht mit starkem Aufbau etwa so lange wie vorher und verliert ähnlich viel Hülle.
 - Englisch: `scripts/english_text.gd` hält alle Texte, `scripts/english.gd` setzt auch zusammengesetzte Texte um. Neue Texte dort eintragen, `tests/test_english.gd` findet vergessene. Selbst gezeichnete Schrift braucht `English.say`.
 
 Offen:
-- Urteil vom Handheld zu 0.8.0: Umriss, Anführer, Härte mit Prototypen.
+- Urteil vom Handheld zu 0.8.0: Umriss, Anführer, neue Bossangriffe, Härte mit Prototypen.
 - Urteil vom Handheld: Tempo der neuen Karten, Lesbarkeit der Funksprüche, Härte der Kampagne.
 - Online-Rangliste: braucht einen Dienst und Entscheidungen zu Betrieb und Datenschutz, bewusst nicht enthalten.

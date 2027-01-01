@@ -8,6 +8,8 @@ var tail := Color(0, 0, 0, 0)
 ## Straight on the left, slanted only on the right.
 var square := false
 var segments := 0
+## Shares at which something happens, drawn as bright notches.
+var notches: Array = []
 var slant := 7.0
 var trail := true
 var shown := -1.0
@@ -73,6 +75,10 @@ func _draw() -> void:
 		var w := size.x - slant
 		var x := w * float(i) / segments
 		draw_line(Vector2(x + slant, 0), Vector2(x, size.y), Color(0.02, 0.026, 0.036, 0.85), 2.0)
+	for share: float in notches:
+		var x := (size.x - slant) * share
+		draw_line(Vector2(x + slant, 0), Vector2(x, size.y), Color(0.02, 0.026, 0.036, 0.95), 5.0)
+		draw_line(Vector2(x + slant, 0), Vector2(x, size.y), Color(1.0, 0.82, 0.68, 0.9), 1.5)
 	var edge := _slab(0, 1)
 	edge.append(edge[0])
 	draw_polyline(edge, Color(0.62, 0.74, 0.86, 0.22), 1.0, true)
