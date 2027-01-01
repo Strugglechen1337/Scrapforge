@@ -46,6 +46,8 @@ func beat_boss(game: Node, kind: int) -> void:
 		if enemy.kind == kind:
 			enemy.hp = 0
 	game._process(STEP)
+	# A victory hands out a random part; a phoenix reactor would undo the next death.
+	game.progress.fitted.clear()
 
 
 func button_with(game: Node, meta: String) -> Button:
@@ -252,7 +254,7 @@ func _wreck(game: Node) -> void:
 	# Long enough to be overrun, and the wreck is what counts here.
 	game.hp = 1e6
 	advance(game, WreckRide.WAIT + 0.1)
-	check(not game.ride.offered() and not game.ride.riding(), "Ein liegengelassenes Wrack verschwindet")
+	check(not game.ride.offered() and not game.ride.riding(), "Ein liegengelassenes Wrack verschwindet (Modus %s, noch %.1f s)" % [game.mode, game.ride.waiting])
 
 
 ## Scrap survives giving up, dying and closing the app, and is never paid twice.
