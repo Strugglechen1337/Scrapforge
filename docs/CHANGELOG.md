@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.8.0 (in Arbeit)
+## 0.8.0 (01.01.2027)
 
 - **Prototypen:** 20 seltene Fundstücke, die deinen Lauf umkrempeln, vom Splitterkern bis zum Zweiten Herz. Sie liegen in goldenen Kisten, und du wählst einen von dreien. Was du schon gefunden hast, zeigt das Archiv.
 - **Anführer:** Fünf Elite-Gegner mit Namen und eigener Masche: Spalter, Schildherr, Einpeitscher, Flickwerk und Bebenläufer. Wer sie besiegt, bekommt eine goldene Kiste.
@@ -8,9 +8,9 @@
 - **Bosse mit eigenen Angriffen:** Apocalypse schwenkt Dauerfeuer über das Feld. Titan-Goliath stürmt los und schickt beim Landen eine Druckwelle aus. Lockst du ihn in ein Haus, bleibt er stecken.
 - **Kern offen:** Nach einem großen Angriff glüht der Boss und nimmt kurz doppelten Schaden.
 - **Letzte Phase:** Unter 35 % bekommt jeder der fünf Bosse einen zusätzlichen Kniff. Kerben im Balken zeigen, wann es so weit ist.
-- **Bosskampf:** Ein sehr starker Mech erledigt den Boss nicht mehr in wenigen Sekunden. Für schwächere ändert sich nichts.
+- **Bosskampf:** Ein sehr starker Mech erledigt den Boss nicht mehr in wenigen Sekunden.
 - **Dein Mech im Gewühl:** Je dichter der Schwarm, desto deutlicher leuchten Umriss und Bodenring.
-- **Flüssiger:** Die Berechnung des Schwarms braucht rund 30 % weniger Zeit. Kommt die Grafikkarte nicht mit, zeichnet das Spiel die 3D-Welt von selbst etwas kleiner. Schrift und Anzeigen bleiben scharf.
+- **Flüssiger:** Die Berechnung des Schwarms braucht rund 30 % weniger Zeit. Kommt am PC die Grafikkarte nicht mit, zeichnet das Spiel die 3D-Welt von selbst etwas kleiner. Schrift und Anzeigen bleiben scharf.
 - **Englisch:** Das ganze Spiel gibt es jetzt auf Englisch, umschaltbar in den Einstellungen.
 - **Behoben:** Raketenwerfer und Säge stehen auf den Karten als Waffe statt als Ausrüstung. Tipps für Einsteiger öffnen sich nicht mehr mitten im Bosskampf.
 
