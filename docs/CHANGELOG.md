@@ -5,8 +5,9 @@
 - **Prototypen:** 20 seltene Fundstücke, die deinen Lauf umkrempeln, vom Splitterkern bis zum Zweiten Herz. Sie liegen in goldenen Kisten, und du wählst einen von dreien. Was du schon gefunden hast, zeigt das Archiv.
 - **Anführer:** Fünf Elite-Gegner mit Namen und eigener Masche: Spalter, Schildherr, Einpeitscher, Flickwerk und Bebenläufer. Wer sie besiegt, bekommt eine goldene Kiste.
 - **Glückstreffer:** Ab und zu ist eine Karte beim Aufstieg golden und gibt zwei Stufen auf einmal. Normale Kisten verbessern jetzt immer ein eingebautes Modul.
+- **Bosskampf:** Ein sehr starker Mech erledigt den Boss nicht mehr in wenigen Sekunden. Für schwächere ändert sich nichts.
 - **Dein Mech im Gewühl:** Je dichter der Schwarm, desto deutlicher leuchten Umriss und Bodenring.
-- **Flüssiger:** Die Berechnung des Schwarms braucht rund 40 % weniger Zeit. Kommt die Grafikkarte nicht mit, zeichnet das Spiel die 3D-Welt von selbst etwas kleiner. Schrift und Anzeigen bleiben scharf.
+- **Flüssiger:** Die Berechnung des Schwarms braucht rund 30 % weniger Zeit. Kommt die Grafikkarte nicht mit, zeichnet das Spiel die 3D-Welt von selbst etwas kleiner. Schrift und Anzeigen bleiben scharf.
 - **Englisch:** Das ganze Spiel gibt es jetzt auf Englisch, umschaltbar in den Einstellungen.
 - **Behoben:** Raketenwerfer und Säge stehen auf den Karten als Waffe statt als Ausrüstung.
 

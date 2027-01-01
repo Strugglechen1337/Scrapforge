@@ -70,6 +70,10 @@ static func threat(game) -> float:
 	return 1.0 + 0.45 * pow(maxf(0.0, over) / 60.0, 1.25)
 
 
+## The swarm answers to what the player has found: so much more hull for every prototype.
+const FIND_ANSWER := 0.08
+
+
 ## Applies the endless curve and the mutations of the run to a new enemy.
 static func toughen(game, enemy: Dictionary) -> Dictionary:
 	var danger := threat(game)
@@ -78,7 +82,7 @@ static func toughen(game, enemy: Dictionary) -> Dictionary:
 	if is_boss:
 		scale *= Mutations.factor(game.progress.mutations, "boss_hp") * game.mission.boss_hull()
 	else:
-		scale *= Mutations.factor(game.progress.mutations, "enemy_hp")
+		scale *= Mutations.factor(game.progress.mutations, "enemy_hp") * (1.0 + FIND_ANSWER * game.finds.owned.size())
 	if scale != 1.0:
 		enemy.max_hp = maxi(1, roundi(enemy.max_hp * scale))
 		enemy.hp = enemy.max_hp

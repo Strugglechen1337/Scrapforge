@@ -27,6 +27,8 @@ func setup(game: Node, levels: Dictionary) -> void:
 
 func target(game: Node, pos := Vector2(120, 0)) -> Dictionary:
 	var enemy: Dictionary = game.make_enemy(3, pos)
+	# A boss by kind: its plate goes by the full hull.
+	enemy.max_hp = 1000000.0
 	enemy.hp = 1000000.0
 	enemy.attack = 1000.0
 	enemy.jump_clock = 1000.0
@@ -49,6 +51,17 @@ func run_tests() -> void:
 	root.add_child(game)
 	game.set_process(false)
 	game.progress = ProgressState.new()
+
+	# A boss lasts, however strong the mech is, and a weak one is not held back.
+	for blow: Array in [[0.3, 90.0, 110.0], [1.0, 34.0, 45.0], [10.0, 12.0, 30.0]]:
+		setup(game, {})
+		var boss: Dictionary = game.make_enemy(CameraFeedback.BOSS_KINDS[0], Vector2(300, 0))
+		game.elapsed = 300.0
+		while boss.hp > 0.0 and game.elapsed < 500.0:
+			DamageReport.hit(game, boss, boss.max_hp / 30.0 * blow[0] * 0.1, "minigun")
+			game.elapsed += 0.1
+		var lasted: float = game.elapsed - 300.0
+		check(lasted > blow[1] and lasted < blow[2], "Boss hält bei %.1f-facher Kraft %.0f s" % [blow[0], lasted])
 
 	# Every module says what it does, and every level changes at least one number.
 	for id: String in game.IDS:

@@ -4,7 +4,7 @@ extends RefCounted
 ## cannot keep up. Menus and text always stay sharp. The size changes rarely, and if possible while
 ## cards or a menu cover the fight.
 
-const STEPS := {"hoch": [1.0, 0.88, 0.77], "mittel": [1.0, 0.85, 0.72, 0.62], "niedrig": [0.85, 0.72, 0.6]}
+const STEPS := {"hoch": [1.0, 0.85, 0.72], "mittel": [1.0, 0.85, 0.72, 0.62], "niedrig": [1.0, 0.85, 0.72, 0.6]}
 ## Milliseconds per picture. Between the two nothing happens, so it does not swing back and forth.
 const SLOW := 14.5
 const FAST := 8.0
@@ -39,12 +39,22 @@ func reset(view: Viewport, now: String) -> void:
 	_apply(view)
 
 
+static func smoothing(now: String) -> Viewport.ScreenSpaceAA:
+	return Viewport.SCREEN_SPACE_AA_FXAA if now == "niedrig" else Viewport.SCREEN_SPACE_AA_SMAA
+
+
 func scale() -> float:
 	return steps()[step]
 
 
 func _apply(view: Viewport) -> void:
-	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale() < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	# Godot 4.7.2 cannot stretch plainly and smooth edges on the finished picture at once: it throws errors
+	# for every frame and crawls. The best quality has MSAA and can go without the second smoothing, which
+	# saves the most. The others keep theirs and are enlarged with FSR.
+	var small := scale() < 1.0
+	var plain := quality == "hoch"
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if small and plain else smoothing(quality)
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if small and not plain else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = scale()
 
 

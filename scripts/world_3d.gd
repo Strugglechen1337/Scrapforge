@@ -565,7 +565,7 @@ func apply_quality(quality: String) -> void:
 	swarm.set_shadow_detail(quality == "hoch")
 	var view := get_viewport()
 	view.msaa_3d = Viewport.MSAA_2X if quality == "hoch" else Viewport.MSAA_DISABLED
-	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == "niedrig" else Viewport.SCREEN_SPACE_AA_SMAA
+	view.screen_space_aa = FrameGovernor.smoothing(quality)
 	if DisplayServer.get_name() != "headless":
 		governor.reset(view, quality)
 

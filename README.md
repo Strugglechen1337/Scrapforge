@@ -60,6 +60,8 @@ Fällt der Mech aus, ist noch nicht Schluss: Dein Pilot springt heraus und kämp
 | Kampagne | Mech-Baukasten |
 |:---:|:---:|
 | ![Weltkarte der Kampagne mit Einweisung von Nova](docs/screenshots/kampagne.jpg) | ![Mech mit Spinnenbeinen im Hangar](docs/screenshots/baukasten.jpg) |
+| **Prototypen** | **Anführer im Schwarm** |
+| ![Drei goldene Karten mit Prototypen](docs/screenshots/prototypen.jpg) | ![Zwei Anführer mit Namen und Kreisen, daneben eine goldene Kiste](docs/screenshots/anfuehrer.jpg) |
 | **Eiswüste** | **Atomkraftwerk** |
 | ![Kampf auf dem Eis zwischen Kristallen](docs/screenshots/eiswueste.jpg) | ![Schwarm auf dem Gelände des Kraftwerks](docs/screenshots/kraftwerk.jpg) |
 | **Schwarm in der Ruinenstadt** | **Bosskampf: Apocalypse** |

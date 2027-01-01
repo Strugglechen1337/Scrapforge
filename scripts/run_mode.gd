@@ -160,6 +160,11 @@ func boss_hull() -> float:
 	return {"convoy": 0.6, "salvage": 0.75}.get(id, 1.0)
 
 
+## Several bosses in one run: each of them falls faster.
+static func many_bosses(game) -> bool:
+	return game.mission.id == "boss_rush" or Campaign.node(game.campaign).get("mode", "") == "finale"
+
+
 func surges() -> bool:
 	return id not in ["fortress", "salvage", "convoy"]
 

@@ -41,5 +41,12 @@ func run() -> void:
 	governor.judge(5.0)
 	governor.update(view, 0.1, true)
 	assert(governor.step == 1)
+	# Plain stretching and smoothing of the finished picture must never meet, see FrameGovernor._apply.
+	for quality: String in FrameGovernor.STEPS:
+		governor.reset(view, quality)
+		for i in FrameGovernor.STEPS[quality].size():
+			governor.step = i
+			governor._apply(view)
+			assert(view.scaling_3d_scale == 1.0 or view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR or view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED)
 	print("OK")
 	quit()

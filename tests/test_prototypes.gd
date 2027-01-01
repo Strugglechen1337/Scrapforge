@@ -114,7 +114,7 @@ func rules(game: Node) -> void:
 	var boss := foe(game, Vector2(600, 0), 1000.0, CameraFeedback.BOSS_KINDS[0])
 	boss.hp = 250.0
 	hurt(game, boss)
-	check(absf(boss.hp - 150.0) < 0.1, "Bosse halten durch")
+	check(boss.hp > 149.9 and boss.hp < 250.0, "Bosse halten durch")
 
 	setup(game)
 	var hull: float = game.max_hp()

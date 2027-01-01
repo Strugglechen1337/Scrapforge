@@ -636,7 +636,9 @@ Mit Bots gemessen: Die neuen Karten sind so schwer wie die alten, und alle acht 
 Problem: Kisten waren belanglos, Eliten nur größer, und der eigene Mech ging im Schwarm unter.
 - Fundstücke stehen in `scripts/prototypes.gd`, Anführer in `scripts/champions.gd`. Beide würfeln mit eigenem Zufall aus dem Seed des Laufs, der Tageseinsatz bleibt für alle gleich.
 - `scripts/player_edge.gd` zeichnet den Umriss: zuerst eine Maske im Stencil, dann die Linie nur außerhalb davon. Die schlichte Fassung ohne Vulkan bekommt ihn nicht.
-- `scripts/frame_governor.gd` misst die Zeit der Grafikkarte und ändert die Auflösung der 3D-Welt nur nach mehreren langsamen Sekunden, möglichst hinter Karten oder Menüs. Nur am PC.
+- `scripts/frame_governor.gd` misst die Zeit der Grafikkarte und ändert die Auflösung der 3D-Welt nur nach mehreren langsamen Sekunden, möglichst hinter Karten oder Menüs. Nur am PC. Achtung: Godot 4.7.2 verträgt einfaches Strecken nicht zusammen mit SMAA oder FXAA (Fehler in jedem Bild, 5 Bilder pro Sekunde), `tests/test_governor.gd` passt darauf auf.
+- Gemessen (GTX 1060, Full HD, „Hoch“, 200 Gegner): 42 Bilder pro Sekunde bei voller, 59 bei kleinster Auflösung.
+- Bosse: `DamageReport.boss_plate` begrenzt den Schaden je Sekunde. In simulierten Runden dauert der Kampf mit starkem Aufbau 23 bis 28 Sekunden, vorher 4 bis 22. Je Prototyp hält der Schwarm 8 % mehr aus.
 - Englisch: `scripts/english_text.gd` hält alle Texte, `scripts/english.gd` setzt auch zusammengesetzte Texte um. Neue Texte dort eintragen, `tests/test_english.gd` findet vergessene. Selbst gezeichnete Schrift braucht `English.say`.
 
 Offen:
